@@ -6,10 +6,12 @@ import { DashboardReportDocument } from "@/components/report/dashboard-report-do
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { useToast } from "@/components/ui/toast";
+import { toFrontendFindings, useLinddun } from "@/linddun";
 import { useRepositoryStride } from "@/hooks/use-repository-stride";
 import { repoSlug } from "@/lib/api/repositories";
 import { attachFindingsToDfdModel, enrichModelWithFindings } from "@/lib/api/stride";
 import { risksByNode } from "@/lib/findings";
+import { findings as mockFindings } from "@/lib/api/mock/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import type { Finding, RepositoryAnalysis } from "@/lib/api/types";
@@ -40,26 +42,50 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const tab: Tab = isTab(rawTab) ? rawTab : isDemo ? "threats" : "team";
 
   const stride = useRepositoryStride({ repository: analysis.repository });
-  const findings = useMemo(() => {
-    if (isDemo) return analysis.findings;
+  const { report, status, error, refetch } = useLinddun(analysis.repository, analysis.dfd);
+
+  const strideFindings = useMemo(() => {
+    if (isDemo) return analysis.findings.filter((f) => f.framework === "STRIDE");
     return stride.status === "ready" ? stride.findings : [];
   }, [isDemo, analysis.findings, stride]);
 
   const effectiveDfd = useMemo(() => {
     if (isDemo) return analysis.dfd;
     if (stride.status === "ready" && stride.report) {
-      return attachFindingsToDfdModel(analysis.dfd, stride.report, findings);
+      return attachFindingsToDfdModel(analysis.dfd, stride.report, strideFindings);
     }
-    return enrichModelWithFindings(analysis.dfd, findings);
-  }, [isDemo, analysis.dfd, stride, findings]);
+    return enrichModelWithFindings(analysis.dfd, strideFindings);
+  }, [isDemo, analysis.dfd, stride, strideFindings]);
+
+  const effectiveFindings = useMemo(() => {
+    const baselineStride = mockFindings.filter((f) => f.framework === "STRIDE");
+    const existingStride = analysis.findings.filter((f) => f.framework === "STRIDE");
+    const strideList = isDemo
+      ? (existingStride.length > 0 ? existingStride : baselineStride)
+      : (stride.status === "ready" ? stride.findings : (existingStride.length > 0 ? existingStride : baselineStride));
+
+    if (!report?.findings?.length) {
+      const existingLinddun = analysis.findings.filter((f) => f.framework === "LINDDUN");
+      const baselineLinddun = mockFindings.filter((f) => f.framework === "LINDDUN");
+      const linddunList = existingLinddun.length > 0 ? existingLinddun : baselineLinddun;
+      return [...strideList, ...linddunList];
+    }
+    const backendLinddunFindings = toFrontendFindings(report);
+    return [...strideList, ...backendLinddunFindings];
+  }, [analysis.findings, isDemo, report, stride]);
+
+  const risks = useMemo(() => risksByNode(effectiveDfd, effectiveFindings), [effectiveDfd, effectiveFindings]);
 
   const effectiveAnalysis = useMemo<RepositoryAnalysis>(
     () => ({
       ...analysis,
-      findings,
-      dfd: effectiveDfd,
+      findings: effectiveFindings,
+      dfd: {
+        ...effectiveDfd,
+        nodes: effectiveDfd.nodes.length > 0 ? effectiveDfd.nodes : risks.map((r) => r.node),
+      },
     }),
-    [analysis, findings, effectiveDfd],
+    [analysis, effectiveFindings, effectiveDfd, risks],
   );
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
@@ -67,8 +93,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [triaged, setTriaged] = useState<Finding | null>(null);
   const closeTriage = useCallback(() => setTriaged(null), []);
-  const risks = useMemo(() => risksByNode(effectiveDfd, findings), [effectiveDfd, findings]);
-  const [nodeId, setNodeId] = useState(risks[0]?.node.id ?? "");
+
+  const [nodeId, setNodeId] = useState("");
+  const activeNodeId = risks.some((r) => r.node.id === nodeId) ? nodeId : (risks[0]?.node.id ?? "");
 
   const base = `/repositories/${repoSlug(analysis.repository)}`;
   const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}`;
@@ -112,10 +139,10 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               key={id}
               id={`${id}-tab`}
               type="button"
-              className={`dashboard-tab ${tab === id ? "active" : ""}`}
               role="tab"
               aria-selected={tab === id}
               aria-controls={`${id}-panel`}
+              className={`dashboard-tab ${tab === id ? "active" : ""}`}
               onClick={() => selectTab(id)}
             >
               {label}
@@ -142,11 +169,34 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                     Try again
                   </button>
                 </div>
+              ) : status === "loading" && !report ? (
+                <div className="threat-report-view">
+                  <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                    <div style={{ padding: "48px 24px", textAlign: "center" }}>
+                      <p style={{ fontWeight: 600, marginBottom: "8px" }}>Analyzing privacy and architectural threats…</p>
+                      <p style={{ fontSize: "14px", opacity: 0.7 }}>Running LINDDUN privacy analysis on {analysis.repository}…</p>
+                    </div>
+                  </section>
+                </div>
+              ) : status === "error" && !report ? (
+                <div className="threat-report-view">
+                  <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                    <div style={{ padding: "48px 24px", textAlign: "center" }}>
+                      <p style={{ fontWeight: 600, color: "#be123c", marginBottom: "8px" }}>
+                        {error instanceof Error ? error.message : "Failed to load threat analysis"}
+                      </p>
+                      <button type="button" className="threat-report-action" onClick={refetch}>
+                        Retry analysis
+                      </button>
+                    </div>
+                  </section>
+                </div>
               ) : (
                 <ThreatsTab
                   analysis={effectiveAnalysis}
+                  linddunReport={report}
                   risks={risks}
-                  nodeId={nodeId}
+                  nodeId={activeNodeId}
                   reasons={reasons}
                   onTriage={setTriaged}
                   onSelectNode={setNodeId}
@@ -156,9 +206,10 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
             )}
             {tab === "threats" && isDemo && (
               <ThreatsTab
-                analysis={analysis}
+                analysis={effectiveAnalysis}
+                linddunReport={report}
                 risks={risks}
-                nodeId={nodeId}
+                nodeId={activeNodeId}
                 reasons={reasons}
                 onTriage={setTriaged}
                 onSelectNode={setNodeId}
@@ -168,9 +219,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
             {tab === "dfd" && (
               <DfdTab
                 repository={analysis.repository}
-                demoModel={effectiveDfd}
-                findings={findings}
-                nodeId={nodeId}
+                demoModel={effectiveAnalysis.dfd}
+                findings={effectiveFindings}
+                nodeId={activeNodeId}
                 onSelectNode={setNodeId}
                 onOpenThreats={(id) => openNode("threats", id)}
                 onEdit={() => router.push(canvasUrl)}
