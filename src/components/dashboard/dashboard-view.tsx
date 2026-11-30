@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { AnalysisRecorder } from "@/components/history/analysis-recorder";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
 import { useToast } from "@/components/ui/toast";
 import { repoSlug } from "@/lib/api/repositories";
@@ -129,6 +130,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
       )}
 
       <DashboardReportDocument analysis={analysis} branch={branch} />
+      {/* Guarda a análise no histórico (só repositórios reais; não desenha nada) */}
+      {analysis.source === "git" && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
     </>
   );
 }
