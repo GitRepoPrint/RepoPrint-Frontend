@@ -37,7 +37,6 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const codeReason = "The code of this repository has not been analyzed, so there is nothing to show here.";
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
-  const [scanId, setScanId] = useState(analysis.scans[0]?.id ?? "");
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [triaged, setTriaged] = useState<Finding | null>(null);
   const closeTriage = useCallback(() => setTriaged(null), []);
@@ -72,9 +71,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           branches={analysis.branches}
           branch={branch}
           onBranchChange={setBranch}
-          scans={analysis.scans}
-          scanId={scanId}
-          onScanChange={setScanId}
+          historyHref={analysis.source === "git" ? `${base}/history` : undefined}
           onBack={() => router.push("/repositories")}
           onScan={() => router.push(canvasUrl)}
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}

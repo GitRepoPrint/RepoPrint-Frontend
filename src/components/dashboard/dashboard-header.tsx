@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import type { ScanSummary } from "@/lib/api/types";
 
 type DashboardHeaderProps = {
   repository: string;
@@ -10,9 +11,8 @@ type DashboardHeaderProps = {
   branches: string[];
   branch: string;
   onBranchChange: (branch: string) => void;
-  scans: ScanSummary[];
-  scanId: string;
-  onScanChange: (id: string) => void;
+  /** Para onde vai "Analysis history". Sem endereço (repositórios de demonstração, que não têm histórico) o atalho não aparece. */
+  historyHref?: string;
   onBack: () => void;
   onScan: () => void;
   onExport: () => void;
@@ -73,14 +73,11 @@ export function DashboardHeader(p: DashboardHeaderProps) {
             </div>
           )}
         </div>
-        <div className="analysis-history-controls">
-          <label>
-            <span>Analysis history</span>
-            <select aria-label="Recent analysis history" value={p.scanId} onChange={(event) => p.onScanChange(event.target.value)}>
-              {p.scans.length ? p.scans.map((scan) => <option key={scan.id} value={scan.id}>{scan.label}</option>) : <option value="">Not available</option>}
-            </select>
-          </label>
-        </div>
+        {p.historyHref && (
+          <Button asChild variant="outline">
+            <Link href={p.historyHref}><Icon name="clock" size={16} /> Analysis history</Link>
+          </Button>
+        )}
       </div>
     </div>
   );

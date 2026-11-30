@@ -68,7 +68,7 @@ describe("toGitAnalysis", () => {
   });
 
   it("leaves unavailable data empty instead of inventing it", () => {
-    const { team, hygiene, findings, scans, executiveSummary }= toGitAnalysis("org/repo", BODY);
+    const { team, hygiene, findings, executiveSummary }= toGitAnalysis("org/repo", BODY);
 
     expect(team.commitsStatus).toBeNull();
     expect(team.contributors?.every((person) => person.ownership === null)).toBe(true);
@@ -77,7 +77,6 @@ describe("toGitAnalysis", () => {
     expect(hygiene.license.osiApproved).toBeNull();
     expect(hygiene.license.commercialUseCompliant).toBeNull();
     expect(findings).toEqual([]);
-    expect(scans).toEqual([]);
     expect(executiveSummary).toBeNull();
   });
 

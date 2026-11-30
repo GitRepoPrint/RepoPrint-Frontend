@@ -10,6 +10,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Inspector } from "@/components/canvas/inspector";
 import { Toolbox } from "@/components/canvas/toolbox";
 import { FocusBar } from "@/components/dfd/focus-bar";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DfdFocus } from "@/hooks/use-dfd-focus";
@@ -309,12 +310,7 @@ export function DashboardSkeleton() {
           <div className="dropdown-wrap">
             <span className="branch-button"><Icon name="branch" size={14} /> <Skeleton inline width={44} height={14} /> <Icon name="chevron" size={13} /></span>
           </div>
-          <div className="analysis-history-controls">
-            <label>
-              <span>Analysis history</span>
-              <select aria-label="Recent analysis history" disabled tabIndex={-1}><option>Not available</option></select>
-            </label>
-          </div>
+          <Button variant="outline" disabled tabIndex={-1}><Icon name="clock" size={16} /> Analysis history</Button>
         </div>
       </div>
 
