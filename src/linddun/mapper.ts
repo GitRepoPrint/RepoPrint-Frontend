@@ -1,4 +1,5 @@
-import type { CanonicalDfd, CanonicalElement, CanonicalFlow } from "./types";
+import type { DfdModel, DfdNodeData, Finding } from "@/lib/api/types";
+import type { CanonicalDfd, CanonicalElement, CanonicalFlow, LinddunReport } from "./types";
 
 // Padrões para inferência de identificadores diretos, pseudónimos e credenciais
 export const DIRECT_IDENTIFIER_PATTERNS =
@@ -357,5 +358,67 @@ export function mapDfdToLinddun(dfd: unknown): CanonicalDfd {
     repository: repoName,
     elements,
     data_flows: dataFlows,
+  };
+}
+
+/**
+ * Associa as ameaças do relatório LINDDUN aos nós correspondentes do DfdModel.
+ * Segue a mesma lógica de attachFindingsToDfdModel do STRIDE, mapeando por component_id,
+ * source, target e component_name.
+ */
+export function attachLinddunFindingsToDfdModel(
+  model: DfdModel,
+  report: LinddunReport,
+  findings: Finding[]
+): DfdModel {
+  const nodeMap = new Map<string, Set<string>>();
+  for (const n of model.nodes) {
+    nodeMap.set(n.id, new Set(n.findingIds ?? []));
+  }
+
+  const rawFindings = report.threats || report.findings || [];
+  for (let i = 0; i < rawFindings.length; i++) {
+    const raw = rawFindings[i];
+    const finding = findings[i];
+    if (!finding) continue;
+
+    let attached = false;
+    if (raw.component_id && nodeMap.has(raw.component_id)) {
+      nodeMap.get(raw.component_id)!.add(finding.id);
+      attached = true;
+    }
+    if (raw.source && nodeMap.has(raw.source)) {
+      nodeMap.get(raw.source)!.add(finding.id);
+      attached = true;
+    }
+    if (raw.target && nodeMap.has(raw.target)) {
+      nodeMap.get(raw.target)!.add(finding.id);
+      attached = true;
+    }
+    for (const [nodeId, set] of nodeMap.entries()) {
+      if (
+        raw.component_name &&
+        (nodeId.toLowerCase().includes(raw.component_name.toLowerCase()) ||
+          nodeId.endsWith(`:${raw.component_name}`))
+      ) {
+        set.add(finding.id);
+        attached = true;
+      }
+    }
+
+    if (!attached && model.nodes.length > 0) {
+      const fallback = model.nodes.find((n) => n.kind === "process") ?? model.nodes[0];
+      nodeMap.get(fallback.id)?.add(finding.id);
+    }
+  }
+
+  const updatedNodes: DfdNodeData[] = model.nodes.map((n) => ({
+    ...n,
+    findingIds: Array.from(nodeMap.get(n.id) ?? []),
+  }));
+
+  return {
+    ...model,
+    nodes: updatedNodes,
   };
 }

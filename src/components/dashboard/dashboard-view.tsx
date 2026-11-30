@@ -6,7 +6,7 @@ import { DashboardReportDocument } from "@/components/report/dashboard-report-do
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { useToast } from "@/components/ui/toast";
-import { toFrontendFindings, useLinddun } from "@/linddun";
+import { attachLinddunFindingsToDfdModel, toFrontendFindings, useLinddun } from "@/linddun";
 import { useRepositoryStride } from "@/hooks/use-repository-stride";
 import { repoSlug } from "@/lib/api/repositories";
 import { attachFindingsToDfdModel, enrichModelWithFindings } from "@/lib/api/stride";
@@ -45,34 +45,44 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const { report, status, error, refetch } = useLinddun(analysis.repository, analysis.dfd);
 
   const strideFindings = useMemo(() => {
-    if (isDemo) return analysis.findings.filter((f) => f.framework === "STRIDE");
-    return stride.status === "ready" ? stride.findings : [];
+    const baselineStride = mockFindings.filter((f) => f.framework === "STRIDE");
+    const existingStride = analysis.findings.filter((f) => f.framework === "STRIDE");
+    if (isDemo) return existingStride.length > 0 ? existingStride : baselineStride;
+    if (stride.status === "ready") return stride.findings;
+    return existingStride.length > 0 ? existingStride : baselineStride;
   }, [isDemo, analysis.findings, stride]);
+
+  const linddunFindings = useMemo(() => {
+    if (isDemo) return analysis.findings.filter((f) => f.framework === "LINDDUN");
+    if (report && (report.findings?.length || report.threats?.length)) {
+      return toFrontendFindings(report);
+    }
+    const existingLinddun = analysis.findings.filter((f) => f.framework === "LINDDUN");
+    const baselineLinddun = mockFindings.filter((f) => f.framework === "LINDDUN");
+    return existingLinddun.length > 0 ? existingLinddun : baselineLinddun;
+  }, [analysis.findings, isDemo, report]);
 
   const effectiveDfd = useMemo(() => {
     if (isDemo) return analysis.dfd;
+    let model = analysis.dfd;
     if (stride.status === "ready" && stride.report) {
-      return attachFindingsToDfdModel(analysis.dfd, stride.report, strideFindings);
+      model = attachFindingsToDfdModel(model, stride.report, strideFindings);
+    } else if (strideFindings.length > 0) {
+      model = enrichModelWithFindings(model, strideFindings);
     }
-    return enrichModelWithFindings(analysis.dfd, strideFindings);
-  }, [isDemo, analysis.dfd, stride, strideFindings]);
+
+    if (report && (report.findings?.length || report.threats?.length)) {
+      model = attachLinddunFindingsToDfdModel(model, report, linddunFindings);
+    } else if (linddunFindings.length > 0) {
+      model = enrichModelWithFindings(model, linddunFindings);
+    }
+
+    return model;
+  }, [isDemo, analysis.dfd, stride, strideFindings, report, linddunFindings]);
 
   const effectiveFindings = useMemo(() => {
-    const baselineStride = mockFindings.filter((f) => f.framework === "STRIDE");
-    const existingStride = analysis.findings.filter((f) => f.framework === "STRIDE");
-    const strideList = isDemo
-      ? (existingStride.length > 0 ? existingStride : baselineStride)
-      : (stride.status === "ready" ? stride.findings : (existingStride.length > 0 ? existingStride : baselineStride));
-
-    if (!report?.findings?.length) {
-      const existingLinddun = analysis.findings.filter((f) => f.framework === "LINDDUN");
-      const baselineLinddun = mockFindings.filter((f) => f.framework === "LINDDUN");
-      const linddunList = existingLinddun.length > 0 ? existingLinddun : baselineLinddun;
-      return [...strideList, ...linddunList];
-    }
-    const backendLinddunFindings = toFrontendFindings(report);
-    return [...strideList, ...backendLinddunFindings];
-  }, [analysis.findings, isDemo, report, stride]);
+    return [...strideFindings, ...linddunFindings];
+  }, [strideFindings, linddunFindings]);
 
   const risks = useMemo(() => risksByNode(effectiveDfd, effectiveFindings), [effectiveDfd, effectiveFindings]);
 
