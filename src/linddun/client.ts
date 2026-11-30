@@ -159,13 +159,13 @@ export function normalizeReport(raw: unknown, repository: string): LinddunReport
   const findings: LinddunFinding[] = rawFindings.map((item, index) => {
     const f = item as Record<string, unknown>;
     const category = normalizeCategory(f.category);
-    const severity = typeof f.severity === "string" ? normalizeSeverity(f.severity) : "Medium";
+    const severity = typeof f.severity === "string" ? normalizeSeverity(f.severity) : undefined;
     const targetType = typeof f.target_type === "string" ? f.target_type : "process";
 
     return {
       threat_id: String(f.threat_id || f.id || `T-${index + 1}`),
       category,
-      severity,
+      ...(severity ? { severity } : {}),
       target_type: targetType,
       component_id: String(f.component_id || ""),
       component_name: typeof f.component_name === "string" ? f.component_name : null,

@@ -168,22 +168,11 @@ export function analyzeLinddun(dfd: unknown): LinddunReport {
 
 /** Converte um LinddunFinding no tipo Finding do RepoPrint */
 export function toFrontendFinding(f: LinddunFinding, index: number = 0): Finding {
-  const sevLower = f.severity?.toLowerCase();
-  const severity: Finding["severity"] =
-    sevLower === "high" || sevLower === "critical"
-      ? "high"
-      : sevLower === "medium"
-        ? "medium"
-        : sevLower === "low"
-          ? "low"
-          : undefined;
-
   return {
     id: `linddun-${f.threat_id.toLowerCase()}-${f.component_id}-${index}`,
     ref: f.threat_id,
     framework: "LINDDUN",
     category: f.category,
-    ...(severity ? { severity } : {}),
     component: f.component_name || f.component_id,
     file: f.file_path || (f.source && f.target ? `${f.source} -> ${f.target}` : "system"),
     location: f.source && f.target ? `${f.source} to ${f.target}` : f.component_name || f.target_type,
