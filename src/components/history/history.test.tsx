@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { HistoryContent, type HistoryContentProps } from "@/components/history/history-content";
 import { HistorySkeleton } from "@/components/history/history-skeleton";
 import { HistoryTable } from "@/components/history/history-table";
-import { SaveSnapshotDialog } from "@/components/history/save-snapshot-dialog";
 import type { SnapshotSummary } from "@/lib/api/history";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {} }), useParams: () => ({ repoId: "octo--app" }) }));
@@ -13,54 +12,44 @@ const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStati
 
 const dfd = { nodes: 4, edges: 2, flows: 1, processes: 2, dataStores: 1, externalEntities: 1, filesParsed: 12, routes: 3, sampled: false, languages: [] };
 const git = { totalCommits: 120, activeContributors: 4, medianPrMergeTime: 6.5, openIssues: 9, ciPassing: true, license: "MIT", branches: 3 };
-const graphRow: SnapshotSummary = { id: "snap-dfd", kind: "dfd", schemaVersion: 1, createdAt: "2026-11-29T10:00:00Z", expiresAt: "2027-11-29T10:00:00Z", commitSha: "abcdef1234567890", branch: "main", summary: dfd };
-const gitRow: SnapshotSummary = { id: "snap-git", kind: "git", schemaVersion: 1, createdAt: "2026-11-30T12:00:00Z", expiresAt: "2027-11-30T12:00:00Z", commitSha: null, branch: null, summary: git };
+const full: SnapshotSummary = { id: "snap-full", schemaVersion: 1, createdAt: "2026-11-30T12:00:00Z", expiresAt: "2027-11-30T12:00:00Z", commitSha: "abcdef1234567890", branch: "main", parts: { dfd, git } };
+const gitOnly: SnapshotSummary = { id: "snap-git", schemaVersion: 1, createdAt: "2026-11-29T10:00:00Z", expiresAt: "2027-11-29T10:00:00Z", commitSha: null, branch: null, parts: { git } };
 
 const noop = async () => {};
 const content = (overrides: Partial<HistoryContentProps> = {}) =>
-  html(createElement(HistoryContent, { repository: "octo/app", slug: "octo--app", phase: { status: "ready", snapshots: [gitRow, graphRow] }, onSave: noop, onDelete: noop, onRetry: () => {}, ...overrides }));
+  html(createElement(HistoryContent, { repository: "octo/app", slug: "octo--app", phase: { status: "ready", snapshots: [full, gitOnly] }, onDelete: noop, onRetry: () => {}, ...overrides }));
 
 describe("HistoryTable", () => {
-  const out = html(<HistoryTable snapshots={[gitRow, graphRow]} slug="octo--app" onDelete={noop} />);
+  const out = html(<HistoryTable snapshots={[full, gitOnly]} slug="octo--app" onDelete={noop} />);
 
   it("has the column headers", () => {
-    for (const header of ["Saved", "Type", "Commit", "Summary", "Expires"]) expect(out).toContain(`>${header}<`);
+    for (const header of ["Saved", "Commit", "Analysis", "Expires"]) expect(out).toContain(`>${header}<`);
   });
 
-  it("shows each snapshot with its type, commit, branch and summary", () => {
-    expect(out).toContain("Git statistics");
-    expect(out).toContain("Data flow diagram");
+  it("shows each entry with its date, commit, branch, and a line for each part it has", () => {
     expect(out).toContain("30 Nov 2026, 12:00 UTC");
     expect(out).toContain("abcdef1");
     expect(out).not.toContain("abcdef1234567890");
     expect(out).toContain("main");
-    expect(out).toContain("120 commits · 4 contributors · 9 open issues");
-    expect(out).toContain("4 nodes · 2 edges · 12 files parsed");
-    expect(out).toContain("29 Nov 2027");
+    expect(out).toContain("4 components · 2 connections · 12 files read");
+    expect(out.match(/120 commits · 4 contributors · 9 open issues/g)).toHaveLength(2);
+    expect(out).toContain("30 Nov 2027");
   });
 
-  it("links each row to its snapshot and offers a delete button that names the snapshot", () => {
+  it("does not show separate types: there is just one kind of entry", () => {
+    expect(out).not.toContain("Data flow diagram");
+    expect(out).not.toContain("Git statistics");
+  });
+
+  it("links each entry to its saved page and offers a delete button that names it", () => {
+    expect(out).toContain('href="/repositories/octo--app/history/snap-full"');
     expect(out).toContain('href="/repositories/octo--app/history/snap-git"');
-    expect(out).toContain('href="/repositories/octo--app/history/snap-dfd"');
-    expect(out).toContain('aria-label="Delete the Git statistics saved on 30 Nov 2026, 12:00 UTC"');
-  });
-});
-
-describe("SaveSnapshotDialog", () => {
-  it("offers a Save snapshot button and keeps the dialog closed", () => {
-    const out = html(<SaveSnapshotDialog onSave={noop} />);
-    expect(out).toContain("Save snapshot");
-    expect(out).toContain('aria-haspopup="dialog"');
-    expect(out).not.toContain("Run the selected analyses");
-  });
-
-  it("can be disabled while nothing can be saved", () => {
-    expect(html(<SaveSnapshotDialog onSave={noop} disabled />)).toContain("disabled");
+    expect(out).toContain('aria-label="Delete the analysis saved on 30 Nov 2026, 12:00 UTC"');
   });
 });
 
 describe("HistoryContent", () => {
-  it("names the repository and the page", () => {
+  it("names the repository and the page, and links back to the dashboard", () => {
     const out = content();
     expect(out).toContain("<h1");
     expect(out).toContain("Analysis history");
@@ -69,35 +58,28 @@ describe("HistoryContent", () => {
     expect(out).toContain('href="/repositories/octo--app"');
   });
 
-  it("lists the snapshots with a tab per kind, each with its count, and STRIDE/LINDDUN marked as coming soon", () => {
+  it("explains that it fills itself in", () => {
+    expect(content()).toContain("saved automatically");
+  });
+
+  it("has no save button, no type tabs and no filter: everything is in one list", () => {
     const out = content();
-    expect(out).toContain("Git statistics");
-    expect(out.match(/role="tab"/g)).toHaveLength(5);
-    expect(out).toMatch(/All[^<]*<[^>]*>2</);
-    for (const reserved of ["STRIDE security analysis", "LINDDUN privacy analysis"]) {
-      expect(out).toContain(reserved);
-    }
-    expect(out.match(/Soon/g)).toHaveLength(2);
+    expect(out).not.toContain("Save snapshot");
+    expect(out).not.toContain('role="tab"');
+    expect(out).not.toContain("STRIDE");
+    expect(out).toContain("snap-full");
     expect(out).toContain("snap-git");
-    expect(out).toContain("snap-dfd");
   });
 
-  it("filters by kind", () => {
-    const out = content({ defaultFilter: "dfd" });
-    expect(out).toContain("snap-dfd");
-    expect(out).not.toContain("snap-git");
+  it("counts the entries", () => {
+    expect(content()).toMatch(/2 saved analyses/);
+    expect(content({ phase: { status: "ready", snapshots: [full] } })).toMatch(/1 saved analysis(?!es)/);
   });
 
-  it("explains an empty filter instead of showing an empty table", () => {
-    const out = content({ defaultFilter: "git", phase: { status: "ready", snapshots: [graphRow] } });
-    expect(out).toContain("No Git statistics saved yet");
-    expect(out).not.toContain("<table");
-  });
-
-  it("invites the user to save the first snapshot when there is none", () => {
+  it("says there is nothing yet, and how it gets filled, instead of showing an empty table", () => {
     const out = content({ phase: { status: "ready", snapshots: [] } });
     expect(out).toContain("No saved analyses yet");
-    expect(out).toContain("Save snapshot");
+    expect(out).toContain("saved automatically when you open this repository");
     expect(out).not.toContain("<table");
   });
 
@@ -121,7 +103,6 @@ describe("HistoryContent", () => {
     expect(out).toContain("Associate this repository first");
     expect(out).toContain('href="/repositories"');
     expect(out).not.toContain("<table");
-    expect(out).toContain("disabled");
   });
 });
 

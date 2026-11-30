@@ -3,20 +3,10 @@ import { ApiError } from "./errors";
 import { isBackendActivity, type BackendActivity } from "./git-analysis";
 import type { SavedRepository } from "./types";
 
-/** Os tipos de análise que o histórico sabe guardar hoje, e os que já estão previstos mas o backend ainda não produz. */
-export const AVAILABLE_KINDS= ["dfd", "git"] as const;
-export const RESERVED_KINDS= ["stride", "linddun"] as const;
-export type SnapshotKind= (typeof AVAILABLE_KINDS)[number];
-export type ReservedKind= (typeof RESERVED_KINDS)[number];
-
-const KIND_LABELS: Record<SnapshotKind | ReservedKind, string>= {
-  dfd: "Data flow diagram",
-  git: "Git statistics",
-  stride: "STRIDE security analysis",
-  linddun: "LINDDUN privacy analysis",
-};
-
-export const kindLabel= (kind: SnapshotKind | ReservedKind) => KIND_LABELS[kind];
+/**
+ * Uma entrada do histórico é uma análise inteira: o diagrama e as estatísticas do Git, tal como estavam quando o utilizador abriu o
+ * repositório. Guarda-se sozinha (ver use-record-analysis.ts); aqui só se lê, se abre e se apaga.
+ */
 
 export type DfdSummary= {
   nodes: number; edges: number; flows: number; processes: number; dataStores: number; externalEntities: number;
@@ -28,13 +18,14 @@ export type GitSummary= {
   ciPassing: boolean | null; license: string | null; branches: number | null;
 };
 
-type SnapshotBase= { id: string; schemaVersion: number; createdAt: string; expiresAt: string; commitSha: string | null; branch: string | null };
+/** O resumo (só números) de cada parte que a entrada tem. Partes que esta versão ainda não conhece (STRIDE, LINDDUN) ignoram-se. */
+export type SnapshotParts= { dfd?: DfdSummary; git?: GitSummary };
 
-export type SnapshotSummary= SnapshotBase & ({ kind: "dfd"; summary: DfdSummary } | { kind: "git"; summary: GitSummary });
-export type SnapshotDetail= SnapshotBase & (
-  | { kind: "dfd"; summary: DfdSummary; graph: DfdGraph }
-  | { kind: "git"; summary: GitSummary; activity: BackendActivity }
-);
+export type SnapshotSummary= {
+  id: string; schemaVersion: number; createdAt: string; expiresAt: string; commitSha: string | null; branch: string | null; parts: SnapshotParts;
+};
+
+export type SnapshotDetail= SnapshotSummary & { dfd: DfdGraph | null; git: BackendActivity | null };
 
 type Fetcher= (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -43,7 +34,7 @@ const UNREACHABLE= "Could not reach RepoPrint. Check your connection and try aga
 const UNAVAILABLE= "The history is not available right now. Try again later.";
 const GONE= "This saved analysis no longer exists. It may have been deleted or expired.";
 const LOAD_FAILED= "Could not load the history. Please try again.";
-const SAVE_FAILED= "Could not save the analysis. Please try again.";
+const RECORD_FAILED= "Could not save the analysis to the history.";
 const UNREADABLE= "This saved analysis could not be read.";
 const DELETE_FAILED= "Could not delete the analysis. Please try again.";
 
@@ -51,8 +42,8 @@ const isRecord= (value: unknown): value is Record<string, unknown> => typeof val
 const isText= (value: unknown): value is string => typeof value === "string";
 const isCount= (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const isDate= (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
-const nullable= <T>(check: (value: unknown) => value is T) => (value: unknown): value is T | null => value === null || check(value);
 const isBoolean= (value: unknown): value is boolean => typeof value === "boolean";
+const nullable= <T>(check: (value: unknown) => value is T) => (value: unknown): value is T | null => value === null || check(value);
 
 /** Procura o id do repositório associado (o que o backend usa) pelo nome "dono/repo", sem distinguir maiúsculas. */
 export function findRepositoryId(repositories: SavedRepository[], name: string): string | null {
@@ -63,8 +54,7 @@ export function findRepositoryId(repositories: SavedRepository[], name: string):
 function toDfdSummary(value: unknown): DfdSummary | null {
   if (!isRecord(value)) return null;
   const { nodes, edges, flows, processes, data_stores, external_entities, files_parsed, routes, sampled, languages }= value;
-  const counts= [nodes, edges, flows, processes, data_stores, external_entities, files_parsed, routes];
-  if (!counts.every(isCount) || !isBoolean(sampled)) return null;
+  if (![nodes, edges, flows, processes, data_stores, external_entities, files_parsed, routes].every(isCount) || !isBoolean(sampled)) return null;
   if (!Array.isArray(languages) || !languages.every((item) => isRecord(item) && isText(item.name) && isCount(item.files))) return null;
   return {
     nodes: nodes as number, edges: edges as number, flows: flows as number, processes: processes as number,
@@ -84,24 +74,28 @@ function toGitSummary(value: unknown): GitSummary | null {
   };
 }
 
-function toBase(value: Record<string, unknown>): SnapshotBase | null {
-  if (!isText(value.id) || !isCount(value.schema_version) || !isDate(value.created_at) || !isDate(value.expires_at)) return null;
-  if (!nullable(isText)(value.commit_sha) || !nullable(isText)(value.branch)) return null;
-  return { id: value.id, schemaVersion: value.schema_version, createdAt: value.created_at, expiresAt: value.expires_at, commitSha: value.commit_sha, branch: value.branch };
-}
-
-/** null se a linha está mal formada; "skip" se é de um tipo que esta versão não conhece (um backend mais novo não parte a página). */
+/** null se a linha está mal formada; "skip" se é de um formato que esta versão não conhece (um backend mais novo não parte a página). */
 function toSummary(value: unknown): SnapshotSummary | null | "skip" {
   if (!isRecord(value)) return null;
-  if (value.kind !== "dfd" && value.kind !== "git") return isText(value.kind) ? "skip" : null;
-  const base= toBase(value);
-  if (!base) return null;
-  if (value.kind === "dfd") {
-    const summary= toDfdSummary(value.summary);
-    return summary ? { ...base, kind: "dfd", summary } : null;
+  if (value.kind !== "analysis") return isText(value.kind) ? "skip" : null;
+  if (!isText(value.id) || !isCount(value.schema_version) || !isDate(value.created_at) || !isDate(value.expires_at)) return null;
+  if (!nullable(isText)(value.commit_sha) || !nullable(isText)(value.branch) || !isRecord(value.summary)) return null;
+  const { summary }= value;
+  if (!Array.isArray(summary.parts)) return null;
+
+  const parts: SnapshotParts= {};
+  if (summary.parts.includes("dfd")) {
+    const dfd= toDfdSummary(summary.dfd);
+    if (!dfd) return null;
+    parts.dfd= dfd;
   }
-  const summary= toGitSummary(value.summary);
-  return summary ? { ...base, kind: "git", summary } : null;
+  if (summary.parts.includes("git")) {
+    const git= toGitSummary(summary.git);
+    if (!git) return null;
+    parts.git= git;
+  }
+  if (!parts.dfd && !parts.git) return null;
+  return { id: value.id, schemaVersion: value.schema_version, createdAt: value.created_at, expiresAt: value.expires_at, commitSha: value.commit_sha, branch: value.branch, parts };
 }
 
 function toSummaries(body: unknown): SnapshotSummary[] | null {
@@ -117,12 +111,17 @@ function toSummaries(body: unknown): SnapshotSummary[] | null {
 
 function toDetail(body: unknown): SnapshotDetail | null {
   const summary= toSummary(body);
-  if (summary === null || summary === "skip" || !isRecord(body)) return null;
-  if (summary.kind === "dfd") return isDfdGraph(body.payload) ? { ...summary, kind: "dfd", graph: body.payload } : null;
+  if (summary === null || summary === "skip" || !isRecord(body) || !isRecord(body.payload)) return null;
+  const { dfd, git }= body.payload;
   // O backend não guarda `cached` nem `refresh_available_at` (dizem como se serviu um pedido, não o que o repositório tem)
-  const stored= body.payload;
-  const activity= isRecord(stored) ? { ...stored, cached: true, refresh_available_at: stored.fetched_at } : null;
-  return isBackendActivity(activity) ? { ...summary, kind: "git", activity } : null;
+  const activity= isRecord(git) ? { ...git, cached: true, refresh_available_at: git.fetched_at } : null;
+  if (summary.parts.dfd && !isDfdGraph(dfd)) return null;
+  if (summary.parts.git && !isBackendActivity(activity)) return null;
+  return {
+    ...summary,
+    dfd: summary.parts.dfd ? (dfd as DfdGraph) : null,
+    git: summary.parts.git ? (activity as BackendActivity) : null,
+  };
 }
 
 async function request(path: string, init: RequestInit, fetcher: Fetcher): Promise<Response> {
@@ -141,7 +140,7 @@ function mapStatus(status: number, specific: Record<number, string>, fallback: s
   return specific[status] ?? fallback;
 }
 
-export function saveErrorMessage(status: number, rawBody: string= ""): string {
+export function recordErrorMessage(status: number, rawBody: string= ""): string {
   if (status === 404) {
     try {
       const detail= (JSON.parse(rawBody) as { detail?: { code?: unknown } } | null)?.detail;
@@ -152,29 +151,32 @@ export function saveErrorMessage(status: number, rawBody: string= ""): string {
   }
   return mapStatus(status, {
     404: "Repository not found, or it is not yours.",
-    409: "You reached the limit of saved analyses for this repository. Delete an old one first.",
-    413: "This analysis is too large to save.",
+    413: "This analysis is too large to keep in the history.",
+    422: "This analysis could not be kept in the history.",
     429: "Too many saves in a short time. Try again in a minute.",
     502: "GitHub did not respond. Please try again.",
-  }, SAVE_FAILED);
+  }, RECORD_FAILED);
 }
 
-export async function listSnapshots(repositoryId: string, kind?: SnapshotKind, fetcher: Fetcher= fetch): Promise<SnapshotSummary[]> {
-  const query= kind ? `?kind=${encodeURIComponent(kind)}` : "";
-  const response= await request(`${historyPath(repositoryId)}${query}`, { cache: "no-store" }, fetcher);
+export async function listSnapshots(repositoryId: string, fetcher: Fetcher= fetch): Promise<SnapshotSummary[]> {
+  const response= await request(historyPath(repositoryId), { cache: "no-store" }, fetcher);
   if (!response.ok) throw new ApiError(mapStatus(response.status, { 404: "Repository not found." }, LOAD_FAILED), response.status);
   const summaries= toSummaries(await response.json().catch(() => null));
   if (!summaries) throw new ApiError(LOAD_FAILED, 500);
   return summaries;
 }
 
-export async function createSnapshots(repositoryId: string, kinds: SnapshotKind[], fetcher: Fetcher= fetch): Promise<SnapshotSummary[]> {
-  const init= { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kinds }) };
+/**
+ * Guarda a análise: o diagrama que o navegador acabou de construir (ou nada, se não se conseguiu) e, do lado do servidor, as
+ * estatísticas do Git. `created` é falso quando já havia uma entrada recente do mesmo commit com tudo isto.
+ */
+export async function recordSnapshot(repositoryId: string, dfd: DfdGraph | null, fetcher: Fetcher= fetch): Promise<{ snapshot: SnapshotSummary; created: boolean }> {
+  const init= { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dfd ? { dfd } : {}) };
   const response= await request(historyPath(repositoryId), init, fetcher);
-  if (!response.ok) throw new ApiError(saveErrorMessage(response.status, await response.text().catch(() => "")), response.status);
-  const summaries= toSummaries(await response.json().catch(() => null));
-  if (!summaries) throw new ApiError(SAVE_FAILED, 502);
-  return summaries;
+  if (!response.ok) throw new ApiError(recordErrorMessage(response.status, await response.text().catch(() => "")), response.status);
+  const snapshot= toSummary(await response.json().catch(() => null));
+  if (!snapshot || snapshot === "skip") throw new ApiError(RECORD_FAILED, 502);
+  return { snapshot, created: response.status === 201 };
 }
 
 export async function getSnapshot(repositoryId: string, snapshotId: string, fetcher: Fetcher= fetch): Promise<SnapshotDetail> {

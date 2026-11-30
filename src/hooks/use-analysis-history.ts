@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useReducer } from "react";
 import { ApiError, errorMessage } from "@/lib/api/errors";
-import { createSnapshots, deleteSnapshot, listSnapshots, type SnapshotKind } from "@/lib/api/history";
+import { deleteSnapshot, listSnapshots } from "@/lib/api/history";
 import { historyReducer, INITIAL_HISTORY } from "./analysis-history-state";
 
-/** O histórico de um repositório (pelo id que o backend lhe deu). Com `null` (ainda a descobrir o id) não pede nada. */
+/** O histórico de um repositório (pelo id que o backend lhe deu). Com `null` (ainda a descobrir o id) não pede nada. As entradas criam-se sozinhas (ver use-record-analysis.ts). */
 export function useAnalysisHistory(repositoryId: string | null) {
   const [state, dispatch]= useReducer(historyReducer, INITIAL_HISTORY);
 
@@ -27,14 +27,6 @@ export function useAnalysisHistory(repositoryId: string | null) {
     load(repositoryId, () => true);
   }, [repositoryId, load]);
 
-  /** Guarda as análises pedidas e acrescenta-as à lista. Quem chama mostra o erro (ApiError) ao utilizador. */
-  const save= useCallback(async (kinds: SnapshotKind[]) => {
-    if (!repositoryId) throw new ApiError("Repository not found, or it is not yours.");
-    const created= await createSnapshots(repositoryId, kinds);
-    dispatch({ type: "saved", snapshots: created });
-    return created;
-  }, [repositoryId]);
-
   const remove= useCallback(async (snapshotId: string) => {
     if (!repositoryId) throw new ApiError("Repository not found, or it is not yours.");
     try {
@@ -46,5 +38,5 @@ export function useAnalysisHistory(repositoryId: string | null) {
     dispatch({ type: "removed", id: snapshotId });
   }, [repositoryId]);
 
-  return { state, save, remove, retry };
+  return { state, remove, retry };
 }

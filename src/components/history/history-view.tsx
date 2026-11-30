@@ -5,7 +5,7 @@ import { HistoryContent, type HistoryPhase } from "@/components/history/history-
 import { useToast } from "@/components/ui/toast";
 import { useAnalysisHistory } from "@/hooks/use-analysis-history";
 import { useRepositories } from "@/hooks/use-repositories";
-import { findRepositoryId, type SnapshotKind, type SnapshotSummary } from "@/lib/api/history";
+import { findRepositoryId, type SnapshotSummary } from "@/lib/api/history";
 
 /** Junta os dados (repositórios do utilizador e histórico do repositório) com o ecrã. Toda a apresentação está em HistoryContent. */
 export function HistoryView({ repository, slug }: { repository: string; slug: string }) {
@@ -20,14 +20,9 @@ export function HistoryView({ repository, slug }: { repository: string; slug: st
   else if (!repositoryId) phase= { status: "not-associated" };
   else phase= history.state;
 
-  const save= useCallback(async (kinds: SnapshotKind[]) => {
-    const created= await history.save(kinds);
-    notify(created.length === 1 ? "Snapshot saved." : `${created.length} snapshots saved.`);
-  }, [history, notify]);
-
   const remove= useCallback(async (snapshot: SnapshotSummary) => {
     await history.remove(snapshot.id);
-    notify("Snapshot deleted.");
+    notify("Analysis deleted.");
   }, [history, notify]);
 
   return (
@@ -35,7 +30,6 @@ export function HistoryView({ repository, slug }: { repository: string; slug: st
       repository={repository}
       slug={slug}
       phase={phase}
-      onSave={save}
       onDelete={remove}
       onRetry={repositories.state.status === "failed" ? repositories.retry : history.retry}
     />

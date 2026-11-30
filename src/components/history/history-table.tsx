@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { errorMessage } from "@/lib/api/errors";
-import { kindLabel, type SnapshotSummary } from "@/lib/api/history";
-import { describeSummary, formatExpires, formatSavedAt, shortCommit } from "@/lib/history-format";
+import type { SnapshotSummary } from "@/lib/api/history";
+import { describeParts, formatExpires, formatSavedAt, shortCommit } from "@/lib/history-format";
 
 type DeleteProps= { snapshot: SnapshotSummary; onDelete: (snapshot: SnapshotSummary) => Promise<void> };
 
@@ -18,7 +17,7 @@ function DeleteSnapshot({ snapshot, onDelete }: DeleteProps) {
   const [open, setOpen]= useState(false);
   const [pending, setPending]= useState(false);
   const [error, setError]= useState<string | null>(null);
-  const label= `${kindLabel(snapshot.kind)} saved on ${formatSavedAt(snapshot.createdAt)}`;
+  const label= `analysis saved on ${formatSavedAt(snapshot.createdAt)}`;
 
   async function confirm() {
     setPending(true);
@@ -42,7 +41,7 @@ function DeleteSnapshot({ snapshot, onDelete }: DeleteProps) {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete this snapshot?</AlertDialogTitle>
+          <AlertDialogTitle>Delete this analysis?</AlertDialogTitle>
           <AlertDialogDescription>The {label} will be deleted for good. This cannot be undone.</AlertDialogDescription>
         </AlertDialogHeader>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -67,9 +66,8 @@ export function HistoryTable({ snapshots, slug, onDelete }: { snapshots: Snapsho
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className="pl-6">Saved</TableHead>
-          <TableHead>Type</TableHead>
           <TableHead>Commit</TableHead>
-          <TableHead>Summary</TableHead>
+          <TableHead>Analysis</TableHead>
           <TableHead>Expires</TableHead>
           <TableHead className="pr-6 text-right"><span className="sr-only">Actions</span></TableHead>
         </TableRow>
@@ -78,12 +76,13 @@ export function HistoryTable({ snapshots, slug, onDelete }: { snapshots: Snapsho
         {snapshots.map((snapshot) => (
           <TableRow key={snapshot.id}>
             <TableCell className="pl-6 whitespace-nowrap">{formatSavedAt(snapshot.createdAt)}</TableCell>
-            <TableCell><Badge variant={snapshot.kind === "dfd" ? "info" : "default"}>{kindLabel(snapshot.kind)}</Badge></TableCell>
             <TableCell className="whitespace-nowrap">
               <span className="font-mono text-xs">{shortCommit(snapshot.commitSha)}</span>
               {snapshot.branch && <span className="text-muted-foreground"> · {snapshot.branch}</span>}
             </TableCell>
-            <TableCell className="text-muted-foreground">{describeSummary(snapshot)}</TableCell>
+            <TableCell className="text-muted-foreground">
+              {describeParts(snapshot.parts).map((line) => <div key={line}>{line}</div>)}
+            </TableCell>
             <TableCell className="whitespace-nowrap text-muted-foreground">{formatExpires(snapshot.expiresAt)}</TableCell>
             <TableCell className="pr-6">
               <div className="flex items-center justify-end gap-1">

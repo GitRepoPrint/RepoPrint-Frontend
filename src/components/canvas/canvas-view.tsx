@@ -23,24 +23,13 @@ import { CanvasToolbar } from "./canvas-toolbar";
 import { DfdNode } from "./dfd-node";
 import { FlowEdge } from "./flow-edge";
 import { Inspector } from "./inspector";
+import { FIT, THEME_VARS } from "./theme-vars";
 import { Toolbox } from "./toolbox";
 
 // Definidos fora do componente: se mudassem a cada render, o React Flow recriava todos os nós.
 const nodeTypes = { dfd: DfdNode };
 const edgeTypes = { flow: FlowEdge };
-const FIT = { padding: 0.12, maxZoom: 1, duration: 200 } as const;
 const NODE_KINDS: DfdNodeKind[] = ["external", "process", "store"];
-
-// Cores do fundo em pontos e do minimap, por tema (variáveis CSS que o React Flow lê).
-const THEME_VARS = [
-  "[--xy-background-pattern-color:#363948]",
-  "[.theme-light_&]:[--xy-background-pattern-color:#d0d4e4]",
-  "[--xy-minimap-background-color:#1b1e29]",
-  "[.theme-light_&]:[--xy-minimap-background-color:#ffffff]",
-  "[--xy-attribution-background-color:transparent]",
-  "[--xy-minimap-mask-background-color:#10141ccc]",
-  "[.theme-light_&]:[--xy-minimap-mask-background-color:#f6f7fccc]",
-].join(" ");
 
 type CanvasViewProps = {
   analysis: RepositoryAnalysis;

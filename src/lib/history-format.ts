@@ -1,15 +1,19 @@
-import type { SnapshotSummary } from "@/lib/api/history";
+import type { SnapshotParts } from "@/lib/api/history";
 
 const plural= (count: number, one: string, many: string= `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-/** Uma linha com o essencial de um registo (só números: é o resumo que fica em claro, o conteúdo está cifrado). */
-export function describeSummary(snapshot: SnapshotSummary): string {
-  if (snapshot.kind === "dfd") {
-    const { nodes, edges, filesParsed, sampled }= snapshot.summary;
-    return `${plural(nodes, "node")} · ${plural(edges, "edge")} · ${plural(filesParsed, "file")} parsed${sampled ? " (sampled)" : ""}`;
+/** Uma linha por parte da entrada, com o essencial (só números: é o resumo que fica em claro, o conteúdo está cifrado). */
+export function describeParts(parts: SnapshotParts): string[] {
+  const lines: string[]= [];
+  if (parts.dfd) {
+    const { nodes, edges, filesParsed, sampled }= parts.dfd;
+    lines.push(`${plural(nodes, "component")} · ${plural(edges, "connection")} · ${plural(filesParsed, "file")} read${sampled ? " (sampled)" : ""}`);
   }
-  const { totalCommits, activeContributors, openIssues }= snapshot.summary;
-  return `${plural(totalCommits, "commit")} · ${plural(activeContributors, "contributor")} · ${plural(openIssues, "open issue")}`;
+  if (parts.git) {
+    const { totalCommits, activeContributors, openIssues }= parts.git;
+    lines.push(`${plural(totalCommits, "commit")} · ${plural(activeContributors, "contributor")} · ${plural(openIssues, "open issue")}`);
+  }
+  return lines;
 }
 
 /** "30 Nov 2026, 12:05 UTC": em UTC, como o resto da aplicação, para não depender do fuso de quem vê. */

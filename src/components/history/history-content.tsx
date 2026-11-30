@@ -1,17 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { HistoryBodySkeleton } from "@/components/history/history-skeleton";
 import { HistoryTable } from "@/components/history/history-table";
-import { SaveSnapshotDialog } from "@/components/history/save-snapshot-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { filterSnapshots } from "@/hooks/analysis-history-state";
-import { AVAILABLE_KINDS, RESERVED_KINDS, kindLabel, type SnapshotKind, type SnapshotSummary } from "@/lib/api/history";
+import type { SnapshotSummary } from "@/lib/api/history";
 
 export type HistoryPhase=
   | { status: "loading" }
@@ -19,16 +15,12 @@ export type HistoryPhase=
   | { status: "failed"; message: string }
   | { status: "ready"; snapshots: SnapshotSummary[] };
 
-type Filter= SnapshotKind | "all";
-
 export type HistoryContentProps= {
   repository: string;
   slug: string;
   phase: HistoryPhase;
-  onSave: (kinds: SnapshotKind[]) => Promise<void>;
   onDelete: (snapshot: SnapshotSummary) => Promise<void>;
   onRetry: () => void;
-  defaultFilter?: Filter;
 };
 
 function StateCard({ title, message, role, children }: { title: string; message: string; role?: "alert" | "status"; children?: ReactNode }) {
@@ -43,14 +35,8 @@ function StateCard({ title, message, role, children }: { title: string; message:
   );
 }
 
-function Count({ value }: { value: number }) {
-  return <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">{value}</span>;
-}
-
-export function HistoryContent({ repository, slug, phase, onSave, onDelete, onRetry, defaultFilter= "all" }: HistoryContentProps) {
-  const [filter, setFilter]= useState<Filter>(defaultFilter);
+export function HistoryContent({ repository, slug, phase, onDelete, onRetry }: HistoryContentProps) {
   const snapshots= phase.status === "ready" ? phase.snapshots : [];
-  const visible= filterSnapshots(snapshots, filter);
 
   return (
     <main className="repositories-main" aria-busy={phase.status === "loading"}>
@@ -62,7 +48,6 @@ export function HistoryContent({ repository, slug, phase, onSave, onDelete, onRe
           <h1>Analysis history</h1>
           <p>{repository}</p>
         </div>
-        <SaveSnapshotDialog onSave={onSave} disabled={phase.status !== "ready"} />
       </div>
 
       {phase.status === "loading" && <HistoryBodySkeleton />}
@@ -80,30 +65,19 @@ export function HistoryContent({ repository, slug, phase, onSave, onDelete, onRe
       )}
 
       {phase.status === "ready" && snapshots.length === 0 && (
-        <StateCard title="No saved analyses yet" message="Save a snapshot to keep the data flow diagram and the Git statistics as they are today, and compare with them later." />
+        <StateCard title="No saved analyses yet" message="Each analysis is saved automatically when you open this repository's dashboard. Open it and it will show up here." />
       )}
 
       {phase.status === "ready" && snapshots.length > 0 && (
-        <Tabs value={filter} onValueChange={(value) => setFilter(value as Filter)} className="mt-8">
-          <TabsList>
-            <TabsTrigger value="all">All <Count value={snapshots.length} /></TabsTrigger>
-            {AVAILABLE_KINDS.map((kind) => (
-              <TabsTrigger key={kind} value={kind}>{kindLabel(kind)} <Count value={filterSnapshots(snapshots, kind).length} /></TabsTrigger>
-            ))}
-            {RESERVED_KINDS.map((kind) => (
-              <TabsTrigger key={kind} value={kind} disabled>{kindLabel(kind)} <Badge variant="outline">Soon</Badge></TabsTrigger>
-            ))}
-          </TabsList>
-          <TabsContent value={filter}>
-            {visible.length > 0 ? (
-              <Card className="gap-0 overflow-hidden py-0">
-                <HistoryTable snapshots={visible} slug={slug} onDelete={onDelete} />
-              </Card>
-            ) : (
-              <StateCard title={`No ${filter === "all" ? "analyses" : kindLabel(filter)} saved yet`} message="Use Save snapshot to keep one." />
-            )}
-          </TabsContent>
-        </Tabs>
+        <section className="mt-8" aria-label="Saved analyses">
+          <p className="mb-4 text-sm text-muted-foreground">
+            <strong className="font-semibold text-foreground">{snapshots.length} saved {snapshots.length === 1 ? "analysis" : "analyses"}.</strong>{" "}
+            Each one is saved automatically when you open the dashboard (at most once per commit per hour) and keeps the diagram and the Git statistics exactly as they were.
+          </p>
+          <Card className="gap-0 overflow-hidden py-0">
+            <HistoryTable snapshots={snapshots} slug={slug} onDelete={onDelete} />
+          </Card>
+        </section>
       )}
     </main>
   );

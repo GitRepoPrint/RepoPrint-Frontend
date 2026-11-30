@@ -39,7 +39,6 @@ export function HistorySkeleton() {
           <h1>Analysis history</h1>
           {name ? <p>{name}</p> : <Skeleton width={180} height={16} />}
         </div>
-        <Skeleton width={150} height={40} />
       </div>
       <HistoryBodySkeleton />
     </main>

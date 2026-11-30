@@ -2,28 +2,28 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SnapshotContent, type SnapshotContentProps } from "@/components/history/snapshot-content";
+import { TABS } from "@/components/dashboard/dashboard-view";
 import type { SnapshotDetail } from "@/lib/api/history";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {} }), useParams: () => ({ repoId: "octo--app" }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {} }), useParams: () => ({ repoId: "octo--app" }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/x" }));
 vi.mock("next/image", () => ({ default: (props: Record<string, unknown>) => createElement("img", { src: String(props.src), alt: String(props.alt ?? "") }) }));
+// O canvas (React Flow) só se desenha no navegador: aqui basta saber que o ecrã o pede
+vi.mock("next/dynamic", () => ({ default: () => function SavedCanvasStub() { return createElement("div", { "data-testid": "saved-canvas" }); } }));
 
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
 
 const evidence = { source: "code" as const, confidence: "high" as const, evidence: [{ file: "app/main.py" }] };
+const node = (id: string, kind: "process" | "data_store" | "external_entity", name: string, extra: object = {}) => ({ id, kind, name, provenance: evidence, ...extra });
 const graph = {
   schema_version: "1" as const, repository: { owner: "octo", repo: "app", ref: null }, level: "detail" as const,
-  nodes: [
-    { id: "process:api", kind: "process" as const, name: "Billing API", technology: "FastAPI", path: "app/api", provenance: evidence },
-    { id: "data_store:pg", kind: "data_store" as const, name: "Postgres", technology: "PostgreSQL", provenance: evidence },
-    { id: "external_entity:gh", kind: "external_entity" as const, name: "GitHub", provenance: evidence },
-  ],
+  nodes: [node("process:api", "process", "Billing API", { technology: "FastAPI", path: "app/api" }), node("data_store:pg", "data_store", "Postgres", { technology: "PostgreSQL" }), node("external_entity:gh", "external_entity", "GitHub")],
   edges: [
     { id: "e1", source: "process:api", target: "data_store:pg", label: "SQL", provenance: evidence },
     { id: "e2", source: "process:api", target: "external_entity:gh", label: "HTTPS", provenance: evidence },
   ],
-  meta: { producer: "backend-detail" as const, generated_at: "2026-11-30T12:00:00Z" },
+  meta: { producer: "combined" as const, generated_at: "2026-11-30T12:00:00Z" },
 };
-const dfdSummary = { nodes: 3, edges: 2, flows: 1, processes: 1, dataStores: 1, externalEntities: 1, filesParsed: 12, routes: 3, sampled: false, languages: [{ name: "python", files: 10 }, { name: "typescript", files: 2 }] };
+const dfdSummary = { nodes: 3, edges: 2, flows: 1, processes: 1, dataStores: 1, externalEntities: 1, filesParsed: 12, routes: 3, sampled: false, languages: [] };
 const gitSummary = { totalCommits: 120, activeContributors: 4, medianPrMergeTime: 6.5, openIssues: 9, ciPassing: true, license: "MIT", branches: 3 };
 const activity = {
   default_branch: "main", total_commits: 120, active_contributors: 4,
@@ -33,19 +33,20 @@ const activity = {
   commit_sha: "abc1234def", contributors: [{ login: "ana", commits: 90, last_commit_at: "2026-11-29T10:00:00Z" }],
 };
 const base = { id: "snap-1", schemaVersion: 1, createdAt: "2026-11-30T12:05:00Z", expiresAt: "2027-11-30T12:05:00Z", commitSha: "abc1234def", branch: "main" };
-const dfdDetail: SnapshotDetail = { ...base, kind: "dfd", summary: dfdSummary, graph };
-const gitDetail: SnapshotDetail = { ...base, kind: "git", summary: gitSummary, activity };
+const both: SnapshotDetail = { ...base, parts: { dfd: dfdSummary, git: gitSummary }, dfd: graph, git: activity };
+const onlyGit: SnapshotDetail = { ...base, parts: { git: gitSummary }, dfd: null, git: activity };
+const onlyDfd: SnapshotDetail = { ...base, parts: { dfd: dfdSummary }, dfd: graph, git: null };
 
-const content = (phase: SnapshotContentProps["phase"]) => html(createElement(SnapshotContent, { repository: "octo/app", slug: "octo--app", phase }));
+const content = (phase: SnapshotContentProps["phase"], tab?: SnapshotContentProps["defaultTab"]) =>
+  html(createElement(SnapshotContent, { repository: "octo/app", slug: "octo--app", phase, defaultTab: tab }));
 
-describe("SnapshotContent header", () => {
-  const out = content({ status: "ready", detail: gitDetail });
+describe("the saved page header", () => {
+  const out = content({ status: "ready", detail: both });
 
   it("says what this is and where it came from", () => {
     expect(out).toContain("<h1");
     expect(out).toContain("Saved analysis");
     expect(out).toContain("octo/app");
-    expect(out).toContain("Git statistics");
     expect(out).toContain("30 Nov 2026, 12:05 UTC");
     expect(out).toContain("abc1234");
     expect(out).not.toContain("abc1234def");
@@ -60,39 +61,54 @@ describe("SnapshotContent header", () => {
   });
 });
 
-describe("a git snapshot", () => {
+describe("the saved page is the whole dashboard, as it was", () => {
+  it("has the same tabs as the dashboard, with the same names in the same order", () => {
+    const out = content({ status: "ready", detail: both });
+    const labels = [...out.matchAll(/role="tab"[^>]*>([^<]*)</g)].map((m) => m[1].replace(/&amp;/g, "&"));
+    expect(labels).toEqual(TABS.map((tab) => tab.label));
+  });
+
+  it("opens on the diagram when there is one", () => {
+    const out = content({ status: "ready", detail: both });
+    expect(out).toMatch(/aria-selected="true"[^>]*data-state="active"[^>]*>Inferred Architecture/);
+  });
+
+  it("opens on the team view when there is no diagram", () => {
+    const out = content({ status: "ready", detail: onlyGit });
+    expect(out).toMatch(/aria-selected="true"[^>]*data-state="active"[^>]*>Team Dynamics/);
+  });
+
+  it("shows the whole diagram, with the same controls as the live page, not a short preview", () => {
+    const out = content({ status: "ready", detail: both }, "dfd");
+    expect(out).toContain('aria-label="What the diagram shows"');
+    for (const mode of ["Main flow", "Choose components", "Whole diagram"]) expect(out).toContain(mode);
+    expect(out).toContain("saved-canvas");
+    expect(out).not.toContain("dfd-preview");
+  });
+
   it("shows the team and hygiene view as it was", () => {
-    const out = content({ status: "ready", detail: gitDetail });
+    const out = content({ status: "ready", detail: both }, "team");
     expect(out).toContain("Team activity");
     expect(out).toContain("Team Dynamics and Repository Hygiene");
   });
-});
 
-describe("a DFD snapshot", () => {
-  const out = content({ status: "ready", detail: dfdDetail });
-
-  it("shows the counts of what was found", () => {
-    expect(out).toContain("Components");
-    expect(out).toContain("Data flows");
-    expect(out).toContain("Files parsed");
-    expect(out).toContain(">12<");
-    expect(out).toContain("python");
-    expect(out).toContain("typescript");
+  it("keeps the threat modeling tab, saying it is not available yet", () => {
+    const out = content({ status: "ready", detail: both }, "threats");
+    expect(out).toContain("Not available");
+    expect(out).toContain("Threat Modeling");
   });
 
-  it("draws the diagram", () => {
-    expect(out).toContain("dfd-preview");
+  it("says so when the diagram could not be saved", () => {
+    const out = content({ status: "ready", detail: onlyGit }, "dfd");
+    expect(out).toContain("Not available");
+    expect(out).toContain("diagram");
+    expect(out).not.toContain("saved-canvas");
   });
 
-  it("lists every component with its kind and technology", () => {
-    for (const text of ["Billing API", "Postgres", "GitHub", "FastAPI", "PostgreSQL", "app/api"]) expect(out).toContain(text);
-    expect(out).toContain("Process");
-    expect(out).toContain("Data store");
-    expect(out).toContain("External entity");
-  });
-
-  it("says when the repository was only sampled", () => {
-    expect(content({ status: "ready", detail: { ...dfdDetail, summary: { ...dfdSummary, sampled: true } } as SnapshotDetail })).toContain("sampled");
+  it("says so when the Git statistics could not be saved", () => {
+    const out = content({ status: "ready", detail: onlyDfd }, "team");
+    expect(out).toContain("Not available");
+    expect(out).not.toContain("Team activity");
   });
 });
 

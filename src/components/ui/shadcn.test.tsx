@@ -4,9 +4,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -98,28 +95,8 @@ describe("Tabs", () => {
   });
 });
 
-describe("Checkbox and Label", () => {
-  it("renders a labelled checkbox that reflects its state", () => {
-    const out = html(<div><Checkbox id="dfd" defaultChecked /><Label htmlFor="dfd">DFD</Label></div>);
-    expect(out).toContain('role="checkbox"');
-    expect(out).toContain('aria-checked="true"');
-    expect(out).toContain('for="dfd"');
-    expect(html(<Checkbox />)).toContain('aria-checked="false"');
-    expect(html(<Checkbox disabled />)).toContain("disabled");
-  });
-});
-
-describe("Dialogs", () => {
-  it("render nothing but their trigger while closed", () => {
-    const dialog = html(
-      <Dialog>
-        <DialogTrigger asChild><Button>Open</Button></DialogTrigger>
-        <DialogContent><DialogHeader><DialogTitle>T</DialogTitle><DialogDescription>D</DialogDescription></DialogHeader><DialogFooter>F</DialogFooter></DialogContent>
-      </Dialog>,
-    );
-    expect(dialog).toContain("Open");
-    expect(dialog).not.toContain("DialogTitle");
-    expect(dialog).toContain('aria-haspopup="dialog"');
+describe("AlertDialog", () => {
+  it("renders nothing but its trigger while closed", () => {
     const alert = html(
       <AlertDialog>
         <AlertDialogTrigger asChild><Button>Delete</Button></AlertDialogTrigger>
@@ -127,6 +104,8 @@ describe("Dialogs", () => {
       </AlertDialog>,
     );
     expect(alert).toContain("Delete");
+    expect(alert).toContain('aria-haspopup="dialog"');
     expect(alert).toContain('aria-expanded="false"');
+    expect(alert).not.toContain("Yes");
   });
 });

@@ -1,21 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { TABS } from "@/components/dashboard/dashboard-view";
+import { NotAvailableCard } from "@/components/dashboard/not-available-card";
 import { TeamTab } from "@/components/dashboard/team-tab";
-import { DfdScene } from "@/components/dfd/dfd-scene";
-import { Badge } from "@/components/ui/badge";
+import { SavedDiagram } from "@/components/history/saved-diagram";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toGitAnalysis } from "@/lib/api/git-analysis";
-import { kindLabel, type DfdSummary, type SnapshotDetail } from "@/lib/api/history";
-import { applyOverview, withoutAuxiliary } from "@/lib/dfd/focus";
-import { project } from "@/lib/dfd/project";
-import type { DfdGraph, GraphNodeKind } from "@/lib/dfd/schema";
-import { graphToDfdModel } from "@/lib/dfd/to-model";
+import type { SnapshotDetail } from "@/lib/api/history";
 import { formatExpires, formatSavedAt, shortCommit } from "@/lib/history-format";
 
 export type SnapshotPhase=
@@ -24,10 +21,9 @@ export type SnapshotPhase=
   | { status: "failed"; message: string }
   | { status: "ready"; detail: SnapshotDetail };
 
-export type SnapshotContentProps= { repository: string; slug: string; phase: SnapshotPhase };
+type TabId= (typeof TABS)[number]["id"];
 
-const NODE_KIND: Record<GraphNodeKind, string>= { process: "Process", data_store: "Data store", external_entity: "External entity" };
-const noop= () => {};
+export type SnapshotContentProps= { repository: string; slug: string; phase: SnapshotPhase; defaultTab?: TabId };
 
 function StateCard({ title, message, role, children }: { title: string; message: string; role?: "alert"; children?: ReactNode }) {
   return (
@@ -50,74 +46,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <Card className="gap-1 py-4">
-      <CardContent className="grid gap-1 px-5">
-        <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
-        <strong className="font-heading text-2xl">{value}</strong>
-      </CardContent>
-    </Card>
-  );
-}
-
-function DiagramPreview({ graph }: { graph: DfdGraph }) {
-  // O mesmo caminho da prévia do dashboard (sem testes nem documentação, no máximo 10 componentes), só de leitura
-  const model= useMemo(() => graphToDfdModel(applyOverview(project(withoutAuxiliary(graph), { expanded: new Set() })).view), [graph]);
-  return <DfdScene model={model} risk={{}} selected="" onSelect={noop} fit />;
-}
-
-function DfdSnapshot({ graph, summary }: { graph: DfdGraph; summary: DfdSummary }) {
-  return (
-    <section className="mt-8 grid gap-6" aria-label="Data flow diagram as it was saved">
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-        <Stat label="Components" value={summary.nodes} />
-        <Stat label="Connections" value={summary.edges} />
-        <Stat label="Data flows" value={summary.flows} />
-        <Stat label="Files parsed" value={summary.filesParsed} />
-        <Stat label="Routes" value={summary.routes} />
-      </div>
-
-      {(summary.languages.length > 0 || summary.sampled) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {summary.languages.map((language) => <Badge key={language.name} variant="secondary">{language.name} · {language.files}</Badge>)}
-          {summary.sampled && <span className="text-sm text-muted-foreground">The repository was sampled: not every file was read.</span>}
-        </div>
-      )}
-
-      <DiagramPreview graph={graph} />
-
-      <Card className="gap-0 overflow-hidden py-0">
-        <CardHeader className="border-b border-border px-6 py-4">
-          <CardTitle>All components</CardTitle>
-        </CardHeader>
-        <div className="max-h-96 overflow-y-auto">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-6">Name</TableHead>
-                <TableHead>Kind</TableHead>
-                <TableHead>Technology</TableHead>
-                <TableHead className="pr-6">Path</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {graph.nodes.map((node) => (
-                <TableRow key={node.id}>
-                  <TableCell className="pl-6 font-medium">{node.name}</TableCell>
-                  <TableCell><Badge variant="outline">{NODE_KIND[node.kind]}</Badge></TableCell>
-                  <TableCell className="text-muted-foreground">{node.technology ?? "—"}</TableCell>
-                  <TableCell className="pr-6 font-mono text-xs text-muted-foreground">{node.path ?? "—"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </Card>
-    </section>
-  );
-}
-
 function Loading() {
   return (
     <>
@@ -132,7 +60,33 @@ function Loading() {
   );
 }
 
-export function SnapshotContent({ repository, slug, phase }: SnapshotContentProps) {
+/** As três abas do dashboard, com o que se guardou: o diagrama inteiro, a equipa e a higiene como estavam, e a modelação de ameaças ainda por haver. */
+function SavedDashboard({ repository, detail, defaultTab }: { repository: string; detail: SnapshotDetail; defaultTab?: TabId }) {
+  const [tab, setTab]= useState<TabId>(defaultTab ?? (detail.dfd ? "dfd" : "team"));
+
+  return (
+    <Tabs value={tab} onValueChange={(value) => setTab(value as TabId)} className="mt-8">
+      <TabsList className="flex-wrap gap-x-8" aria-label="Saved analysis sections">
+        {TABS.map(({ id, label }) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}
+      </TabsList>
+      <TabsContent value="threats">
+        <NotAvailableCard title="Threat Modeling and Architectural Posture" reason="Threat modeling is not part of the saved analyses yet, so there is nothing to show here." />
+      </TabsContent>
+      <TabsContent value="dfd">
+        {detail.dfd
+          ? <SavedDiagram graph={detail.dfd} repository={repository} />
+          : <NotAvailableCard title="Inferred Architecture and Data Flow Diagram" reason="The diagram could not be built when this analysis was saved, so only the Git statistics were kept." />}
+      </TabsContent>
+      <TabsContent value="team">
+        {detail.git
+          ? <TeamTab analysis={toGitAnalysis(repository, detail.git)} />
+          : <NotAvailableCard title="Team Dynamics and Repository Hygiene" reason="The Git statistics were not part of this saved analysis." />}
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+export function SnapshotContent({ repository, slug, phase, defaultTab }: SnapshotContentProps) {
   const historyHref= `/repositories/${slug}/history`;
   const detail= phase.status === "ready" ? phase.detail : null;
 
@@ -166,8 +120,7 @@ export function SnapshotContent({ repository, slug, phase }: SnapshotContentProp
         <>
           <Card className="mt-8">
             <CardContent>
-              <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
-                <Fact label="Type"><Badge variant={detail.kind === "dfd" ? "info" : "default"}>{kindLabel(detail.kind)}</Badge></Fact>
+              <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 <Fact label="Saved">{formatSavedAt(detail.createdAt)}</Fact>
                 <Fact label="Commit"><span className="font-mono text-xs">{shortCommit(detail.commitSha)}</span></Fact>
                 <Fact label="Branch">{detail.branch ?? "—"}</Fact>
@@ -178,9 +131,7 @@ export function SnapshotContent({ repository, slug, phase }: SnapshotContentProp
               </p>
             </CardContent>
           </Card>
-
-          {detail.kind === "git" && <div className="mt-8"><TeamTab analysis={toGitAnalysis(repository, detail.activity)} /></div>}
-          {detail.kind === "dfd" && <DfdSnapshot graph={detail.graph} summary={detail.summary} />}
+          <SavedDashboard repository={repository} detail={detail} defaultTab={defaultTab} />
         </>
       )}
     </main>
