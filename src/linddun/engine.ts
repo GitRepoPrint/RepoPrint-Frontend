@@ -168,27 +168,28 @@ export function analyzeLinddun(dfd: unknown): LinddunReport {
 
 /** Converte um LinddunFinding no tipo Finding do RepoPrint */
 export function toFrontendFinding(f: LinddunFinding, index: number = 0): Finding {
+  const sevLower = f.severity?.toLowerCase();
+  const severity: Finding["severity"] =
+    sevLower === "high" || sevLower === "critical"
+      ? "high"
+      : sevLower === "medium"
+        ? "medium"
+        : sevLower === "low"
+          ? "low"
+          : undefined;
+
   return {
     id: `linddun-${f.threat_id.toLowerCase()}-${f.component_id}-${index}`,
     ref: f.threat_id,
     framework: "LINDDUN",
     category: f.category,
-    severity: "medium",
+    ...(severity ? { severity } : {}),
     component: f.component_name || f.component_id,
     file: f.file_path || (f.source && f.target ? `${f.source} -> ${f.target}` : "system"),
     location: f.source && f.target ? `${f.source} to ${f.target}` : f.component_name || f.target_type,
     title: f.title,
     impact: f.title,
     impactDetail: f.description,
-    exposure: {
-      impact: "medium",
-      impactLabel: f.category.toLowerCase(),
-      probability: "medium",
-    },
-    effort: {
-      level: "medium",
-      estimate: "~4 hours",
-    },
     topic: f.hotspot || f.category,
     mitigation: (f.consequences && f.consequences[0]) || f.description,
     regulatoryTags: f.threat_sources || [],

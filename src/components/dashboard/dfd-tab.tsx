@@ -229,17 +229,20 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
                 </button>
               )}
             </div>
-            {node.evidence ? (
+            {node.evidence && (
               <div>
                 <span className="dfd-node-panel-kicker">Where this comes from</span>
                 <Evidence repository={repository} node={node} />
               </div>
-            ) : nodeFindings.length ? (
+            )}
+            {nodeFindings.length > 0 ? (
               <ul className="dfd-node-findings">
                 {nodeFindings.map((f) => (
                   <li key={f.id}>
                     <div className="dfd-node-finding-top">
-                      <span className={`threat-report-severity ${f.severity}`}>{SEVERITY_LABEL[f.severity]}</span>
+                      {f.severity && (
+                        <span className={`threat-report-severity ${f.severity}`}>{SEVERITY_LABEL[f.severity]}</span>
+                      )}
                       <strong>{f.title}</strong>
                     </div>
                     <span>{f.framework} · {f.category}</span>
@@ -247,9 +250,9 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : !node.evidence ? (
               <p className="dfd-node-empty">No findings on this component.</p>
-            )}
+            ) : null}
           </aside>
         </div>
       </section>

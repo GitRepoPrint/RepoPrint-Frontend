@@ -42,7 +42,7 @@ export function Inspector({ node, findings }: InspectorProps) {
                 <div key={f.id} className={`finding-card ${f.framework.toLowerCase()}`}>
                   <div className="finding-head">
                     <span><Icon name={f.framework === "STRIDE" ? "warning" : "lock"} size={15} /> {f.framework} {f.framework === "STRIDE" ? "FINDING" : "RISK"}</span>
-                    <span className="finding-severity">{SEVERITY_LABEL[f.severity].toUpperCase()}</span>
+                    {f.severity && <span className="finding-severity">{SEVERITY_LABEL[f.severity].toUpperCase()}</span>}
                   </div>
                   <strong>{f.category}</strong>
                   <p>{f.impactDetail}</p>
