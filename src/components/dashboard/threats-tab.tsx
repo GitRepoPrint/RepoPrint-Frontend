@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo } from "react";
+import type { StrideReport } from "@/lib/api/stride";
 import type { Finding, RepositoryAnalysis } from "@/lib/api/types";
 import type { NodeRisk } from "@/lib/findings";
 import type { LinddunReport } from "@/linddun";
 
 export type ThreatsTabProps = {
   analysis: RepositoryAnalysis;
+  strideReport?: StrideReport | null;
   linddunReport?: LinddunReport | null;
   risks?: NodeRisk[];
   nodeId?: string;
@@ -18,9 +20,64 @@ export type ThreatsTabProps = {
 
 export function ThreatsTab({
   analysis,
+  strideReport,
   linddunReport,
 }: ThreatsTabProps) {
   const { findings } = analysis;
+
+  // Secção STRIDE preenchida com os resultados reais do endpoint GET /stride (ou fallback da análise)
+  const strideRows = useMemo(() => {
+    const rawFindings = strideReport?.findings;
+    if (rawFindings && rawFindings.length > 0) {
+      return rawFindings.map((f, idx) => {
+        const id = `stride-${f.threat_id.toLowerCase()}-${f.component_id ?? "system"}-${idx}`;
+        const compLabel = f.component_name || f.component_id || f.target_type || "Component";
+        const flowLabel =
+          f.source && f.target
+            ? `${f.source} → ${f.target}${f.protocol ? ` (${f.protocol})` : ""}`
+            : undefined;
+        const fileLabel = f.file_path || flowLabel;
+        const sev = String(f.severity || "Medium");
+
+        return {
+          id,
+          threatId: f.threat_id,
+          category: f.category,
+          title: f.title,
+          severity: sev,
+          severityClass: sev.toLowerCase(),
+          file: fileLabel,
+          component: compLabel,
+          description: f.description,
+          mitigation: f.mitigation || "",
+          references: f.references || [],
+        };
+      });
+    }
+
+    const repoStride = findings.filter((f) => f.framework === "STRIDE");
+    if (repoStride.length > 0) {
+      return repoStride.map((f, idx) => {
+        const sevLabel =
+          f.severity === "high" ? "High" : f.severity === "low" ? "Low" : "Medium";
+        return {
+          id: f.id || `stride-${idx}`,
+          threatId: f.ref || "",
+          category: f.category,
+          title: f.title,
+          severity: sevLabel,
+          severityClass: f.severity,
+          file: f.file !== "system" ? f.file : f.location,
+          component: f.component,
+          description: f.impactDetail || f.impact || f.title,
+          mitigation: f.mitigation || "",
+          references: f.regulatoryTags || [],
+        };
+      });
+    }
+
+    return [];
+  }, [strideReport, findings]);
 
   // Secção LINDDUN preenchida com as cartas e dados oficiais do LINDDUN GO
   const linddunRows = useMemo(() => {
@@ -111,30 +168,89 @@ export function ThreatsTab({
         </div>
       </section>
 
-      {/* 02 Threat Modeling Findings (STRIDE) (sem dados mock) */}
+      {/* 02 Threat Modeling Findings (STRIDE) */}
       <section className="formal-report-section">
         <div className="formal-section-title">
           <span>02</span>
           <h2>Threat Modeling Findings (STRIDE)</h2>
         </div>
         <div className="threat-report-table-wrap">
-          <table className="formal-table">
+          <table className="formal-table formal-table-stride">
             <thead>
               <tr>
-                <th>Threat</th>
-                <th>Affected file / flow</th>
+                <th className="col-threat">Threat</th>
+                <th className="col-component">Affected file / flow</th>
                 <th className="threat-report-severity-cell">Severity</th>
-                <th>Impact</th>
-                <th>Regulatory controls</th>
-                <th>Actions</th>
+                <th className="col-desc">Impact &amp; Mitigation</th>
+                <th className="col-controls">Regulatory controls</th>
+                <th className="col-actions">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td colSpan={6} style={{ textAlign: "center", padding: "32px 16px", color: "var(--c-text-2, #71717a)" }}>
-                  No STRIDE threat modeling findings available.
-                </td>
-              </tr>
+              {strideRows.length > 0 ? (
+                strideRows.map((finding) => (
+                  <tr key={finding.id}>
+                    <td>
+                      <strong>{finding.category}</strong>
+                      {finding.title && finding.title !== finding.category && (
+                        <div className="threat-report-context">
+                          {finding.threatId ? `[${finding.threatId}] ` : ""}
+                          {finding.title}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {finding.file ? <code>{finding.file}</code> : null}
+                      {finding.file && finding.component ? " " : null}
+                      {finding.component && (
+                        <span className="threat-report-context">
+                          {finding.file ? `(${finding.component})` : finding.component}
+                        </span>
+                      )}
+                    </td>
+                    <td className="threat-report-severity-cell">
+                      <span className={`threat-report-severity ${finding.severityClass}`}>
+                        {finding.severity}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="threat-report-desc">
+                        {finding.description}
+                      </div>
+                      {finding.mitigation && (
+                        <div className="threat-report-context" style={{ marginTop: "4px" }}>
+                          {finding.mitigation}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <div className="threat-report-tags">
+                        {finding.references.map((ref) => (
+                          <span className="threat-report-tag" key={ref}>
+                            {ref}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="threat-report-action-cell">
+                      <button
+                        type="button"
+                        className="threat-report-action disabled"
+                        disabled
+                        title="Not available yet"
+                      >
+                        Mark as False Positive
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", padding: "32px 16px", color: "var(--c-text-2, #71717a)" }}>
+                    No STRIDE threat modeling findings available.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

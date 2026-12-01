@@ -141,11 +141,11 @@ export function useLinddun(
                   "Non-compliance": fallbackReport.summary.by_category["Non-compliance"] ?? 0,
                 },
                 by_severity: {
-                  Critical: fallbackReport.summary.by_severity["Critical"] ?? 0,
-                  High: fallbackReport.summary.by_severity["High"] ?? 0,
-                  Medium: fallbackReport.summary.by_severity["Medium"] ?? 0,
-                  Low: fallbackReport.summary.by_severity["Low"] ?? 0,
-                  Info: fallbackReport.summary.by_severity["Info"] ?? 0,
+                  Critical: fallbackReport.summary.by_severity?.["Critical"] ?? 0,
+                  High: fallbackReport.summary.by_severity?.["High"] ?? 0,
+                  Medium: fallbackReport.summary.by_severity?.["Medium"] ?? 0,
+                  Low: fallbackReport.summary.by_severity?.["Low"] ?? 0,
+                  Info: fallbackReport.summary.by_severity?.["Info"] ?? 0,
                 },
               },
               findings: fallbackReport.findings.map((f) => ({

@@ -194,6 +194,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               ) : (
                 <ThreatsTab
                   analysis={effectiveAnalysis}
+                  strideReport={stride.status === "ready" ? stride.report : null}
                   linddunReport={report}
                   risks={risks}
                   nodeId={activeNodeId}
