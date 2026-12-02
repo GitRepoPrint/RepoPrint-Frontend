@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Tokens } from "./oidc";
 
 let cookieValue: string | undefined;
@@ -57,5 +57,24 @@ describe("peekSession", () => {
 
     expect(set).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("COOKIE_OPTIONS", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["https://repoprint.example", true],
+    ["http://mednat.ieeta.pt:8911", false],
+    ["http://localhost:3000", false],
+  ])("with APP_URL=%s, secure is %s", async (appUrl, secure) => {
+    vi.stubEnv("APP_URL", appUrl);
+    vi.resetModules();
+
+    const { COOKIE_OPTIONS }= await import("./session");
+
+    expect(COOKIE_OPTIONS.secure).toBe(secure);
   });
 });

@@ -3,10 +3,11 @@ import { SESSION_COOKIE, refreshTokens } from "./oidc";
 import type { Tokens } from "./oidc";
 
 const EXPIRY_MARGIN_MS= 10_000;
+const SECURE_COOKIES= (process.env.APP_URL ?? "").startsWith("https://");
 
 export const COOKIE_OPTIONS= {
   httpOnly: true,
-  secure: true,
+  secure: SECURE_COOKIES,
   sameSite: "lax" as const,
   path: "/",
 };
