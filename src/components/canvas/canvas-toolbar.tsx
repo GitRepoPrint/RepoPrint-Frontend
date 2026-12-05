@@ -12,13 +12,15 @@ type CanvasToolbarProps = {
   repository: string;
   branch: string;
   dirty: boolean;
+  /** O diagrama é o de uma análise guardada (e não o de agora). */
+  saved?: boolean;
   onBack: () => void;
   onLayout: () => void;
   onSave: () => void;
   onExport: () => void;
 };
 
-export function CanvasToolbar({ repository, branch, dirty, onBack, onLayout, onSave, onExport }: CanvasToolbarProps) {
+export function CanvasToolbar({ repository, branch, dirty, saved = false, onBack, onLayout, onSave, onExport }: CanvasToolbarProps) {
   const { zoomTo } = useReactFlow();
   const zoom = useStore((state) => state.transform[2]);
 
@@ -42,7 +44,7 @@ export function CanvasToolbar({ repository, branch, dirty, onBack, onLayout, onS
         <span className={`saved-state ${dirty ? "text-[#c28a2c]!" : ""}`} role="status">
           <span className={`status-dot ${dirty ? "bg-[#e9b44c]" : "green"}`} /> {dirty ? "Unsaved changes" : "All changes saved"}
         </span>
-        <span className="live-badge"><span className="status-dot green" /> LIVE CANVAS</span>
+        <span className="live-badge"><span className="status-dot green" /> {saved ? "SAVED COPY" : "LIVE CANVAS"}</span>
         <span className="toolbar-divider" />
         <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => stepZoom(-0.1)}><Icon name="minus" size={16} /></button>
         <span className="zoom-text">{Math.round(zoom * 100)}%</span>

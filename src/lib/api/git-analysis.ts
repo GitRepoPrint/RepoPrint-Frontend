@@ -181,7 +181,6 @@ export function toGitAnalysis(repository: string, body: BackendActivity): Reposi
     analyzedAt: body.fetched_at,
     lastScanned: `at ${formatClock(body.fetched_at, "UTC")}`,
     executiveSummary: null,
-    scans: [],
     findings: [],
     dfd: EMPTY_DFD,
     team: {

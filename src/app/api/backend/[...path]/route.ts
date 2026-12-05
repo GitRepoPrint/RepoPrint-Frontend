@@ -6,6 +6,9 @@ import { activeSession, clearSession } from "@/lib/auth/session";
 export const dynamic= "force-dynamic";
 
 const FORWARDED_HEADERS= ["content-type", "accept"];
+// Do que o backend responde só passa o necessário (nada de cookies nem cabeçalhos internos): `cache-control` para o conteúdo privado
+// (o histórico decifrado diz no-store) não ficar guardado no navegador, e `retry-after` para se saber quanto esperar.
+const RETURNED_HEADERS= ["content-disposition", "cache-control", "retry-after"];
 
 async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const session= await activeSession();
@@ -33,8 +36,10 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
   if (upstream.status === 401) await clearSession();
 
   const responseHeaders= new Headers({ "Content-Type": upstream.headers.get("content-type") ?? "application/json" });
-  const disposition= upstream.headers.get("content-disposition");
-  if (disposition) responseHeaders.set("Content-Disposition", disposition);
+  for (const name of RETURNED_HEADERS) {
+    const value= upstream.headers.get(name);
+    if (value) responseHeaders.set(name, value);
+  }
   return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 }
 

@@ -2,12 +2,15 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { AnalysisRecorder } from "@/components/history/analysis-recorder";
+import { SavedBanner } from "@/components/history/saved-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
 import { useToast } from "@/components/ui/toast";
 import { repoSlug } from "@/lib/api/repositories";
 import { risksByNode } from "@/lib/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
+import { useSavedAnalysis } from "@/lib/saved-analysis";
 import type { Finding, RepositoryAnalysis } from "@/lib/api/types";
 import { DashboardHeader } from "./dashboard-header";
 import { DfdTab } from "./dfd-tab";
@@ -31,20 +34,21 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { notify } = useToast();
+  // Dentro de uma análise guardada esta é a mesma página, só que com o que se guardou (ver lib/saved-analysis.tsx)
+  const saved = useSavedAnalysis();
 
   const rawTab = searchParams.get("tab");
   const tab: Tab = isTab(rawTab) ? rawTab : analysis.source === "git" ? "team" : "threats";
   const codeReason = "The code of this repository has not been analyzed, so there is nothing to show here.";
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
-  const [scanId, setScanId] = useState(analysis.scans[0]?.id ?? "");
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [triaged, setTriaged] = useState<Finding | null>(null);
   const closeTriage = useCallback(() => setTriaged(null), []);
   const risks = useMemo(() => risksByNode(analysis.dfd, analysis.findings), [analysis]);
   const [nodeId, setNodeId] = useState(risks[0]?.node.id ?? "");
 
-  const base = `/repositories/${repoSlug(analysis.repository)}`;
+  const base = saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`;
   const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}`;
 
   function selectTab(next: Tab) {
@@ -66,17 +70,17 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   return (
     <>
       <main className="dashboard-main print:hidden!">
+        {saved && <SavedBanner saved={saved} />}
         <DashboardHeader
           repository={analysis.repository}
           lastScanned={analysis.lastScanned}
           branches={analysis.branches}
           branch={branch}
           onBranchChange={setBranch}
-          scans={analysis.scans}
-          scanId={scanId}
-          onScanChange={setScanId}
-          onBack={() => router.push("/repositories")}
-          onScan={() => router.push(canvasUrl)}
+          historyHref={saved ? saved.historyHref : analysis.source === "git" ? `${base}/history` : undefined}
+          onBack={() => router.push(saved ? saved.historyHref : "/repositories")}
+          backLabel={saved ? "Back to the history" : undefined}
+          onScan={saved ? undefined : () => router.push(canvasUrl)}
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
         />
 
@@ -111,7 +115,10 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                 onShowInDiagram={(id) => openNode("dfd", id)}
               />
             )}
-            {tab === "dfd" && (
+            {tab === "dfd" && saved && !saved.dfd && (
+              <NotAvailableCard title="Inferred Architecture and Data Flow Diagram" reason="The diagram could not be built when this analysis was saved, so only the Git statistics were kept." />
+            )}
+            {tab === "dfd" && !(saved && !saved.dfd) && (
               <DfdTab
                 repository={analysis.repository}
                 demoModel={analysis.dfd}
@@ -132,6 +139,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
       )}
 
       <DashboardReportDocument analysis={analysis} branch={branch} />
+      {/* Guarda a análise no histórico (só repositórios reais; não desenha nada) */}
+      {analysis.source === "git" && !saved && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
     </>
   );
 }
