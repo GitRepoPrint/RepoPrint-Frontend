@@ -1,7 +1,5 @@
 import type { DetailState, RepositoryDfd } from "@/hooks/use-repository-dfd";
-import type { SnapshotSummary } from "@/lib/api/history";
-import { combineGraphs } from "@/lib/dfd/combine";
-import type { DfdGraph } from "@/lib/dfd/schema";
+import type { SavedDfd, SnapshotSummary } from "@/lib/api/history";
 
 /** O mesmo commit só volta a entrar no histórico passada esta hora (o backend aplica a mesma regra: aqui serve para nem enviar o diagrama). */
 export const RECORD_INTERVAL_MS= 60 * 60 * 1000;
@@ -24,8 +22,8 @@ export function recordingSettled(dfd: RepositoryDfd, detail: DetailState, detail
   return !detailAvailable || detail.status === "ready" || detail.status === "error";
 }
 
-/** O diagrama completo: a configuração e, se a análise do código correu, o código por cima (o mesmo que a página do diagrama mostra). */
-export function graphToRecord(dfd: RepositoryDfd, detail: DetailState): DfdGraph | null {
+/** O que a página do repositório usa para desenhar o diagrama: o overview, o código por cima (se a análise correu) e se a leitura ficou incompleta. */
+export function dfdToRecord(dfd: RepositoryDfd, detail: DetailState): SavedDfd | null {
   if (dfd.status !== "ready") return null;
-  return detail.status === "ready" ? combineGraphs(dfd.graph, detail.graph) : dfd.graph;
+  return { overview: dfd.graph, detail: detail.status === "ready" ? detail.graph : null, partial: dfd.partial };
 }

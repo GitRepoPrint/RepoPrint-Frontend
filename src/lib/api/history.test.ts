@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./errors";
 import { deleteSnapshot, findRepositoryId, getSnapshot, listSnapshots, recordSnapshot, recordErrorMessage } from "./history";
 import type { DfdGraph } from "@/lib/dfd/schema";
+import type { SavedDfd } from "./history";
 
 const REPO= "6f1c1f0e-7a52-4d3e-9c43-1f2a9a0b7c11";
 const SNAP= "0d3b6c1a-2b54-4c79-8a7e-3d1f4b5c6d7e";
@@ -22,6 +23,8 @@ const graph= {
   edges: [{ id: "e1", source: "process:app", target: "data_store:pg", label: "SQL", provenance: evidence }],
   meta: { producer: "combined", generated_at: "2026-11-30T12:00:00Z" },
 } as unknown as DfdGraph;
+const detailGraph= { ...graph, level: "detail", meta: { producer: "backend-detail", generated_at: "2026-11-30T12:01:00Z", stats: { files_parsed: 12 } } } as unknown as DfdGraph;
+const savedDfd: SavedDfd= { overview: graph, detail: detailGraph, partial: true };
 const activity= {
   default_branch: "main", total_commits: 120, active_contributors: 4,
   contributors_window: { complete: true, commits_read: 120, since: "2026-01-01T00:00:00Z" }, bots_excluded: 1, median_pr_merge_time: 6.5,
@@ -126,15 +129,15 @@ describe("recordSnapshot", () => {
   it("posts the full diagram and says the entry is new on a 201", async () => {
     const fetcher= answer(201, row());
 
-    const result= await recordSnapshot(REPO, graph, fetcher);
+    const result= await recordSnapshot(REPO, savedDfd, fetcher);
 
-    expect(fetcher).toHaveBeenCalledWith(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dfd: graph }) });
+    expect(fetcher).toHaveBeenCalledWith(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dfd: savedDfd }) });
     expect(result.created).toBe(true);
     expect(result.snapshot.id).toBe(SNAP);
   });
 
   it("says nothing was added on a 200 (the same commit was already recorded)", async () => {
-    expect((await recordSnapshot(REPO, graph, answer(200, row()))).created).toBe(false);
+    expect((await recordSnapshot(REPO, savedDfd, answer(200, row()))).created).toBe(false);
   });
 
   it("can record without a diagram when it could not be built", async () => {
@@ -155,7 +158,7 @@ describe("recordSnapshot", () => {
     [503, "The history is not available right now. Try again later."],
     [500, "Could not save the analysis to the history."],
   ])("explains a %i answer", async (status, message) => {
-    await expect(recordSnapshot(REPO, graph, answer(status, { detail: "x" }))).rejects.toMatchObject({ message, status });
+    await expect(recordSnapshot(REPO, savedDfd, answer(status, { detail: "x" }))).rejects.toMatchObject({ message, status });
   });
 
   it("keeps a special message for a private repository whose GitHub app is not installed", () => {
@@ -163,20 +166,28 @@ describe("recordSnapshot", () => {
   });
 
   it("rejects an answer with the wrong shape", async () => {
-    await expect(recordSnapshot(REPO, graph, answer(201, { ok: true }))).rejects.toBeInstanceOf(ApiError);
+    await expect(recordSnapshot(REPO, savedDfd, answer(201, { ok: true }))).rejects.toBeInstanceOf(ApiError);
   });
 });
 
 describe("getSnapshot", () => {
-  it("returns the whole analysis: the diagram and the git statistics", async () => {
-    const fetcher= answer(200, { ...row(), payload: { dfd: graph, git: activity } });
+  it("returns the whole analysis: the diagram (overview, code detail and the partial flag) and the git statistics", async () => {
+    const fetcher= answer(200, { ...row(), payload: { dfd: savedDfd, git: activity } });
 
     const result= await getSnapshot(REPO, SNAP, fetcher);
 
     expect(fetcher).toHaveBeenCalledWith(`${base}/${SNAP}`, { cache: "no-store" });
-    expect(result.dfd?.nodes).toHaveLength(2);
+    expect(result.dfd?.overview.nodes).toHaveLength(2);
+    expect(result.dfd?.detail?.meta.producer).toBe("backend-detail");
+    expect(result.dfd?.partial).toBe(true);
     expect(result.git).toMatchObject({ total_commits: 120, cached: true, refresh_available_at: "2026-11-30T11:59:00Z" });
     expect(result.id).toBe(SNAP);
+  });
+
+  it("accepts a diagram without the code detail", async () => {
+    const result= await getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: { overview: graph, detail: null, partial: false }, git: activity } }));
+
+    expect(result.dfd?.detail).toBeNull();
   });
 
   it("accepts an entry that only has one part", async () => {
@@ -187,8 +198,11 @@ describe("getSnapshot", () => {
   });
 
   it("refuses a payload that does not match what it says it has", async () => {
-    await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: { nodes: "x" }, git: activity } }))).rejects.toThrow("This saved analysis could not be read");
-    await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: graph, git: { total_commits: "many" } } }))).rejects.toBeInstanceOf(ApiError);
+    await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: { overview: { nodes: "x" }, detail: null, partial: false }, git: activity } }))).rejects.toThrow("This saved analysis could not be read");
+    await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: savedDfd, git: { total_commits: "many" } } }))).rejects.toBeInstanceOf(ApiError);
+    await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: { overview: graph, detail: { nodes: "x" }, partial: false }, git: activity } }))).rejects.toBeInstanceOf(ApiError);
+    await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: { overview: graph, detail: null, partial: "yes" }, git: activity } }))).rejects.toBeInstanceOf(ApiError);
+    await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: { dfd: graph, git: activity } }))).rejects.toBeInstanceOf(ApiError);
     await expect(getSnapshot(REPO, SNAP, answer(200, { ...row() }))).rejects.toBeInstanceOf(ApiError);
     await expect(getSnapshot(REPO, SNAP, answer(200, { ...row(), payload: {} }))).rejects.toBeInstanceOf(ApiError);
   });

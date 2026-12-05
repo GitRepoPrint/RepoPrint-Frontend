@@ -17,19 +17,31 @@ import {
   GRID, MAX_ZOOM, MIN_ZOOM, NODE_HEIGHT, NODE_WIDTH, createNode, diagramFromModel, serializeDiagram, toDiagram, toFlowEdge, toFlowEdges, toFlowNodes,
 } from "@/lib/dfd/graph";
 import { downloadFile, fileBaseName } from "@/lib/download";
+import { diagramKey, useSavedAnalysis } from "@/lib/saved-analysis";
 import type { DfdFlowEdge, DfdFlowNode } from "@/lib/dfd/graph";
 import { autoLayout } from "@/lib/dfd/layout";
 import { CanvasToolbar } from "./canvas-toolbar";
 import { DfdNode } from "./dfd-node";
 import { FlowEdge } from "./flow-edge";
 import { Inspector } from "./inspector";
-import { FIT, THEME_VARS } from "./theme-vars";
 import { Toolbox } from "./toolbox";
 
 // Definidos fora do componente: se mudassem a cada render, o React Flow recriava todos os nós.
 const nodeTypes = { dfd: DfdNode };
 const edgeTypes = { flow: FlowEdge };
+const FIT = { padding: 0.12, maxZoom: 1, duration: 200 } as const;
 const NODE_KINDS: DfdNodeKind[] = ["external", "process", "store"];
+
+// Cores do fundo em pontos e do minimap, por tema (variáveis CSS que o React Flow lê).
+const THEME_VARS = [
+  "[--xy-background-pattern-color:#363948]",
+  "[.theme-light_&]:[--xy-background-pattern-color:#d0d4e4]",
+  "[--xy-minimap-background-color:#1b1e29]",
+  "[.theme-light_&]:[--xy-minimap-background-color:#ffffff]",
+  "[--xy-attribution-background-color:transparent]",
+  "[--xy-minimap-mask-background-color:#10141ccc]",
+  "[.theme-light_&]:[--xy-minimap-mask-background-color:#f6f7fccc]",
+].join(" ");
 
 type CanvasViewProps = {
   analysis: RepositoryAnalysis;
@@ -57,11 +69,14 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false }: Can
   const { resolvedTheme } = useTheme();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
+  // Numa análise guardada o diagrama editado guarda-se à parte (ver diagramKey) e "voltar" é para a cópia guardada
+  const saved = useSavedAnalysis();
+  const storageKey = diagramKey(analysis.repository, saved);
 
   // Este componente só corre no browser (ver canvas-loader.tsx), por isso o diagrama guardado no localStorage
   // pode ser lido logo no estado inicial; se não houver nenhum, usa o da análise.
   // useNodesState/useEdgesState só usam o valor inicial na primeira vez; depois o estado é do React Flow.
-  const [initial] = useState(() => (fresh ? null : loadDiagram(analysis.repository, live)) ?? diagramFromModel(analysis.dfd));
+  const [initial] = useState(() => (fresh ? null : loadDiagram(storageKey, live)) ?? diagramFromModel(analysis.dfd));
   const [nodes, setNodes, onNodesChange] = useNodesState<DfdFlowNode>(useMemo(() => toFlowNodes(initial), [initial]));
   const [edges, setEdges, onEdgesChange] = useEdgesState<DfdFlowEdge>(useMemo(() => toFlowEdges(initial), [initial]));
   const [savedSerial, setSavedSerial] = useState(() => serializeDiagram(initial));
@@ -127,7 +142,7 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false }: Can
   }
 
   function save() {
-    if (saveDiagram(analysis.repository, diagram, live)) {
+    if (saveDiagram(storageKey, diagram, live)) {
       setSavedSerial(serializeDiagram(diagram));
       notify("Diagram saved locally.");
     } else {
@@ -147,7 +162,8 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false }: Can
         repository={analysis.repository}
         branch={branch}
         dirty={dirty}
-        onBack={() => router.push(`/repositories/${repoSlug(analysis.repository)}`)}
+        saved={saved !== null}
+        onBack={() => router.push(saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`)}
         onLayout={layout}
         onSave={save}
         onExport={exportSvg}

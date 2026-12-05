@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RepositoryDfd, DetailState } from "@/hooks/use-repository-dfd";
 import type { SnapshotSummary } from "@/lib/api/history";
 import type { DfdGraph } from "@/lib/dfd/schema";
-import { graphToRecord, isRecentlyRecorded, recordingSettled, RECORD_INTERVAL_MS } from "./history-record";
+import { dfdToRecord, isRecentlyRecorded, recordingSettled, RECORD_INTERVAL_MS } from "./history-record";
 
 const NOW= Date.parse("2026-11-30T12:00:00Z");
 const MINUTE= 60_000;
@@ -81,21 +81,22 @@ describe("recordingSettled", () => {
   });
 });
 
-describe("graphToRecord", () => {
-  it("is the overview and the code analysis put together, like the full diagram page shows", () => {
-    const graph= graphToRecord(ready, detailReady)!;
+describe("dfdToRecord", () => {
+  it("is the overview with the code analysis next to it, as the page itself keeps them", () => {
+    const saved= dfdToRecord({ ...ready, partial: true }, detailReady)!;
 
-    expect(graph.meta.producer).toBe("combined");
-    expect(graph.nodes.map((n) => n.id).sort()).toEqual(["process:a", "process:a/b"]);
+    expect(saved.overview).toBe(overview);
+    expect(saved.detail).toBe(detailGraph);
+    expect(saved.partial).toBe(true);
   });
 
-  it("is only the overview when the code analysis failed or is not available", () => {
-    expect(graphToRecord(ready, detailFailed)).toBe(overview);
-    expect(graphToRecord(ready, detailIdle)).toBe(overview);
+  it("has no code detail when the code analysis failed or is not available", () => {
+    expect(dfdToRecord(ready, detailFailed)).toEqual({ overview, detail: null, partial: false });
+    expect(dfdToRecord(ready, detailIdle)).toEqual({ overview, detail: null, partial: false });
   });
 
   it("is nothing when the diagram could not be built", () => {
-    expect(graphToRecord(failed, detailIdle)).toBeNull();
-    expect(graphToRecord(loading, detailIdle)).toBeNull();
+    expect(dfdToRecord(failed, detailIdle)).toBeNull();
+    expect(dfdToRecord(loading, detailIdle)).toBeNull();
   });
 });

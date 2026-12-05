@@ -1,5 +1,5 @@
-import { SnapshotSkeleton } from "@/components/history/snapshot-skeleton";
+import { DashboardSkeleton } from "@/components/skeletons/page-skeletons";
 
 export default function Loading() {
-  return <SnapshotSkeleton />;
+  return <DashboardSkeleton />;
 }

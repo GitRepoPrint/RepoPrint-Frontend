@@ -194,3 +194,33 @@ describe("header and report with GitHub data", () => {
     expect(card).toContain("Nothing to show.");
   });
 });
+
+describe("header of a saved analysis", () => {
+  const analysis= toGitAnalysis("org/repo", BODY);
+  const render= () => renderToStaticMarkup(
+    <DashboardHeader
+      repository={analysis.repository}
+      lastScanned={analysis.lastScanned}
+      branches={analysis.branches}
+      branch={analysis.defaultBranch}
+      onBranchChange={() => undefined}
+      historyHref="/repositories/org--repo/history"
+      backLabel="Back to the history"
+      onBack={() => undefined}
+      onExport={() => undefined}
+    />,
+  );
+
+  it("has no Scan Now (there is nothing to scan) but keeps the time and the export", () => {
+    const out= render();
+
+    expect(out).not.toContain("Scan Now");
+    expect(out).toContain("Last scanned at 10:30 UTC");
+    expect(out).toContain("Export PDF Report");
+  });
+
+  it("names where the back button goes", () => {
+    expect(render()).toContain('aria-label="Back to the history"');
+    expect(render()).not.toContain("Back to repositories");
+  });
+});

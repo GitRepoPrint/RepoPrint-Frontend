@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRepositories } from "@/hooks/use-repositories";
 import { useRepositoryDfd } from "@/hooks/use-repository-dfd";
 import { findRepositoryId, listSnapshots, recordSnapshot } from "@/lib/api/history";
-import { graphToRecord, isRecentlyRecorded, recordingSettled } from "@/lib/history-record";
+import { dfdToRecord, isRecentlyRecorded, recordingSettled } from "@/lib/history-record";
 
 type Decision= "checking" | "skip" | "record";
 
@@ -39,7 +39,7 @@ function RecordRun({ repository, repositoryId }: { repository: string; repositor
     if (sent.current || !recordingSettled(dfd, detail, detailAvailable)) return;
     sent.current= true;
     // O histórico é um extra: se falhar não se diz nada ao utilizador (está a ver o dashboard, não o histórico)
-    recordSnapshot(repositoryId, graphToRecord(dfd, detail)).catch((error: unknown) => console.warn("The analysis could not be saved to the history", error));
+    recordSnapshot(repositoryId, dfdToRecord(dfd, detail)).catch((error: unknown) => console.warn("The analysis could not be saved to the history", error));
   }, [dfd, detail, detailAvailable, repositoryId]);
 
   return null;

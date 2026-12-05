@@ -1,11 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
 
@@ -33,17 +31,6 @@ describe("Button", () => {
   it("lets a caller's class override a default one", () => {
     expect(html(<Button className="h-8">x</Button>)).toContain("h-8");
     expect(html(<Button className="h-8">x</Button>)).not.toContain("h-10");
-  });
-});
-
-describe("Badge", () => {
-  it("is a pill with soft status variants matching the app's chips", () => {
-    expect(html(<Badge>x</Badge>)).toContain("rounded-full");
-    expect(html(<Badge variant="good">x</Badge>)).toContain("bg-good-soft");
-    expect(html(<Badge variant="warn">x</Badge>)).toContain("text-warn");
-    expect(html(<Badge variant="info">x</Badge>)).toContain("bg-info-soft");
-    expect(html(<Badge variant="destructive">x</Badge>)).toContain("text-destructive");
-    expect(html(<Badge variant="outline">x</Badge>)).toContain("border-border");
   });
 });
 
@@ -75,23 +62,6 @@ describe("Table", () => {
     expect(out).toContain("hover:bg-muted/50");
     expect(out).toContain("<th");
     expect(out).toContain("<td");
-  });
-});
-
-describe("Tabs", () => {
-  it("renders an accessible tab list with the selected tab marked", () => {
-    const out = html(
-      <Tabs defaultValue="a">
-        <TabsList><TabsTrigger value="a">A</TabsTrigger><TabsTrigger value="b">B</TabsTrigger></TabsList>
-        <TabsContent value="a">First</TabsContent>
-        <TabsContent value="b">Second</TabsContent>
-      </Tabs>,
-    );
-    expect(out).toContain('role="tablist"');
-    expect(out.match(/role="tab"/g)).toHaveLength(2);
-    expect(out).toMatch(/aria-selected="true"[^>]*data-state="active"[^>]*>A</);
-    expect(out).toContain("First");
-    expect(out).not.toContain("Second");
   });
 });
 

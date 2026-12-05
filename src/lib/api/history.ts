@@ -25,7 +25,14 @@ export type SnapshotSummary= {
   id: string; schemaVersion: number; createdAt: string; expiresAt: string; commitSha: string | null; branch: string | null; parts: SnapshotParts;
 };
 
-export type SnapshotDetail= SnapshotSummary & { dfd: DfdGraph | null; git: BackendActivity | null };
+/**
+ * O diagrama tal como a página do repositório o usa para se desenhar: o overview (inferido da configuração), o grafo do código (se
+ * a análise de código correu) e se a leitura ficou incompleta. Guarda-se isto, e não os dois já juntos, para a página guardada passar
+ * pelo mesmo código da página de todos os dias e ficar igual.
+ */
+export type SavedDfd= { overview: DfdGraph; detail: DfdGraph | null; partial: boolean };
+
+export type SnapshotDetail= SnapshotSummary & { dfd: SavedDfd | null; git: BackendActivity | null };
 
 type Fetcher= (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -109,19 +116,22 @@ function toSummaries(body: unknown): SnapshotSummary[] | null {
   return result;
 }
 
+function toSavedDfd(value: unknown): SavedDfd | null {
+  if (!isRecord(value) || !isDfdGraph(value.overview) || !isBoolean(value.partial)) return null;
+  if (value.detail !== null && value.detail !== undefined && !isDfdGraph(value.detail)) return null;
+  return { overview: value.overview, detail: (value.detail as DfdGraph | null | undefined) ?? null, partial: value.partial };
+}
+
 function toDetail(body: unknown): SnapshotDetail | null {
   const summary= toSummary(body);
   if (summary === null || summary === "skip" || !isRecord(body) || !isRecord(body.payload)) return null;
   const { dfd, git }= body.payload;
   // O backend não guarda `cached` nem `refresh_available_at` (dizem como se serviu um pedido, não o que o repositório tem)
   const activity= isRecord(git) ? { ...git, cached: true, refresh_available_at: git.fetched_at } : null;
-  if (summary.parts.dfd && !isDfdGraph(dfd)) return null;
+  const savedDfd= summary.parts.dfd ? toSavedDfd(dfd) : null;
+  if (summary.parts.dfd && !savedDfd) return null;
   if (summary.parts.git && !isBackendActivity(activity)) return null;
-  return {
-    ...summary,
-    dfd: summary.parts.dfd ? (dfd as DfdGraph) : null,
-    git: summary.parts.git ? (activity as BackendActivity) : null,
-  };
+  return { ...summary, dfd: savedDfd, git: summary.parts.git ? (activity as BackendActivity) : null };
 }
 
 async function request(path: string, init: RequestInit, fetcher: Fetcher): Promise<Response> {
@@ -170,7 +180,7 @@ export async function listSnapshots(repositoryId: string, fetcher: Fetcher= fetc
  * Guarda a análise: o diagrama que o navegador acabou de construir (ou nada, se não se conseguiu) e, do lado do servidor, as
  * estatísticas do Git. `created` é falso quando já havia uma entrada recente do mesmo commit com tudo isto.
  */
-export async function recordSnapshot(repositoryId: string, dfd: DfdGraph | null, fetcher: Fetcher= fetch): Promise<{ snapshot: SnapshotSummary; created: boolean }> {
+export async function recordSnapshot(repositoryId: string, dfd: SavedDfd | null, fetcher: Fetcher= fetch): Promise<{ snapshot: SnapshotSummary; created: boolean }> {
   const init= { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dfd ? { dfd } : {}) };
   const response= await request(historyPath(repositoryId), init, fetcher);
   if (!response.ok) throw new ApiError(recordErrorMessage(response.status, await response.text().catch(() => "")), response.status);
