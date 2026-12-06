@@ -33,15 +33,15 @@ export function RepositoriesBodySkeleton({ rows = 3 }: { rows?: number }) {
         <div className="repository-health-stats">
           <div>
             <span className="stat-icon green-icon"><Icon name="shield" size={19} /></span>
-            <span className="stat-label">HEALTHY PROJECTS</span>
+            <span className="stat-label">FULLY ANALYZED</span>
             <strong><Skeleton inline width={60} height={38} /></strong>
-            <small>Security score of 80 or higher</small>
+            <small>All three stages done</small>
           </div>
           <div>
             <span className="stat-icon orange-icon"><Icon name="warning" size={19} /></span>
             <span className="stat-label">NEEDS ATTENTION</span>
             <strong><Skeleton inline width={60} height={38} /></strong>
-            <small>Opportunity to improve</small>
+            <small>Last analysis too long ago</small>
           </div>
         </div>
         <div className="lupa-wrap"><Skeleton circle width={200} height={200} /></div>
@@ -59,16 +59,16 @@ export function RepositoriesBodySkeleton({ rows = 3 }: { rows?: number }) {
       </div>
 
       <div className="repository-list">
-        <div className="repository-list-columns"><span>REPOSITORY</span><span>SECURITY SCORE</span><span>ADDED</span><span /></div>
+        <div className="repository-list-columns"><span>REPOSITORY</span><span>PROGRESS OF ANALYSIS</span><span>LAST ANALYSIS</span><span /></div>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="repository-row">
             <span className="repo-identity">
               <span className="repo-icon"><Icon name="github" size={19} /></span>
               <span><Skeleton inline width={170} height={16} /></span>
             </span>
-            <span className="repo-score"><Skeleton inline width={110} height={14} /></span>
+            <span className="repo-score"><Skeleton inline width={190} height={26} /></span>
             <span className="repo-updated"><Icon name="clock" size={14} /> <Skeleton inline width={90} height={14} /></span>
-            <Icon name="arrowRight" size={17} className="row-arrow" />
+            <span className="row-end"><Icon name="arrowRight" size={17} className="row-arrow" /></span>
           </div>
         ))}
         <div className="repository-bottom">

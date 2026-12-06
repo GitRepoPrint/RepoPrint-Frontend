@@ -1,14 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AssociateModal } from "@/components/repositories/associate-modal";
+import { AnalysisProgressBar } from "@/components/repositories/analysis-progress";
 import { RepositoryHealth } from "@/components/repositories/repository-health";
 import { Icon } from "@/components/ui/icon";
 import { RepositoriesBodySkeleton } from "@/components/skeletons/page-skeletons";
 import { useToast } from "@/components/ui/toast";
 import { useRepositories } from "@/hooks/use-repositories";
+import { NEEDS_APP_TIP, needsApp } from "@/lib/analysis-progress";
 import { errorMessage } from "@/lib/api/errors";
 import { associateRepository, formatAdded, parseGithubRepository, repoSlug } from "@/lib/api/repositories";
 import type { SavedRepository } from "@/lib/api/types";
@@ -20,9 +22,19 @@ function RepositoryRow({ item, onOpen }: { item: SavedRepository; onOpen: (item:
         <span className="repo-icon"><Icon name={item.isPrivate ? "lock" : "github"} size={19} /></span>
         <span><strong>{item.name}</strong></span>
       </span>
-      <span className="repo-score"><span className="pending-score">Pending analysis</span></span>
-      <span className="repo-updated"><Icon name="clock" size={14} /> Added {formatAdded(item.addedAt)}</span>
-      <Icon name="arrowRight" size={17} className="row-arrow" />
+      <span className="repo-score"><AnalysisProgressBar analysis={item.analysis} /></span>
+      <span className="repo-updated">
+        <Icon name="clock" size={14} /> {item.analysis.lastAnalysisAt ? formatAdded(item.analysis.lastAnalysisAt) : "Never"}
+      </span>
+      <span className="row-end">
+        {needsApp(item.analysis) && (
+          <span className="repo-warning" role="img" aria-label={NEEDS_APP_TIP}>
+            <Icon name="warning" size={18} />
+            <span className="repo-warning-tip" aria-hidden="true">{NEEDS_APP_TIP}</span>
+          </span>
+        )}
+        <Icon name="arrowRight" size={17} className="row-arrow" />
+      </span>
     </button>
   );
 }
@@ -69,7 +81,8 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
     window.history.replaceState(null, "", "/repositories");
   }, [githubStatus, githubAppStatus, notify]);
 
-  const repositories= state.status === "ready" ? state.repositories : [];
+  const repositories= useMemo(() => (state.status === "ready" ? state.repositories : []), [state]);
+  const tracked= useMemo(() => repositories.map(({ name, analysis }) => ({ name, analysis })), [repositories]);
   const query= search.toLowerCase();
   const filtered= repositories.filter((r) => r.name.toLowerCase().includes(query));
 
@@ -128,7 +141,7 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
 
         {state.status === "ready" && repositories.length > 0 && (
           <>
-            <RepositoryHealth repositories={repositories.map(({ name }) => ({ name, score: null }))} />
+            <RepositoryHealth repositories={tracked} />
 
             <div className="repository-list-heading">
               <div><h2>Repository overview <span>{repositories.length}</span></h2></div>
@@ -139,7 +152,7 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
             </div>
 
             <div className="repository-list">
-              <div className="repository-list-columns"><span>REPOSITORY</span><span>SECURITY SCORE</span><span>ADDED</span><span /></div>
+              <div className="repository-list-columns"><span>REPOSITORY</span><span>PROGRESS OF ANALYSIS</span><span>LAST ANALYSIS</span><span /></div>
               {filtered.length
                 ? filtered.map((item) => <RepositoryRow key={item.id} item={item} onOpen={open} />)
                 : <div className="repo-empty">No repositories match your search.</div>}

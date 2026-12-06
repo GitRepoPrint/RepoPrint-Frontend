@@ -161,7 +161,7 @@ describe("the diagram tab skeleton matches the diagram tab", () => {
 describe("the repositories skeleton matches the repositories page", () => {
   it("has the real title, button, column headings and legend texts", () => {
     const out = html(createElement(RepositoriesSkeleton));
-    for (const text of ["Your repositories", "Associate repository", "HEALTHY PROJECTS", "NEEDS ATTENTION", "Repository overview", "REPOSITORY", "SECURITY SCORE", "ADDED", "Add another repository"]) {
+    for (const text of ["Your repositories", "Associate repository", "FULLY ANALYZED", "NEEDS ATTENTION", "Repository overview", "REPOSITORY", "PROGRESS OF ANALYSIS", "LAST ANALYSIS", "Add another repository"]) {
       expect(out).toContain(text);
     }
   });
