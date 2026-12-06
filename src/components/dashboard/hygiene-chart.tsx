@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { KeyboardEvent } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { TeamStats } from "@/lib/api/types";
 
 type View = "commits" | "merge" | "activity";
@@ -130,72 +130,55 @@ function summarize(view: View, team: TeamStats) {
 export function HygieneChart({ team }: { team: TeamStats }) {
   const [view, setView] = useState<View>("commits");
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = VIEWS[(VIEWS.findIndex((item) => item.id === view) + step + VIEWS.length) % VIEWS.length].id;
-    setView(next);
-    document.getElementById(`chart-tab-${next}`)?.focus();
-  }
-
   const weeks = team.weeklyCommits?.length ? team.weeklyCommits : null;
   const prs = team.recentPrs?.length ? [...team.recentPrs].sort((a, b) => a.number - b.number) : null;
   const average = weeks ? Math.round(weeks.reduce((sum, n) => sum + n, 0) / weeks.length) : 0;
   const summary = summarize(view, team);
 
   return (
-    <section className="hygiene-chart" aria-labelledby="hygiene-chart-title">
-      <header className="hygiene-chart-header">
-        <h4 id="hygiene-chart-title">Git activity</h4>
-        <div className="chart-tabs" role="tablist" aria-label="Chart" onKeyDown={onKeyDown}>
-          {VIEWS.map((item) => (
-            <button
-              key={item.id}
-              id={`chart-tab-${item.id}`}
-              type="button"
-              role="tab"
-              aria-selected={view === item.id}
-              aria-controls="hygiene-chart-panel"
-              tabIndex={view === item.id ? 0 : -1}
-              className={view === item.id ? "chart-tab active" : "chart-tab"}
-              onClick={() => setView(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </header>
+    <Tabs asChild value={view} onValueChange={(next) => setView(next as View)}>
+      <section className="hygiene-chart" aria-labelledby="hygiene-chart-title">
+        <header className="hygiene-chart-header">
+          <h4 id="hygiene-chart-title">Git activity</h4>
+          <TabsList className="chart-tabs" aria-label="Chart">
+            {VIEWS.map((item) => (
+              <TabsTrigger key={item.id} value={item.id} className="chart-tab">
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </header>
 
-      <div id="hygiene-chart-panel" role="tabpanel" aria-labelledby={`chart-tab-${view}`}>
-        {view === "commits" && !weeks && <Unavailable label="Commits per week" />}
-        {view === "commits" && weeks && (
-          <Bars
-            values={weeks}
-            labels={[`${weeks.length} weeks ago`, "This week"]}
-            lineAt={average}
-            limit={average}
-            caption={`Average, ${average} commits per week`}
-            unit="commits"
-          />
-        )}
-        {view === "merge" && !prs && <Unavailable label="PR merge time" />}
-        {view === "merge" && prs && (
-          <Bars
-            values={prs.map((pr) => pr.hours)}
-            labels={[`PR #${prs[0].number}`, `PR #${prs[prs.length - 1].number}`]}
-            lineAt={MERGE_TARGET_HOURS}
-            limit={MERGE_TARGET_HOURS}
-            warnAbove={MERGE_TARGET_HOURS}
-            caption={`Hours to merge. Line marks ${MERGE_TARGET_HOURS}h`}
-            unit="hours"
-          />
-        )}
-        {view === "activity" && !team.punchCard && <Unavailable label="Activity by day and hour" />}
-        {view === "activity" && team.punchCard && <Heatmap punchCard={team.punchCard} />}
-        {summary && <p className="chart-summary">{summary}</p>}
-        {view !== "merge" && team.chartNote && <p className="chart-summary">{team.chartNote}</p>}
-      </div>
-    </section>
+        <TabsContent value={view}>
+          {view === "commits" && !weeks && <Unavailable label="Commits per week" />}
+          {view === "commits" && weeks && (
+            <Bars
+              values={weeks}
+              labels={[`${weeks.length} weeks ago`, "This week"]}
+              lineAt={average}
+              limit={average}
+              caption={`Average, ${average} commits per week`}
+              unit="commits"
+            />
+          )}
+          {view === "merge" && !prs && <Unavailable label="PR merge time" />}
+          {view === "merge" && prs && (
+            <Bars
+              values={prs.map((pr) => pr.hours)}
+              labels={[`PR #${prs[0].number}`, `PR #${prs[prs.length - 1].number}`]}
+              lineAt={MERGE_TARGET_HOURS}
+              limit={MERGE_TARGET_HOURS}
+              warnAbove={MERGE_TARGET_HOURS}
+              caption={`Hours to merge. Line marks ${MERGE_TARGET_HOURS}h`}
+              unit="hours"
+            />
+          )}
+          {view === "activity" && !team.punchCard && <Unavailable label="Activity by day and hour" />}
+          {view === "activity" && team.punchCard && <Heatmap punchCard={team.punchCard} />}
+          {summary && <p className="chart-summary">{summary}</p>}
+          {view !== "merge" && team.chartNote && <p className="chart-summary">{team.chartNote}</p>}
+        </TabsContent>
+      </section>
+    </Tabs>
   );
 }

@@ -7,6 +7,7 @@ import { AssociateModal } from "@/components/repositories/associate-modal";
 import { AnalysisProgressBar } from "@/components/repositories/analysis-progress";
 import { RepositoryHealth } from "@/components/repositories/repository-health";
 import { Icon } from "@/components/ui/icon";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { RepositoriesBodySkeleton } from "@/components/skeletons/page-skeletons";
 import { useToast } from "@/components/ui/toast";
 import { useRepositories } from "@/hooks/use-repositories";
@@ -16,8 +17,17 @@ import { associateRepository, formatAdded, parseGithubRepository, repoSlug } fro
 import type { SavedRepository } from "@/lib/api/types";
 
 function RepositoryRow({ item, onOpen }: { item: SavedRepository; onOpen: (item: SavedRepository) => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+
   return (
-    <button type="button" className="repository-row" onClick={() => onOpen(item)}>
+    <button
+      type="button"
+      className="repository-row"
+      onClick={() => onOpen(item)}
+      onFocus={(event) => setFocused(event.currentTarget.matches(":focus-visible"))}
+      onBlur={() => setFocused(false)}
+    >
       <span className="repo-identity">
         <span className="repo-icon"><Icon name={item.isPrivate ? "lock" : "github"} size={19} /></span>
         <span><strong>{item.name}</strong></span>
@@ -28,10 +38,16 @@ function RepositoryRow({ item, onOpen }: { item: SavedRepository; onOpen: (item:
       </span>
       <span className="row-end">
         {needsApp(item.analysis) && (
-          <span className="repo-warning" role="img" aria-label={NEEDS_APP_TIP}>
-            <Icon name="warning" size={18} />
-            <span className="repo-warning-tip" aria-hidden="true">{NEEDS_APP_TIP}</span>
-          </span>
+          <TooltipProvider delayDuration={0}>
+            <Tooltip open={hovered || focused} onOpenChange={setHovered}>
+              <TooltipTrigger asChild>
+                <span className="repo-warning" role="img" aria-label={NEEDS_APP_TIP}>
+                  <Icon name="warning" size={18} />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="w-[340px]">{NEEDS_APP_TIP}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
         <Icon name="arrowRight" size={17} className="row-arrow" />
       </span>

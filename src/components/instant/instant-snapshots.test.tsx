@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { InstantReportDocument } from "@/components/report/instant-report-document";
 import type { InstantReport as Report } from "@/lib/api/types";
-import { StatusModal } from "./activity-card";
+import { Dialog } from "@/components/ui/dialog";
+import { StatusRules } from "./activity-card";
 import { InstantReport } from "./instant-report";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
@@ -59,9 +60,8 @@ describe("instant analysis markup", () => {
 
   it("offers the explanation of the statuses behind an info button", () => {
     expect(page).toContain('aria-label="What the activity statuses mean"');
-    const modal= renderToStaticMarkup(<StatusModal onClose={() => undefined} />);
+    const modal= renderToStaticMarkup(<Dialog open><StatusRules /></Dialog>);
 
-    expect(modal).toContain('role="dialog"');
     expect(modal).toContain("Based on the commits on the default branch in the last 90 days. Merge commits and bot commits are counted.");
     for (const text of ["Archived", "Stopped", "Low activity", "Active", "Very active", "1 to 10 commits.", "11 to 80 commits.", "81 or more commits."]) expect(modal).toContain(text);
     expect(modal).not.toMatch(/[\u2013\u2014]/);

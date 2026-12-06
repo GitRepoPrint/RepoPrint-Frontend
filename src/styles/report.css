@@ -7,7 +7,6 @@
   }
   .topbar,
   .export-report,
-  .modal-backdrop,
   .toast {
     display: none !important;
   }

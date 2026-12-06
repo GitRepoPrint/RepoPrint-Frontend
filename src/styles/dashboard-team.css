@@ -438,7 +438,8 @@
   border-color: var(--c-accent);
 }
 
-.chart-tab.active {
+.chart-tab.active,
+.chart-tab[data-state="active"] {
   border-color: var(--c-accent);
   background: var(--c-accent-soft);
   color: var(--c-accent);

@@ -306,34 +306,6 @@
   color: #efb184;
 }
 
-.repo-warning-tip {
-  position: absolute;
-  right: calc(100% + 10px);
-  top: 50%;
-  transform: translateY(-50%);
-  width: 340px;
-  padding: 8px 11px;
-  border: 1px solid #4a4f5e;
-  border-radius: 8px;
-  background: #252a37;
-  color: #e5e7ee;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: left;
-  white-space: normal;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.15s;
-  z-index: 5;
-}
-
-.repo-warning:hover .repo-warning-tip,
-.repository-row:focus-visible .repo-warning-tip {
-  opacity: 1;
-  visibility: visible;
-}
-
 .analysis-labels span {
   color: #898e9e;
   font-size: 11px;
@@ -568,13 +540,6 @@
 
 .theme-light .repo-warning {
   color: #ad6937;
-}
-
-.theme-light .repo-warning-tip {
-  background: #fff;
-  border-color: #d8dce6;
-  color: #2d3042;
-  box-shadow: 0 6px 18px rgba(40, 42, 58, 0.12);
 }
 
 .theme-light .analysis-labels span {

@@ -1,62 +1,38 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
-import { useEscapeKey } from "@/hooks/use-escape-key";
 import { ACTIVITY_STATUSES } from "@/lib/activity-status";
 import type { InstantActivity } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
 
-const FOCUSABLE= "button:not(:disabled)";
-
-export function StatusModal({ onClose }: { onClose: () => void }) {
-  const card= useRef<HTMLDivElement>(null);
-  useEscapeKey(onClose);
-
-  function trapFocus(event: KeyboardEvent) {
-    if (event.key !== "Tab" || !card.current) return;
-    const items= Array.from(card.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-    if (items.length === 0) return;
-    const first= items[0];
-    const last= items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
+export function StatusRules() {
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        ref={card}
-        className="modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="activity-status-title"
-        aria-describedby="activity-status-description"
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={trapFocus}
-      >
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Close" autoFocus><Icon name="close" size={20} /></button>
-        <h2 id="activity-status-title">Activity status</h2>
-        <p id="activity-status-description">
-          Based on the commits on the default branch in the last 90 days. Merge commits and bot commits are counted.
-        </p>
-        <dl className="activity-statuses">
-          {ACTIVITY_STATUSES.map((status) => (
-            <div key={status.key}>
-              <dt>{status.label}</dt>
-              <dd>{status.rule}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </div>
+    <>
+      <DialogTitle>Activity status</DialogTitle>
+      <DialogDescription>
+        Based on the commits on the default branch in the last 90 days. Merge commits and bot commits are counted.
+      </DialogDescription>
+      <dl className="activity-statuses">
+        {ACTIVITY_STATUSES.map((status) => (
+          <div key={status.key}>
+            <dt>{status.label}</dt>
+            <dd>{status.rule}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+function StatusModal({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent>
+        <StatusRules />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -96,7 +72,7 @@ export function ActivityCard({ activity }: { activity: InstantActivity }) {
           <dt>Open issues and PRs</dt><dd>{facts.openIssuesAndPrs}</dd>
         </dl>
       </details>
-      {open && createPortal(<StatusModal onClose={close} />, document.body)}
+      {open && <StatusModal onClose={close} />}
     </article>
   );
 }

@@ -27,10 +27,6 @@
   font-size: 13px;
 }
 
-.branch-menu {
-  min-width: 145px;
-}
-
 .export-report {
   align-self: center;
 }
@@ -367,7 +363,8 @@
   color: #27272a;
 }
 
-.dashboard-tab.active {
+.dashboard-tab.active,
+.dashboard-tab[data-state="active"] {
   border-bottom-color: #7046be;
   color: #7046be;
   font-weight: 600;
@@ -404,7 +401,8 @@
   color: #27272a;
 }
 
-.theme-light .dashboard-tab.active {
+.theme-light .dashboard-tab.active,
+.theme-light .dashboard-tab[data-state="active"] {
   border-bottom-color: #7046be;
   color: #7046be;
 }
@@ -616,19 +614,6 @@
   color: #a1a1aa;
 }
 
-.theme-dark .dashboard-controls .branch-menu {
-  border-color: #3f3f46;
-  background: #27272a;
-}
-
-.theme-dark .dashboard-controls .branch-menu button {
-  color: #f4f4f5;
-}
-
-.theme-dark .dashboard-controls .branch-menu button:hover {
-  background: #3f3f46;
-}
-
 .theme-dark .dashboard-controls .analysis-history-controls select {
   border-color: #3f3f46;
   background: #27272a;
@@ -709,6 +694,7 @@
   flex-wrap: wrap;
 }
 
-.app-shell .dashboard-tab.active {
+.app-shell .dashboard-tab.active,
+.app-shell .dashboard-tab[data-state="active"] {
   font-weight: var(--fw-bold);
 }

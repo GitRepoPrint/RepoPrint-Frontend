@@ -1,0 +1,38 @@
+/* Tokens dos componentes shadcn, ligados às cores do tema da app */
+
+@theme inline {
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-modal-border: var(--modal-border);
+  --color-overlay: var(--overlay);
+}
+
+:root,
+.theme-dark {
+  --card: #1b1d28;
+  --popover: #27272a;
+  --popover-foreground: #d4d4d8;
+  --accent: #3f3f46;
+  --accent-foreground: #fff;
+  --border: #3f3f46;
+  --muted-foreground: #a4a3b1;
+  --modal-border: #62527f;
+  --overlay: #05060acb;
+}
+
+.theme-light {
+  --card: #fff;
+  --popover: #fff;
+  --popover-foreground: #3f3f46;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --border: #e4e4e7;
+  --muted-foreground: #a4a3b1;
+  --modal-border: #d4c8ee;
+  --overlay: #05060acb;
+}
