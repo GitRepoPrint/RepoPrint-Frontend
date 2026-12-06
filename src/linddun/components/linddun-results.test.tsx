@@ -4,9 +4,9 @@ import { findings as demoFindings } from "@/lib/api/mock/findings";
 import { mockAnalysis } from "@/lib/api/mock/analysis";
 import { analyzeLinddun, repositoryLinddunFindings, threatKey } from "@/linddun";
 import type { LinddunReport } from "@/linddun";
-import { webApp } from "@/linddun/fixture";
-import { LinddunResults } from "../linddun/linddun-results";
-import { ThreatsTab } from "./threats-tab";
+import { webApp } from "@/linddun/engine/fixture";
+import { LinddunResults } from "./linddun-results";
+import { ThreatsTab } from "@/components/dashboard/threats-tab";
 
 // Um repositório real nunca pode mostrar as ameaças LINDDUN de demonstração: nem a carregar, nem com erro, nem sem ameaças.
 const DEMO_TITLES = demoFindings.filter((f) => f.framework === "LINDDUN").map((f) => f.title);

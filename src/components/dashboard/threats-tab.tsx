@@ -3,9 +3,9 @@
 import { useMemo } from "react";
 import type { RepositoryAnalysis } from "@/lib/api/types";
 import type { NodeRisk } from "@/lib/findings";
-import { LinddunResults } from "@/components/linddun/linddun-results";
-import type { LinddunFalsePositive } from "@/lib/api/linddun-feedback";
-import type { LinddunReport, LinddunThreat } from "@/linddun/types";
+import { LinddunResults } from "@/linddun/components/linddun-results";
+import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
+import type { LinddunReport, LinddunThreat } from "@/linddun/engine/types";
 
 export type ThreatsTabProps = {
   analysis: RepositoryAnalysis;

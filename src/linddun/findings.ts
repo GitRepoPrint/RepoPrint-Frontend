@@ -1,5 +1,5 @@
 import type { DfdModel, Finding } from "@/lib/api/types";
-import type { LinddunEvidence, LinddunReport, LinddunThreat } from "./types";
+import type { LinddunEvidence, LinddunReport, LinddunThreat } from "./engine/types";
 
 /** Identifica a mesma ameaça de uma análise para a outra: a carta e o sítio. */
 export const threatKey = (t: Pick<LinddunThreat, "threat_id" | "component_id">) => `${t.threat_id}|${t.component_id}`;

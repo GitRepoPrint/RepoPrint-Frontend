@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import type { InstantReport as Report } from "@/lib/api/types";
-import { LinddunResults } from "@/components/linddun/linddun-results";
+import { LinddunResults } from "@/linddun/components/linddun-results";
 import type { UseLinddunResult } from "@/linddun";
 import { UnavailableFrameworkCard, UnavailablePanel } from "./unavailable-card";
 

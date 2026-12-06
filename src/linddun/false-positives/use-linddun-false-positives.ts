@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { listLinddunFalsePositives, markLinddunFalsePositive, removeLinddunFalsePositive } from "@/lib/api/linddun-feedback";
-import type { LinddunFalsePositive } from "@/lib/api/linddun-feedback";
+import { listLinddunFalsePositives, markLinddunFalsePositive, removeLinddunFalsePositive } from "@/linddun/false-positives/api";
+import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { threatKey } from "@/linddun/findings";
-import type { LinddunThreat } from "@/linddun/types";
+import type { LinddunThreat } from "@/linddun/engine/types";
 
 type Loaded = { repository: string; items: LinddunFalsePositive[]; failed: boolean };
 

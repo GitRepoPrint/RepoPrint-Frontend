@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorMessage } from "@/lib/api/errors";
 import type { DfdGraph } from "@/lib/dfd/schema";
-import { analyzeLinddun } from "./engine";
-import { analyzable, loadDfd } from "./load";
-import type { LinddunReport } from "./types";
+import { analyzeLinddun } from "./engine/engine";
+import { analyzable, loadDfd } from "./dfd";
+import type { LinddunReport } from "./engine/types";
 
 export interface UseLinddunResult {
   status: "idle" | "loading" | "ready" | "error";

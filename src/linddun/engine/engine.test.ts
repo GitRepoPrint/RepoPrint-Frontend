@@ -8,7 +8,7 @@ import { selectConfigFiles } from "@/lib/dfd/overview/select";
 import type { DfdGraph } from "@/lib/dfd/schema";
 import type { DfdModel } from "@/lib/api/types";
 import { analyzeLinddun, catalog } from "./engine";
-import { attachLinddunFindingsToDfdModel, findingId, repositoryLinddunFindings, threatKey } from "./findings";
+import { attachLinddunFindingsToDfdModel, findingId, repositoryLinddunFindings, threatKey } from "../findings";
 import { api, client, edge, graph, process, store, thirdParty, webApp } from "./fixture";
 import { DETECTIONS, HINTS } from "./rules";
 import { isPersonModel, routeSignals, words } from "./signals";

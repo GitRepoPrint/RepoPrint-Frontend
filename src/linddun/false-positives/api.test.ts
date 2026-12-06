@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { LinddunThreat } from "@/linddun/types";
-import { listLinddunFalsePositives, markLinddunFalsePositive, removeLinddunFalsePositive } from "./linddun-feedback";
+import type { LinddunThreat } from "@/linddun/engine/types";
+import { listLinddunFalsePositives, markLinddunFalsePositive, removeLinddunFalsePositive } from "./api";
 
 const threat = { threat_id: "L1", component_id: "a->b:HTTP requests", category: "Linking", title: "t" } as LinddunThreat;
 const saved = { id: "abc", threat_id: "L1", component_id: "a->b:HTTP requests", reason: "internal only" };

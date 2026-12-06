@@ -6,7 +6,7 @@ import { FocusBar } from "@/components/dfd/focus-bar";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { useDfdFocus } from "@/hooks/use-dfd-focus";
-import { useLinddunFalsePositives } from "@/hooks/use-linddun-false-positives";
+import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-false-positives";
 import { useRepositoryDfd } from "@/hooks/use-repository-dfd";
 import { useRepositoryStride } from "@/hooks/use-repository-stride";
 import { isDemoRepository } from "@/lib/api/repositories";

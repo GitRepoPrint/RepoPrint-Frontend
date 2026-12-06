@@ -1,5 +1,5 @@
-import type { LinddunThreat } from "@/linddun/types";
-import { ApiError } from "./errors";
+import type { LinddunThreat } from "@/linddun/engine/types";
+import { ApiError } from "@/lib/api/errors";
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 

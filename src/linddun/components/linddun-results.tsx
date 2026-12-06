@@ -1,7 +1,7 @@
-import type { LinddunFalsePositive } from "@/lib/api/linddun-feedback";
-import { catalog } from "@/linddun/engine";
+import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
+import { catalog } from "@/linddun/engine/engine";
 import { evidenceText, threatKey } from "@/linddun/findings";
-import type { LinddunReport, LinddunThreat } from "@/linddun/types";
+import type { LinddunReport, LinddunThreat } from "@/linddun/engine/types";
 
 type Props = {
   report: LinddunReport;

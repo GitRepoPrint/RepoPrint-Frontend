@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Icon } from "@/components/ui/icon";
 import { useEscapeKey } from "@/hooks/use-escape-key";
-import { REASON_MAX_LENGTH } from "@/lib/api/linddun-feedback";
+import { REASON_MAX_LENGTH } from "@/linddun/false-positives/api";
 
 type Props = {
   label: string;

@@ -2,7 +2,7 @@ import { formatHours, formatReportDate } from "@/lib/format";
 import { hygieneGradeWithoutOwners } from "@/lib/score";
 import type { InstantReport } from "@/lib/api/types";
 import { evidenceText } from "@/linddun/findings";
-import type { LinddunReport } from "@/linddun/types";
+import type { LinddunReport } from "@/linddun/engine/types";
 import { ReportFooter, ReportHeader, ReportSection } from "./report-parts";
 
 const NA = "Not available";
