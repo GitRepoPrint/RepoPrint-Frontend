@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ThemedLogo } from "@/components/ui/themed-logo";
 import { postAuth } from "@/lib/auth/auth-client";
 import { nextPathFromLocation } from "@/lib/auth/redirect";
@@ -17,7 +20,7 @@ const CHECK_LINK = "font-semibold underline underline-offset-2 text-[#b5a0ff] [.
 
 type AgreementProps = {
   checked: boolean;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onChange: (checked: boolean) => void;
   error?: string;
   children: ReactNode;
 };
@@ -27,7 +30,7 @@ function Agreement({ checked, onChange, error, children }: AgreementProps) {
   return (
     <div>
       <label className={`flex items-start gap-2.5 ${CHECK_TEXT}`}>
-        <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#7559c9]" checked={checked} onChange={onChange} aria-invalid={Boolean(error)} />
+        <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(next) => onChange(next === true)} aria-invalid={Boolean(error)} />
         <span>{children}</span>
       </label>
       {error && <p role="alert" className="ml-[26px] mt-1 text-sm text-red-500">{error}</p>}
@@ -66,8 +69,7 @@ export function SignUpCard() {
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
   const onText = (field: SignUpField) => (event: ChangeEvent<HTMLInputElement>) => change(field, event.target.value);
-  const onCheck = (field: "acceptTerms" | "acceptPrivacy") => (event: ChangeEvent<HTMLInputElement>) =>
-    change(field, event.target.checked);
+  const onCheck = (field: "acceptTerms" | "acceptPrivacy") => (checked: boolean) => change(field, checked);
 
   useEffect(() => {
     const restore= (event: PageTransitionEvent) => { if (event.persisted) setSubmitting(false); };
@@ -114,9 +116,10 @@ export function SignUpCard() {
 
   const field = (id: SignUpField, label: string, type: string, placeholder: string, autoComplete: string) => (
     <>
-      <label htmlFor={`signup-${id}`}>{label}</label>
-      <input
+      <Label htmlFor={`signup-${id}`}>{label}</Label>
+      <Input
         id={`signup-${id}`}
+        className="mb-[17px]"
         type={type}
         placeholder={placeholder}
         value={values[id] as string}
@@ -151,7 +154,6 @@ export function SignUpCard() {
           {field("confirmPassword", "Confirm password", "password", "Repeat your password", "new-password")}
         </div>
 
-        {/* Fora do .site-login-form: o CSS do mockup dá 100% de largura e 45px de altura a todos os inputs lá dentro. */}
         <div role="group" aria-label="Agreements" className="mb-5 mt-1 flex flex-col gap-3 text-left">
           <Agreement checked={values.acceptTerms} onChange={onCheck("acceptTerms")} error={errors.acceptTerms}>
             I agree to the <Link href="/terms" target="_blank" rel="noopener" className={CHECK_LINK}>Terms of Service</Link>.

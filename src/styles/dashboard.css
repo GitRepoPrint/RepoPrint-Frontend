@@ -27,10 +27,6 @@
   font-size: 13px;
 }
 
-.branch-menu {
-  min-width: 145px;
-}
-
 .export-report {
   align-self: center;
 }
@@ -129,38 +125,8 @@
   font-family: "IBM Plex Mono", monospace;
 }
 
-.analysis-history-controls label:first-child select {
-  width: 300px;
-}
-
-.analysis-history-controls label:last-child select {
-  width: 150px;
-}
-
-.analysis-history-controls select {
-  max-width: 100%;
-  border: 1px solid #393940;
-  border-radius: 6px;
-  background: #18181b;
-  color: #e4e4e7;
-  font-family: "DM Sans", sans-serif;
-  outline: none;
-}
-
-.analysis-history-controls select:focus-visible {
-  border-color: #8a67c8;
-  outline: 2px solid #7046be55;
-  outline-offset: 1px;
-}
-
 .theme-light .analysis-history-controls label {
   color: #71717d;
-}
-
-.theme-light .analysis-history-controls select {
-  border-color: #dadde8;
-  background: #fff;
-  color: #323244;
 }
 
 @media (max-width: 1000px) {
@@ -180,12 +146,6 @@
   gap: 3px;
   font-size: 13px;
   letter-spacing: 0;
-}
-
-.analysis-history-controls select {
-  height: 36px;
-  padding: 0 10px;
-  font-size: 13px;
 }
 
 .theme-light .dashboard-heading {
@@ -325,26 +285,6 @@
   letter-spacing: 0;
 }
 
-.dashboard-controls .analysis-history-controls label:first-child select {
-  width: min(390px, calc(100vw - 240px));
-}
-
-.dashboard-controls .analysis-history-controls select {
-  height: 38px;
-  padding: 0 12px;
-  border-color: #e4e4e7;
-  border-radius: 6px;
-  background: #fff;
-  color: #27272a;
-  font-family: "DM Sans", sans-serif;
-  font-size: 14px;
-}
-
-.dashboard-controls .analysis-history-controls select:focus-visible {
-  border-color: #7046be;
-  outline-color: #7046be55;
-}
-
 .dashboard-tabs {
   margin-top: 8px;
   margin-bottom: 20px;
@@ -367,7 +307,8 @@
   color: #27272a;
 }
 
-.dashboard-tab.active {
+.dashboard-tab.active,
+.dashboard-tab[data-state="active"] {
   border-bottom-color: #7046be;
   color: #7046be;
   font-weight: 600;
@@ -386,12 +327,6 @@
   color: #71717a;
 }
 
-.theme-light .dashboard-controls .analysis-history-controls select {
-  border-color: #e4e4e7;
-  background: #fff;
-  color: #27272a;
-}
-
 .theme-light .dashboard-tabs {
   border-bottom-color: #e4e4e7;
 }
@@ -404,7 +339,8 @@
   color: #27272a;
 }
 
-.theme-light .dashboard-tab.active {
+.theme-light .dashboard-tab.active,
+.theme-light .dashboard-tab[data-state="active"] {
   border-bottom-color: #7046be;
   color: #7046be;
 }
@@ -616,31 +552,6 @@
   color: #a1a1aa;
 }
 
-.theme-dark .dashboard-controls .branch-menu {
-  border-color: #3f3f46;
-  background: #27272a;
-}
-
-.theme-dark .dashboard-controls .branch-menu button {
-  color: #f4f4f5;
-}
-
-.theme-dark .dashboard-controls .branch-menu button:hover {
-  background: #3f3f46;
-}
-
-.theme-dark .dashboard-controls .analysis-history-controls select {
-  border-color: #3f3f46;
-  background: #27272a;
-  color: #f4f4f5;
-  color-scheme: dark;
-}
-
-.theme-dark .dashboard-controls .analysis-history-controls select option {
-  background: #27272a;
-  color: #f4f4f5;
-}
-
 .theme-dark .dashboard-heading-actions .export-report {
   border-color: #3f3f46;
   background: #27272a;
@@ -709,6 +620,7 @@
   flex-wrap: wrap;
 }
 
-.app-shell .dashboard-tab.active {
+.app-shell .dashboard-tab.active,
+.app-shell .dashboard-tab[data-state="active"] {
   font-weight: var(--fw-bold);
 }

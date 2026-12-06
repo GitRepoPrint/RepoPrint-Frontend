@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { repoSlug } from "@/lib/api/repositories";
 import { risksByNode } from "@/lib/findings";
@@ -33,7 +34,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const { notify } = useToast();
 
   const rawTab = searchParams.get("tab");
-  const tab: Tab = isTab(rawTab) ? rawTab : analysis.source === "git" ? "team" : "threats";
+  const tab: Tab = isTab(rawTab) ? rawTab : "threats";
   const codeReason = "The code of this repository has not been analyzed, so there is nothing to show here.";
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
@@ -80,38 +81,31 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
         />
 
-        <nav className="dashboard-tabs" role="tablist" aria-label="Dashboard analysis sections">
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              id={`${id}-tab`}
-              type="button"
-              className={`dashboard-tab ${tab === id ? "active" : ""}`}
-              role="tab"
-              aria-selected={tab === id}
-              aria-controls={`${id}-panel`}
-              onClick={() => selectTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <Tabs value={tab} onValueChange={(next) => selectTab(next as Tab)} activationMode="manual">
+          <TabsList className="dashboard-tabs" aria-label="Dashboard analysis sections">
+            {TABS.map(({ id, label }) => (
+              <TabsTrigger key={id} value={id} className="dashboard-tab">
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-        <div className="dashboard-tab-content">
-          <div id={`${tab}-panel`} className="dashboard-tab-panel" role="tabpanel" aria-labelledby={`${tab}-tab`}>
-            {tab === "threats" && analysis.source === "git" && <NotAvailableCard title="Threat Modeling and Architectural Posture" reason={codeReason} />}
-            {tab === "threats" && analysis.source === "demo" && (
-              <ThreatsTab
-                analysis={analysis}
-                risks={risks}
-                nodeId={nodeId}
-                reasons={reasons}
-                onTriage={setTriaged}
-                onSelectNode={setNodeId}
-                onShowInDiagram={(id) => openNode("dfd", id)}
-              />
-            )}
-            {tab === "dfd" && (
+          <div className="dashboard-tab-content">
+            <TabsContent value="threats" className="dashboard-tab-panel">
+              {analysis.source === "git" && <NotAvailableCard title="Threat Modeling and Architectural Posture" reason={codeReason} />}
+              {analysis.source === "demo" && (
+                <ThreatsTab
+                  analysis={analysis}
+                  risks={risks}
+                  nodeId={nodeId}
+                  reasons={reasons}
+                  onTriage={setTriaged}
+                  onSelectNode={setNodeId}
+                  onShowInDiagram={(id) => openNode("dfd", id)}
+                />
+              )}
+            </TabsContent>
+            <TabsContent value="dfd" className="dashboard-tab-panel">
               <DfdTab
                 repository={analysis.repository}
                 demoModel={analysis.dfd}
@@ -121,10 +115,12 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                 onOpenThreats={(id) => openNode("threats", id)}
                 onEdit={() => router.push(canvasUrl)}
               />
-            )}
-            {tab === "team" && <TeamTab analysis={analysis} />}
+            </TabsContent>
+            <TabsContent value="team" className="dashboard-tab-panel">
+              <TeamTab analysis={analysis} />
+            </TabsContent>
           </div>
-        </div>
+        </Tabs>
       </main>
 
       {triaged && (

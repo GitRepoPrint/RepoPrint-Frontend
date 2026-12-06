@@ -2,6 +2,7 @@
 @import 'tailwindcss';
 
 /* Estilos da aplicação, por área. A ordem dos imports importa (a cascata segue esta ordem). */
+@import "../styles/tokens.css";
 @import "../styles/base.css";
 @import "../styles/layout.css";
 @import "../styles/modals.css";

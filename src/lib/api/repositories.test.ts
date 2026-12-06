@@ -4,6 +4,8 @@ import { associateErrorMessage, associateRepository, formatAdded, listRepositori
 
 const row= { id: "r1", name: "Octo/Repo", url: "https://github.com/octo/repo", provider: "github", is_private: true, default_branch: "main", created_at: "2026-11-15T10:30:00Z" };
 
+const PENDING= { stages: { git: "pending", dfd: "pending", stride_linddun: "pending" }, lastAnalysisAt: null };
+
 const answer= (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
 describe("listRepositories", () => {
@@ -13,7 +15,31 @@ describe("listRepositories", () => {
     const result= await listRepositories(fetcher);
 
     expect(fetcher).toHaveBeenCalledWith("/api/backend/repositories", undefined);
-    expect(result).toEqual([{ id: "r1", name: "Octo/Repo", isPrivate: true, defaultBranch: "main", addedAt: "2026-11-15T10:30:00Z" }]);
+    expect(result).toEqual([{ id: "r1", name: "Octo/Repo", isPrivate: true, defaultBranch: "main", addedAt: "2026-11-15T10:30:00Z", analysis: PENDING }]);
+  });
+
+  it("maps the analysis stages and the last analysis date", async () => {
+    const analysis= { stages: { git: "completed", dfd: "running", stride_linddun: "pending" }, last_analysis_at: "2026-12-01T09:00:00Z" };
+
+    const result= await listRepositories(answer(200, [{ ...row, analysis }]));
+
+    expect(result[0].analysis).toEqual({ stages: { git: "completed", dfd: "running", stride_linddun: "pending" }, lastAnalysisAt: "2026-12-01T09:00:00Z" });
+  });
+
+  it("accepts the needs_app stage status", async () => {
+    const analysis= { stages: { git: "completed", dfd: "needs_app", stride_linddun: "pending" }, last_analysis_at: null };
+
+    const result= await listRepositories(answer(200, [{ ...row, analysis }]));
+
+    expect(result[0].analysis.stages.dfd).toBe("needs_app");
+  });
+
+  it("falls back to pending for unknown stage values and a bad date", async () => {
+    const analysis= { stages: { git: "weird", dfd: "failed" }, last_analysis_at: "not a date" };
+
+    const result= await listRepositories(answer(200, [{ ...row, analysis }]));
+
+    expect(result[0].analysis).toEqual({ stages: { git: "pending", dfd: "failed", stride_linddun: "pending" }, lastAnalysisAt: null });
   });
 
   it("returns an empty list for a new user", async () => {

@@ -1,136 +1,92 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { fetchGithubActivity } from "./activity";
-import { commit, fakeGithub, pull } from "./fake-github";
+import { fakeGithub } from "./fake-github";
 
-const HOUR= 60 * 60 * 1000;
-const DAY= 24 * HOUR;
-const NOW= Date.now();
-
-const recentSample= () => [
-  commit("alice", new Date(NOW - DAY)),
-  commit("alice", new Date(NOW - 2 * DAY)),
-  commit(null, new Date(NOW - 3 * DAY), { email: "bob@example.com" }),
-  commit("carol", new Date(NOW - 4 * DAY)),
-  commit("dependabot[bot]", new Date(NOW - 5 * DAY), { bot: true }),
-];
+const NOW= new Date("2026-12-06T12:00:00Z");
 
 describe("fetchGithubActivity", () => {
-  it("takes the commit counts from the GitHub totals", async () => {
-    const { fetcher }= fakeGithub({ sample: recentSample(), closed: [pull(2), pull(10), pull(4), pull(5, false)] });
+  it("reads the details and the 90 day commit count", async () => {
+    const { fetcher }= fakeGithub({ commits90d: 40, lastCommitAt: "2026-12-04T09:30:00Z" });
 
-    const data= await fetchGithubActivity("o", "r", { fetcher });
+    const data= await fetchGithubActivity("o", "r", { fetcher, now: NOW });
 
     expect(data).toMatchObject({
-      totalCommits: 1200,
-      commitsLast30d: 40,
-      commitsLast90d: 300,
-      commitsPerWeek90d: 23.3,
-      openPrs: 3,
-      openIssues: 7,
+      owner: "o",
+      repo: "r",
       defaultBranch: "main",
+      archived: false,
       stars: 7,
+      forks: 2,
+      license: "MIT License",
+      createdAt: "2020-05-01T10:00:00Z",
+      openIssuesAndPrs: 10,
+      commitsLast90d: 40,
+      lastCommitAt: "2026-12-04T09:30:00Z",
     });
   });
 
-  it("leaves bots out of the active contributors", async () => {
-    const { fetcher }= fakeGithub({ sample: recentSample() });
+  it("counts a single commit and no commit without a Link header", async () => {
+    const one= await fetchGithubActivity("o", "r", { fetcher: fakeGithub({ commits90d: 1 }).fetcher, now: NOW });
+    const none= await fetchGithubActivity("o", "r", { fetcher: fakeGithub({ commits90d: 0 }).fetcher, now: NOW });
 
-    const data= await fetchGithubActivity("o", "r", { fetcher });
-
-    expect(data.activeContributors).toBe(3);
-    expect(data.botsExcluded).toBe(1);
-    expect(data.contributorsWindow).toMatchObject({ complete: true, commitsRead: 5 });
+    expect(one.commitsLast90d).toBe(1);
+    expect(none.commitsLast90d).toBe(0);
+    expect(none.lastCommitAt).toBeNull();
   });
 
-  it("marks the window as incomplete when the sample hits the cap", async () => {
-    const sample= Array.from({ length: 500 }, (_, i) => commit(`user${i % 7}`, new Date(NOW - i * HOUR)));
-    const { fetcher }= fakeGithub({ sample });
+  it("asks for the commits since 90 days before now", async () => {
+    const { fetcher, calls }= fakeGithub();
 
-    const data= await fetchGithubActivity("o", "r", { fetcher });
+    await fetchGithubActivity("o", "r", { fetcher, now: NOW });
 
-    expect(data.contributorsWindow).toEqual({
-      complete: false,
-      commitsRead: 500,
-      since: new Date(NOW - 499 * HOUR).toISOString(),
-    });
-    expect(data.activeContributors).toBe(7);
+    const commits= calls.find((call) => call.url.pathname.endsWith("/commits"))!;
+    expect(commits.url.searchParams.get("since")).toBe("2026-09-07T12:00:00Z");
+    expect(commits.url.searchParams.get("per_page")).toBe("1");
   });
 
-  it.each([
-    [[2, 10, 4], 4],
-    [[2, 4, 6, 8], 5],
-    [[7], 7],
-    [[1, 1, 500], 1],
-  ])("uses the median of the merged pull requests %j", async (hours, expected) => {
-    const { fetcher }= fakeGithub({ closed: [...hours.map((h) => pull(h)), pull(3, false)] });
+  it("falls back to the SPDX id and to no license", async () => {
+    const named= await fetchGithubActivity("o", "r", { fetcher: fakeGithub({ license: { name: null, spdx_id: "MIT" } }).fetcher, now: NOW });
+    const none= await fetchGithubActivity("o", "r", { fetcher: fakeGithub({ license: null }).fetcher, now: NOW });
 
-    const data= await fetchGithubActivity("o", "r", { fetcher });
-
-    expect(data.medianPrMergeHours).toBe(expected);
-    expect(data.mergedPrsSampled).toBe(hours.length);
+    expect(named.license).toBe("MIT");
+    expect(none.license).toBeNull();
   });
 
-  it("has no median without merged pull requests", async () => {
-    const { fetcher }= fakeGithub({ closed: [pull(3, false)] });
+  it("keeps the archived flag", async () => {
+    const { fetcher }= fakeGithub({ archived: true });
 
-    const data= await fetchGithubActivity("o", "r", { fetcher });
-
-    expect(data.medianPrMergeHours).toBeNull();
-    expect(data.mergedPrsSampled).toBe(0);
-  });
-
-  it("does not fail when the repository has pull requests disabled", async () => {
-    const { fetcher }= fakeGithub({ pulls: false, openIssuesCount: 4 });
-
-    const data= await fetchGithubActivity("o", "r", { fetcher });
-
-    expect(data).toMatchObject({ openPrs: 0, medianPrMergeHours: null, openIssues: 4 });
+    expect((await fetchGithubActivity("o", "r", { fetcher, now: NOW })).archived).toBe(true);
   });
 
   it("only sends headers that need no CORS preflight", async () => {
-    const { fetcher, calls }= fakeGithub({ sample: recentSample() });
+    const { fetcher, calls }= fakeGithub();
 
-    await fetchGithubActivity("o", "r", { fetcher });
+    await fetchGithubActivity("o", "r", { fetcher, now: NOW });
 
     expect(calls.length).toBeGreaterThan(0);
     for (const call of calls) expect(Object.keys(call.headers)).toEqual(["Accept"]);
   });
 
-  it("spends 7 requests on a small repository and 11 on a busy one", async () => {
-    const small= fakeGithub({ sample: recentSample() });
-    const busy= fakeGithub({ sample: Array.from({ length: 500 }, (_, i) => commit("a", new Date(NOW - i * HOUR))) });
+  it("spends 2 requests and records each one with its purpose", async () => {
+    const { fetcher, calls }= fakeGithub();
 
-    await fetchGithubActivity("o", "r", { fetcher: small.fetcher });
-    await fetchGithubActivity("o", "r", { fetcher: busy.fetcher });
+    const data= await fetchGithubActivity("o", "r", { fetcher, now: NOW });
 
-    expect(small.calls).toHaveLength(7);
-    expect(busy.calls).toHaveLength(11);
-  });
-
-  it("goes straight to the new address of a renamed repository", async () => {
-    const { fetcher, calls }= fakeGithub({ sample: recentSample(), renamed: true });
-
-    const data= await fetchGithubActivity("old", "name", { fetcher });
-
-    const afterFirstStep= calls.slice(2);
-    expect(afterFirstStep).toHaveLength(5);
-    for (const call of afterFirstStep) expect(call.url.pathname).toMatch(/^\/repositories\/123\//);
-    expect(data.totalCommits).toBe(1200);
-  });
-
-  it("keeps using the repository name when there was no redirect", async () => {
-    const { fetcher, calls }= fakeGithub({ sample: recentSample() });
-
-    await fetchGithubActivity("o", "r", { fetcher });
-
-    for (const call of calls.slice(2)) expect(call.url.pathname).toMatch(/^\/repos\/o\/r\//);
+    expect(calls).toHaveLength(2);
+    expect(data.requests).toHaveLength(2);
+    expect(data.requests.map((request) => request.path).sort()).toEqual(["/repos/o/r", "/repos/o/r/commits"]);
+    for (const request of data.requests) {
+      expect(request).toMatchObject({ method: "GET", status: 200 });
+      expect(request.why.length).toBeGreaterThan(10);
+    }
+    expect(data.requests.find((request) => request.path.endsWith("/commits"))!.query).toEqual({ per_page: "1", since: "2026-09-07T12:00:00Z" });
   });
 
   it("spends only 2 requests on a repository that does not exist", async () => {
     const { fetcher, calls }= fakeGithub({ missing: true });
 
-    await expect(fetchGithubActivity("o", "r", { fetcher })).rejects.toMatchObject({ status: 404 });
+    await expect(fetchGithubActivity("o", "r", { fetcher, now: NOW })).rejects.toMatchObject({ status: 404 });
 
     expect(calls).toHaveLength(2);
   });
@@ -138,7 +94,7 @@ describe("fetchGithubActivity", () => {
   it("spends only 2 requests on an empty repository", async () => {
     const { fetcher, calls }= fakeGithub({ empty: true });
 
-    await expect(fetchGithubActivity("o", "r", { fetcher })).rejects.toMatchObject({ status: 422 });
+    await expect(fetchGithubActivity("o", "r", { fetcher, now: NOW })).rejects.toMatchObject({ status: 422 });
 
     expect(calls).toHaveLength(2);
   });

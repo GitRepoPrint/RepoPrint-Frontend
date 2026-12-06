@@ -1,3 +1,4 @@
+import { activityStatus } from "@/lib/activity-status";
 import { getActivity } from "@/lib/github/get-activity";
 import type { InstantReport } from "./types";
 
@@ -8,16 +9,23 @@ export async function analyzeInstant(repository: string): Promise<InstantReport>
     repository,
     branch: activity.defaultBranch,
     analyzedAt: fetchedAt,
-    commitsPerMonth: activity.commitsLast30d,
-    prMergeHours: activity.medianPrMergeHours,
+    commitsPerMonth: Math.round(activity.commitsLast90d / 3),
+    prMergeHours: null,
     activity: {
       fetchedAt,
       refreshAvailableAt,
       cached,
-      activeContributors: activity.activeContributors,
-      botsExcluded: activity.botsExcluded,
-      contributorsWindow: activity.contributorsWindow,
-      mergeSampleSize: activity.mergedPrsSampled,
+      status: activityStatus(activity.archived, activity.commitsLast90d).key,
+      commitsLast90d: activity.commitsLast90d,
+      lastCommitAt: activity.lastCommitAt,
+      facts: {
+        stars: activity.stars,
+        forks: activity.forks,
+        license: activity.license,
+        createdAt: activity.createdAt,
+        openIssuesAndPrs: activity.openIssuesAndPrs,
+      },
+      requests: activity.requests,
     },
   };
 }

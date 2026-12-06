@@ -405,6 +405,130 @@
   color: #e6e3ef;
 }
 
+.activity-info {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+
+.activity-info:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+}
+
+.activity-info:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.report-kpi-foot .activity-count {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.activity-more {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-border);
+}
+
+.activity-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.activity-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.activity-more summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.activity-more[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.activity-more summary:hover {
+  color: var(--c-text);
+}
+
+.activity-more summary:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.activity-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.activity-facts dt {
+  color: var(--c-text-2);
+}
+
+.activity-facts dd {
+  margin: 0;
+  color: var(--c-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.activity-statuses {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.activity-statuses div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+}
+
+.activity-statuses dt {
+  color: var(--c-text);
+  font-weight: 700;
+}
+
+.activity-statuses dd {
+  margin: 0;
+  color: var(--c-text-2);
+}
+
+.request-log .score-table td:first-child,
+.request-log .score-table td:nth-child(2) {
+  font-family: "IBM Plex Mono", monospace;
+  overflow-wrap: anywhere;
+}
+
 .report-panel-heading {
   display: flex;
   justify-content: space-between;
@@ -1309,50 +1433,6 @@
   font-weight: var(--fw-bold);
 }
 
-.hygiene-grade {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0 8px;
-  order: -1;
-  min-width: 0;
-  padding: 28px 20px;
-  border: 1px solid var(--c-border);
-  border-radius: 12px;
-  background: var(--c-surface-2);
-  text-align: center;
-}
-
-@media (min-width: 900px) {
-  .hygiene-grade {
-    order: 0;
-  }
-}
-
-.hygiene-grade strong {
-  color: var(--c-text);
-  font-family: "Space Grotesk", sans-serif;
-  font-size: clamp(72px, 12vw, 104px);
-  font-weight: var(--fw-bold);
-  line-height: 1;
-}
-
-.hygiene-grade span {
-  color: var(--c-text-2);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
-}
-
-.hygiene-grade small {
-  flex-basis: 100%;
-  margin-top: 10px;
-  color: var(--c-text-2);
-  font-size: 15px;
-  font-weight: 600;
-}
-
 @keyframes report-in {
   from {
     opacity: 0;
@@ -1364,43 +1444,6 @@
   }
 }
 
-.fingerprint-report .data-notes-panel {
+.fingerprint-report .request-log {
   margin-top: 20px;
-}
-
-.data-notes {
-  margin: 0;
-}
-
-.data-notes > div {
-  display: grid;
-  grid-template-columns: minmax(150px, 220px) 1fr;
-  gap: 4px 20px;
-  padding: 12px 0;
-  border-top: 1px solid var(--c-border);
-}
-
-.data-notes dt {
-  color: var(--c-text);
-  font-size: var(--fs-md);
-  font-weight: var(--fw-bold);
-}
-
-.data-notes dd {
-  margin: 0;
-  display: grid;
-  gap: 2px;
-  color: var(--c-text-2);
-  font-size: var(--fs-sm);
-}
-
-.data-notes dd strong {
-  color: var(--c-text);
-  font-size: var(--fs-md);
-}
-
-@media (max-width: 640px) {
-  .data-notes > div {
-    grid-template-columns: 1fr;
-  }
 }

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { KIND_LABEL } from "@/components/dfd/dfd-scene";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
-import { useEscapeKey } from "@/hooks/use-escape-key";
 import { byFramework, countBySeverity, SEVERITY_LABEL } from "@/lib/findings";
 import type { NodeRisk } from "@/lib/findings";
 import type { Finding, RepositoryAnalysis, Severity } from "@/lib/api/types";
@@ -37,14 +37,11 @@ function SeverityChip({ level }: { level: Severity }) {
 }
 
 function RatingGuideModal({ onClose }: { onClose: () => void }) {
-  useEscapeKey(onClose);
-
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card rating-guide" role="dialog" aria-modal="true" aria-labelledby="rating-guide-title" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Close" autoFocus><Icon name="close" size={20} /></button>
-        <h2 id="rating-guide-title">How findings are rated</h2>
-        <p>Impact is the damage if someone exploits the threat. Probability is how likely that is.</p>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="rating-guide flex w-[min(calc(100%-40px),720px)] max-h-[min(88vh,760px)] flex-col gap-4 border-[color:var(--c-border-strong)] bg-[color:var(--c-surface)] text-[color:var(--c-text)]">
+        <DialogTitle>How findings are rated</DialogTitle>
+        <DialogDescription>Impact is the damage if someone exploits the threat. Probability is how likely that is.</DialogDescription>
         <div className="rating-table-wrap">
           <table className="rating-table">
             <thead><tr><th scope="col">Level</th><th scope="col">Impact</th><th scope="col">Probability</th></tr></thead>
@@ -64,8 +61,8 @@ function RatingGuideModal({ onClose }: { onClose: () => void }) {
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

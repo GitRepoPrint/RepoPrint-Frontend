@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/lib/api/errors";
+import { POLL_INTERVAL_MS, needsPolling } from "@/lib/analysis-progress";
 import { forgetLegacyRepositories, listRepositories } from "@/lib/api/repositories";
 import type { SavedRepository } from "@/lib/api/types";
 
@@ -23,6 +24,22 @@ export function useRepositories() {
     );
     return () => { active= false; };
   }, [attempt]);
+
+  useEffect(() => {
+    if (state.status !== "ready" || !needsPolling(state.repositories)) return;
+    let active= true;
+    const timer= window.setInterval(() => {
+      if (document.hidden) return;
+      listRepositories().then(
+        (repositories) => {
+          if (!active) return;
+          setState((current) => (current.status === "ready" && JSON.stringify(current.repositories) !== JSON.stringify(repositories) ? { status: "ready", repositories } : current));
+        },
+        () => undefined,
+      );
+    }, POLL_INTERVAL_MS);
+    return () => { active= false; window.clearInterval(timer); };
+  }, [state]);
 
   const retry= useCallback(() => {
     setState(LOADING);
