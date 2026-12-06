@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnimationEvent, CSSProperties } from "react";
 import { Icon } from "@/components/ui/icon";
-import type { Repository } from "@/lib/api/types";
+import { repositoryKind } from "@/lib/analysis-progress";
+import type { RepositoryKind } from "@/lib/analysis-progress";
+import type { AnalysisProgress } from "@/lib/api/types";
 
-type Scored = Pick<Repository, "name" | "score">;
-
-export const HEALTHY_SCORE = 80;
+type Tracked = { name: string; analysis: AnalysisProgress };
 
 const ZOOM_CHANCE = 0.001;
 const ZOOM_CHECK_MS = 1000;
@@ -21,10 +21,9 @@ const HANDLE_START = LENS_RADIUS + 5;
 const HANDLE_END = LENS_RADIUS + 64;
 const handlePoint = (distance: number) => CENTER + distance * Math.SQRT1_2;
 
-type Kind = "healthy" | "attention" | "pending";
+type Kind = RepositoryKind;
 
-const kindOf = (repository: Scored): Kind =>
-  repository.score === null ? "pending" : repository.score >= HEALTHY_SCORE ? "healthy" : "attention";
+const kindOf = (repository: Tracked): Kind => repositoryKind(repository.analysis);
 
 function Mark({ kind }: { kind: Kind }) {
   if (kind === "healthy") return <circle className="lupa-healthy" r={8} />;
@@ -114,6 +113,8 @@ function LupaParticles() {
   return <canvas ref={canvasRef} className="lupa-particles" aria-hidden="true" />;
 }
 
+const KIND_TEXT: Record<Kind, string> = { healthy: "fully analyzed", attention: "last analysis too long ago", pending: "pending analysis" };
+
 const vars = (values: Record<string, string>) => values as CSSProperties;
 
 const WALL_RADIUS = LENS_RADIUS - 5; 
@@ -126,7 +127,7 @@ const COLLISION_LIMIT = 20;
 
 type Body = { x: number; y: number; vx: number; vy: number; radius: number };
 
-function createBodies(repositories: Scored[]): Body[] {
+function createBodies(repositories: Tracked[]): Body[] {
   const step = Math.min(18, 58 / Math.sqrt(Math.max(repositories.length, 1)));
   return repositories.map((repository, index) => {
     const spiralRadius = step * Math.sqrt(index + 0.6);
@@ -208,7 +209,7 @@ function useLupaZoom() {
   return { zooming, onAnimationEnd };
 }
 
-function Lupa({ repositories }: { repositories: Scored[] }) {
+function Lupa({ repositories }: { repositories: Tracked[] }) {
   const { zooming, onAnimationEnd } = useLupaZoom();
   const healthy = repositories.filter((r) => kindOf(r) === "healthy").length;
   const attention = repositories.filter((r) => kindOf(r) === "attention").length;
@@ -258,7 +259,7 @@ function Lupa({ repositories }: { repositories: Scored[] }) {
         className="lupa"
         viewBox="12 12 232 232"
         role="img"
-        aria-label={`${healthy} healthy, ${attention} needing attention${pending ? `, ${pending} pending analysis` : ""}`}
+        aria-label={`${healthy} fully analyzed, ${attention} needing attention${pending ? `, ${pending} pending analysis` : ""}`}
       >
         <defs>
           <clipPath id="lupa-lens"><circle cx={CENTER} cy={CENTER} r={LENS_RADIUS} /></clipPath>
@@ -275,7 +276,7 @@ function Lupa({ repositories }: { repositories: Scored[] }) {
                   ref={(node) => { shapeRefs.current[index] = node; }}
                   transform={`translate(${CENTER + start[index].x} ${CENTER + start[index].y})`}
                 >
-                  <title>{repository.score === null ? `${repository.name} · pending analysis` : `${repository.name} · ${repository.score}/100`}</title>
+                  <title>{`${repository.name} · ${KIND_TEXT[kindOf(repository)]}`}</title>
                   <g className="lupa-pop" style={vars({ "--in": `${index * 50}ms` })}>
                     <Mark kind={kindOf(repository)} />
                   </g>
@@ -291,7 +292,7 @@ function Lupa({ repositories }: { repositories: Scored[] }) {
   );
 }
 
-type Props = { repositories: Scored[] };
+type Props = { repositories: Tracked[] };
 
 export function RepositoryHealth({ repositories }: Props) {
   const healthy = repositories.filter((r) => kindOf(r) === "healthy").length;
@@ -303,22 +304,22 @@ export function RepositoryHealth({ repositories }: Props) {
       <div className="repository-health-stats">
         <div>
           <span className="stat-icon green-icon"><Icon name="shield" size={19} /></span>
-          <span className="stat-label">HEALTHY PROJECTS</span>
+          <span className="stat-label">FULLY ANALYZED</span>
           <strong>{pad(healthy)}</strong>
-          <small>Security score of {HEALTHY_SCORE} or higher</small>
+          <small>All three stages done</small>
         </div>
         <div>
           <span className="stat-icon orange-icon"><Icon name="warning" size={19} /></span>
           <span className="stat-label">NEEDS ATTENTION</span>
           <strong>{pad(attention)}</strong>
-          <small>Opportunity to improve</small>
+          <small>Last analysis too long ago</small>
         </div>
       </div>
 
       <Lupa repositories={repositories} />
 
       <ul className="lupa-legend" aria-label="Legend">
-        <li><svg viewBox="0 0 16 16" aria-hidden="true"><circle className="lupa-healthy" cx="8" cy="8" r="6" /></svg>Healthy</li>
+        <li><svg viewBox="0 0 16 16" aria-hidden="true"><circle className="lupa-healthy" cx="8" cy="8" r="6" /></svg>Fully analyzed</li>
         <li><svg viewBox="0 0 16 16" aria-hidden="true"><path className="lupa-attention" d="M8 2L14 13H2Z" /></svg>Needs attention</li>
         {pending > 0 && (
           <li><svg viewBox="0 0 16 16" aria-hidden="true"><rect className="lupa-pending" x="2.5" y="2.5" width="11" height="11" rx="2" /></svg>Pending analysis</li>

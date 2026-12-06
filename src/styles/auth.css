@@ -176,35 +176,6 @@
   text-align: left;
 }
 
-.site-login-form label {
-  font-size: 13px;
-  font-weight: 700;
-  color: #cac5d7;
-  margin-bottom: 8px;
-}
-
-.site-login-form input {
-  width: 100%;
-  height: 45px;
-  background: #252834;
-  border: 1px solid #454657;
-  border-radius: 7px;
-  color: #f0edf8;
-  padding: 0 13px;
-  font-size: 14px;
-  outline: none;
-  margin-bottom: 17px;
-}
-
-.site-login-form input::placeholder {
-  color: #757989;
-}
-
-.site-login-form input:focus {
-  border-color: #a38bf0;
-  box-shadow: 0 0 0 3px #a38bf025;
-}
-
 .site-login-form .button {
   height: 45px;
   margin-top: 3px;
@@ -219,16 +190,3 @@
   background: #e2e1eb;
 }
 
-.theme-light .site-login-form label {
-  color: #4b485e;
-}
-
-.theme-light .site-login-form input {
-  background: #fff;
-  border-color: #d8dce6;
-  color: #282a3a;
-}
-
-.theme-light .site-login-form input::placeholder {
-  color: #979baa;
-}

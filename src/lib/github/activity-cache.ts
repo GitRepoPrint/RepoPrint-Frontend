@@ -2,7 +2,7 @@ import type { GithubActivity } from "./activity";
 
 export const CACHE_TTL_MS= 10 * 60 * 1000;
 
-const VERSION= 1;
+const VERSION= 2;
 
 export interface KeyValueStorage {
   getItem(key: string): string | null;

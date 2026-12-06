@@ -93,13 +93,13 @@ describe("the dashboard skeleton matches the dashboard", () => {
     expect(labels).toEqual(TABS.map((t) => t.label));
   });
 
-  it("opens on the tab the address asks for, and on the team tab (what a real repository opens on) otherwise", () => {
+  it("opens on the tab the address asks for, and on the threat modeling tab (what a repository opens on) otherwise", () => {
     query = new URLSearchParams();
-    expect(html(createElement(DashboardSkeleton))).toMatch(/dashboard-tab active"><span>Team Dynamics/);
+    expect(html(createElement(DashboardSkeleton))).toMatch(/dashboard-tab active"><span>Threat Modeling/);
     query = new URLSearchParams("tab=dfd");
     expect(html(createElement(DashboardSkeleton))).toMatch(/dashboard-tab active"><span>Inferred Architecture/);
     query = new URLSearchParams("tab=nonsense");
-    expect(html(createElement(DashboardSkeleton))).toMatch(/dashboard-tab active"><span>Team Dynamics/);
+    expect(html(createElement(DashboardSkeleton))).toMatch(/dashboard-tab active"><span>Threat Modeling/);
     query = new URLSearchParams();
   });
 
@@ -125,10 +125,10 @@ describe("the dashboard skeleton matches the dashboard", () => {
     const real = html(createElement(TeamTab, { analysis: { ...mockAnalysis, repository: "pallets/flask", source: "git" as const, team: { ...mockAnalysis.team, contributorsNote: "Commits in the last 90 days." } } }));
     expect(sharedWith(skeleton.slice(skeleton.indexOf("dashboard-tab-content")), real)).toEqual([]);
     for (const text of [
-      "Team activity", "Repository hygiene", "Commits, pull request reviews and code ownership in the last 30 days.", "Branch rules, tests and license found through the GitHub API.",
-      "Average commits per week", "Median PR merge time", "Code Owners coverage", "Contributor", "Review participation", "Code ownership",
+      "Team activity", "Repository hygiene", "Commits and pull request reviews in the last 90 days.", "Branch rules, tests and license found through the GitHub API.",
+      "Average commits per week", "Median PR merge time", "Contributor", "PR made", "Review participation",
       "Branch protection", "Tests and CI", "License", "Default branch", "Rules", "Also protected", "Not protected",
-      "Git activity", "Commits per week", "PR merge time", "Activity by day and hour", "Git hygiene grade", "/ 100",
+      "Git activity", "Commits per week", "PR merge time", "Activity by day and hour",
     ]) {
       expect(skeleton, `o esqueleto não tem "${text}"`).toContain(text);
       expect(real, `a página já não tem "${text}"`).toContain(text);
@@ -161,7 +161,7 @@ describe("the diagram tab skeleton matches the diagram tab", () => {
 describe("the repositories skeleton matches the repositories page", () => {
   it("has the real title, button, column headings and legend texts", () => {
     const out = html(createElement(RepositoriesSkeleton));
-    for (const text of ["Your repositories", "Associate repository", "HEALTHY PROJECTS", "NEEDS ATTENTION", "Repository overview", "REPOSITORY", "SECURITY SCORE", "ADDED", "Add another repository"]) {
+    for (const text of ["Your repositories", "Associate repository", "FULLY ANALYZED", "NEEDS ATTENTION", "Repository overview", "REPOSITORY", "PROGRESS OF ANALYSIS", "LAST ANALYSIS", "Add another repository"]) {
       expect(out).toContain(text);
     }
   });

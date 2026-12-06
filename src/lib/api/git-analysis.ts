@@ -1,6 +1,6 @@
 import { backendFetch } from "@/lib/auth/backend";
 import { formatClock, formatShortDate } from "@/lib/format";
-import type { ActivityInfo, Contributor, DfdModel, LoadFailure, RepositoryAnalysis } from "./types";
+import type { Contributor, DfdModel, LoadFailure, RepositoryAnalysis, RequestTrace } from "./types";
 
 export type BackendActivity= {
   default_branch: string;
@@ -28,9 +28,20 @@ export type BackendActivity= {
   weekly_commits?: number[] | null;
   punch_card?: number[][] | null;
   recent_prs?: { number: number; hours: number }[];
-  contributors?: { login: string | null; commits: number; last_commit_at: string; review_participation?: number | null }[];
+  contributors?: { login: string | null; commits: number; last_commit_at: string; review_participation?: number | null; prs_made?: number | null }[];
   reviews_sampled?: number;
-  code_owners?: { file: string | null; coverage: number; files_total: number; files_owned: number } | null;
+  branch_rules?: BackendBranchRules | null;
+  requests?: RequestTrace[];
+};
+
+type BackendBranchRules= {
+  branch: string;
+  protected: boolean;
+  pull_request_required: boolean | null;
+  required_approvals: number | null;
+  required_checks: string[] | null;
+  force_push_blocked: boolean | null;
+  deletion_blocked: boolean | null;
 };
 
 export type GitLoad=
@@ -79,12 +90,25 @@ const isPunchCard= (value: unknown) =>
 const isRecentPrs= (value: unknown) =>
   Array.isArray(value) && value.every((pr) => isRecord(pr) && isCount(pr.number) && isCount(pr.hours));
 
-const isCodeOwners= (value: unknown) =>
-  isRecord(value) && (value.file === null || isText(value.file)) && isCount(value.coverage) && value.coverage <= 100 && isCount(value.files_total) && isCount(value.files_owned);
+const isFlag= (value: unknown) => value === null || typeof value === "boolean";
+
+const isBranchRules= (value: unknown) =>
+  isRecord(value) &&
+  isText(value.branch) &&
+  typeof value.protected === "boolean" &&
+  isFlag(value.pull_request_required) &&
+  (value.required_approvals === null || isCount(value.required_approvals)) &&
+  (value.required_checks === null || (Array.isArray(value.required_checks) && value.required_checks.every(isText))) &&
+  isFlag(value.force_push_blocked) &&
+  isFlag(value.deletion_blocked);
+
+const isRequests= (value: unknown) =>
+  Array.isArray(value) &&
+  value.every((item) => isRecord(item) && isText(item.method) && isText(item.path) && isRecord(item.query) && isCount(item.status) && isText(item.why));
 
 const isContributors= (value: unknown) =>
   Array.isArray(value) &&
-  value.every((p) => isRecord(p) && (p.login === null || isText(p.login)) && isCount(p.commits) && isDate(p.last_commit_at) && (p.review_participation == null || (isCount(p.review_participation) && p.review_participation <= 100)));
+  value.every((p) => isRecord(p) && (p.login === null || isText(p.login)) && isCount(p.commits) && isDate(p.last_commit_at) && (p.review_participation == null || (isCount(p.review_participation) && p.review_participation <= 100)) && (p.prs_made == null || isCount(p.prs_made)));
 
 export function isBackendActivity(value: unknown): value is BackendActivity {
   if (!isRecord(value) || !isRecord(value.contributors_window) || !isRecord(value.raw_metrics)) return false;
@@ -109,7 +133,8 @@ export function isBackendActivity(value: unknown): value is BackendActivity {
     (value.punch_card == null || isPunchCard(value.punch_card)) &&
     (value.recent_prs === undefined || isRecentPrs(value.recent_prs)) &&
     (value.contributors === undefined || isContributors(value.contributors)) &&
-    (value.code_owners == null || isCodeOwners(value.code_owners)) &&
+    (value.branch_rules == null || isBranchRules(value.branch_rules)) &&
+    (value.requests === undefined || isRequests(value.requests)) &&
     (value.reviews_sampled === undefined || isCount(value.reviews_sampled))
   );
 }
@@ -135,7 +160,7 @@ function toContributors(body: BackendActivity): Contributor[] | null {
     role: `Last commit ${formatShortDate(person.last_commit_at)}`,
     commits: person.commits,
     reviewParticipation: person.review_participation == null ? null : Math.round(person.review_participation),
-    ownership: null,
+    prsMade: person.prs_made ?? null,
     color: COLORS[index % COLORS.length],
   }));
 }
@@ -147,19 +172,23 @@ function contributorsNote(body: BackendActivity, list: NonNullable<BackendActivi
   const reviews= body.reviews_sampled && list.some((person) => person.review_participation != null)
     ? ` Review participation is the share of the last ${body.reviews_sampled} merged pull requests by other people that the person reviewed.`
     : "";
-  return `${top}Commits ${span}. Bots are excluded.${reviews}`;
+  const prs= list.some((person) => person.prs_made != null)
+    ? " PR made counts the pull requests the person opened among the last 100 closed ones, merged or not."
+    : "";
+  return `${top}Commits ${span}. Bots are excluded.${prs}${reviews}`;
 }
 
-function toActivity(body: BackendActivity): ActivityInfo {
-  return {
-    fetchedAt: body.fetched_at,
-    refreshAvailableAt: body.refresh_available_at,
-    cached: body.cached,
-    activeContributors: body.active_contributors,
-    botsExcluded: body.bots_excluded,
-    contributorsWindow: { complete: body.contributors_window.complete, commitsRead: body.contributors_window.commits_read, since: body.contributors_window.since },
-    mergeSampleSize: body.raw_metrics.merged_prs_sampled,
-  };
+function branchRules(rules: BackendBranchRules | null | undefined): string[] | null {
+  if (!rules) return null;
+  const found: string[]= [];
+  if (rules.pull_request_required) found.push("Pull request required");
+  if (rules.required_approvals) found.push(`${rules.required_approvals} ${rules.required_approvals === 1 ? "approval" : "approvals"} required`);
+  if (rules.required_checks?.length) found.push(`Required checks: ${rules.required_checks.join(", ")}`);
+  if (rules.force_push_blocked) found.push("Force pushes blocked");
+  if (rules.deletion_blocked) found.push("Deletion blocked");
+  if (found.length) return found;
+  const hidden= [rules.pull_request_required, rules.force_push_blocked, rules.deletion_blocked].some((flag) => flag === null);
+  return hidden ? null : [];
 }
 
 export function toGitAnalysis(repository: string, body: BackendActivity): RepositoryAnalysis {
@@ -169,11 +198,10 @@ export function toGitAnalysis(repository: string, body: BackendActivity): Reposi
   const prs= body.recent_prs?.length ? body.recent_prs : null;
   const license= body.license ?? null;
   const contributors= toContributors(body);
-  const owners= body.code_owners ?? null;
 
   return {
     source: "git",
-    activity: toActivity(body),
+    requests: body.requests,
     repository,
     commit: body.commit_sha ? body.commit_sha.slice(0, 7) : null,
     branches: branchNames(body),
@@ -185,11 +213,15 @@ export function toGitAnalysis(repository: string, body: BackendActivity): Reposi
     dfd: EMPTY_DFD,
     team: {
       commits30d: raw.commits_last_30d,
-      commitsStatus: null,
+      commits90d: raw.commits_last_90d,
+      commitsStatus: "Last 90 days",
       prMergeHours: body.median_pr_merge_time,
-      prMergeStatus: raw.merged_prs_sampled ? `Based on ${raw.merged_prs_sampled} merged PRs` : "No merged PRs",
-      codeOwnersCoverage: owners ? owners.coverage : null,
-      codeOwnersStatus: owners ? (owners.file ? `${owners.files_owned} of ${owners.files_total} files` : "No CODEOWNERS file") : null,
+      prMergeStatus: raw.merged_prs_sampled ? `Median of ${raw.merged_prs_sampled} merged PRs, from the last 100 closed` : "No merged PRs among the last 100 closed",
+      codeOwnersCoverage: null,
+      codeOwnersStatus: null,
+      chartNote: body.contributors_window.complete
+        ? `Charts use the ${body.contributors_window.commits_read} commits of the last 90 days.`
+        : `Charts use only the ${body.contributors_window.commits_read} most recent commits, back to ${formatShortDate(body.contributors_window.since)}.`,
       weeklyCommits: weekly,
       recentPrs: prs,
       punchCard: body.punch_card ?? null,
@@ -203,7 +235,7 @@ export function toGitAnalysis(repository: string, body: BackendActivity): Reposi
       branches: {
         defaultBranch: body.default_branch,
         protected: branches ? branches.default_protected : null,
-        rules: null,
+        rules: branchRules(body.branch_rules),
         protectedBranches: branches ? branches.protected.filter((name) => name !== body.default_branch) : [],
         total: branches ? branches.total : null,
       },

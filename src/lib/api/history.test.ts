@@ -36,9 +36,10 @@ const activity= {
 const answer= (status: number, body?: unknown) => vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }));
 
 describe("findRepositoryId", () => {
+  const analysis= { stages: { git: "pending", dfd: "pending", stride_linddun: "pending" }, lastAnalysisAt: null } as const;
   const repositories= [
-    { id: "a", name: "Octo/App", isPrivate: false, defaultBranch: "main", addedAt: "2026-01-01T00:00:00Z" },
-    { id: "b", name: "octo/other", isPrivate: true, defaultBranch: null, addedAt: "2026-01-01T00:00:00Z" },
+    { id: "a", name: "Octo/App", isPrivate: false, defaultBranch: "main", addedAt: "2026-01-01T00:00:00Z", analysis },
+    { id: "b", name: "octo/other", isPrivate: true, defaultBranch: null, addedAt: "2026-01-01T00:00:00Z", analysis },
   ];
 
   it("matches the repository name regardless of capitalization", () => {
