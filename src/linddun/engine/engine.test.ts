@@ -9,7 +9,7 @@ import type { DfdGraph } from "@/lib/dfd/schema";
 import type { DfdModel } from "@/lib/api/types";
 import { risksByNode } from "@/lib/findings";
 import { analyzeLinddun, catalog } from "./engine";
-import { attachLinddunFindingsToDfdModel, findingId, repositoryLinddunFindings, threatKey } from "../findings";
+import { attachLinddunFindingsToDfdModel, findingId, refreshLinddunFindings, repositoryLinddunFindings, threatKey } from "../findings";
 import { api, client, edge, graph, process, store, thirdParty, webApp } from "./fixture";
 import { DETECTIONS, HINTS } from "./rules";
 import { isPersonModel, routeSignals, words } from "./signals";
@@ -190,6 +190,13 @@ describe("na interface", () => {
     const inside = analyzeLinddun({ ...g, nodes: [process("service"), ...g.nodes.map((n) => (n.id === "process:api" ? { ...n, parent: "process:service" } : n))] });
     const marked = attachLinddunFindingsToDfdModel(model("process:web", "process:service"), inside, repositoryLinddunFindings(inside));
     expect(marked.nodes.map((n) => n.findingIds.length)).toEqual([0, 2]);
+  });
+
+  it("um diagrama guardado fica com as ameaças de agora, e as do STRIDE não mudam", () => {
+    const saved = model("process:api");
+    saved.nodes[0].findingIds = ["stride-1", "linddun-L9|antiga"];
+    const ids = refreshLinddunFindings(saved, report, findings).nodes[0].findingIds;
+    expect(ids).toEqual(["stride-1", ...attachLinddunFindingsToDfdModel(model("process:api"), report, findings).nodes[0].findingIds]);
   });
 
   it("uma ameaça não vai para outro componente com o mesmo nome", () => {

@@ -28,7 +28,7 @@ const CanvasView = dynamic(() => import("./canvas-view").then((m) => m.CanvasVie
   loading: () => <div className="canvas-app h-[calc(100vh-var(--nav-h))]!" aria-busy="true" />,
 });
 
-type CanvasLoaderProps = Omit<ComponentProps<typeof CanvasViewType>, "live">;
+type CanvasLoaderProps = Omit<ComponentProps<typeof CanvasViewType>, "live" | "linddunReport">;
 
 export function CanvasLoader(props: CanvasLoaderProps) {
   // Os repositórios de demonstração não existem no GitHub: mantêm o diagrama de demonstração.
@@ -80,7 +80,7 @@ function LiveCanvas({ analysis, branch }: CanvasLoaderProps) {
 
   const waitingForCode = dfd.status === "ready" && detailAvailable && (detail.status === "idle" || detail.status === "loading");
   if (dfd.status === "ready" && model && !waitingForCode) {
-    return <CanvasView key={viewKey} analysis={{ ...analysis, dfd: model, findings: effectiveFindings }} branch={branch} live fresh={focus.touched} topSlot={<FocusBar focus={focus} />} />;
+    return <CanvasView key={viewKey} analysis={{ ...analysis, dfd: model, findings: effectiveFindings }} branch={branch} live fresh={focus.touched} linddunReport={linddun.report} topSlot={<FocusBar focus={focus} />} />;
   }
 
   const reading = dfd.status === "ready";

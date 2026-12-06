@@ -1,9 +1,10 @@
-import type { DfdModel, Finding } from "@/lib/api/types";
+import type { Finding } from "@/lib/api/types";
 import type { LinddunEvidence, LinddunReport, LinddunThreat } from "./engine/types";
 
 /** Identifica a mesma ameaça de uma análise para a outra: a carta e o sítio. */
 export const threatKey = (t: Pick<LinddunThreat, "threat_id" | "component_id">) => `${t.threat_id}|${t.component_id}`;
-export const findingId = (t: LinddunThreat) => `linddun-${threatKey(t)}`;
+const ID_PREFIX = "linddun-";
+export const findingId = (t: LinddunThreat) => `${ID_PREFIX}${threatKey(t)}`;
 
 export const evidenceText = (e: LinddunEvidence) => (e.file ? `${e.detail} (${e.file}${e.line ? `:${e.line}` : ""})` : e.detail);
 
@@ -32,8 +33,10 @@ export function repositoryLinddunFindings(report: LinddunReport | null | undefin
   return (report?.threats ?? []).filter((t) => !falsePositives.has(threatKey(t))).map(toFinding);
 }
 
+type MarkedNode = { id: string; findingIds: string[] };
+
 /** Marca nos nós do diagrama as ameaças que são deles. Um nó fechado dentro de outro conta para o que o contém. */
-export function attachLinddunFindingsToDfdModel(model: DfdModel, report: LinddunReport | null | undefined, findings: Finding[]): DfdModel {
+export function attachLinddunFindingsToDfdModel<N extends MarkedNode, M extends { nodes: N[] }>(model: M, report: LinddunReport | null | undefined, findings: Finding[]): M {
   const wanted = new Set(findings.map((f) => f.id));
   const ids = new Map(model.nodes.map((n) => [n.id, new Set(n.findingIds)]));
   const visible = (id: string): string | undefined => {
@@ -52,4 +55,10 @@ export function attachLinddunFindingsToDfdModel(model: DfdModel, report: Linddun
     }
   }
   return { ...model, nodes: model.nodes.map((n) => ({ ...n, findingIds: [...(ids.get(n.id) ?? [])] })) };
+}
+
+/** Um diagrama guardado traz as ameaças de quando se guardou: troca as LINDDUN pelas da análise atual. O resto fica igual. */
+export function refreshLinddunFindings<N extends MarkedNode, M extends { nodes: N[] }>(diagram: M, report: LinddunReport, findings: Finding[]): M {
+  const nodes = diagram.nodes.map((n) => ({ ...n, findingIds: n.findingIds.filter((id) => !id.startsWith(ID_PREFIX)) }));
+  return attachLinddunFindingsToDfdModel({ ...diagram, nodes }, report, findings.filter((f) => f.framework === "LINDDUN"));
 }
