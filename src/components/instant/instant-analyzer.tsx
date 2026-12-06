@@ -22,7 +22,7 @@ type State =
 export function InstantAnalyzer({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "idle" });
   const { notify } = useToast();
-  const linddun = useLinddun(state.status === "done" ? state.report.repository : "");
+  const linddun = useLinddun(state.status === "done" ? state.report.repository : "", { code: true }); // sobre o DFD do code-to-dfd, como com login
 
   async function run(input: string) {
     const trimmed = input.trim();
