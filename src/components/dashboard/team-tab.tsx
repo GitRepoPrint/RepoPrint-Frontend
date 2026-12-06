@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { HygieneChart } from "@/components/dashboard/hygiene-chart";
 import { Icon } from "@/components/ui/icon";
-import { DataNotes } from "@/components/instant/data-notes";
-import { DATA_TIME_ZONE } from "@/lib/activity-notes";
-import { hygieneGrade } from "@/lib/score";
+import { RequestLog } from "@/components/dev/request-log";
 import type { RepositoryAnalysis } from "@/lib/api/types";
 
 type Tone = "good" | "warn" | "neutral";
@@ -39,10 +37,7 @@ function Check({ title, status, children, tall }: { title: string; status?: Reac
 export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
   const { team, hygiene } = analysis;
   const { quality, branches, license } = hygiene;
-  const grade = team.codeOwnersCoverage === null
-    ? null
-    : hygieneGrade({ prMergeHours: team.prMergeHours, commitsPerMonth: team.commits30d, codeOwnersCoverage: team.codeOwnersCoverage });
-  const commitsPerWeek = Math.round(team.commits30d / (30 / 7));
+  const commitsPerWeek = Math.round(team.commits90d / (90 / 7));
   const otherBranches = branches.total === null ? null : branches.total - 1 - branches.protectedBranches.length;
 
   return (
@@ -51,7 +46,7 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
         <header className="team-box-header">
           <div>
             <h3 id="team-activity-title">Team activity</h3>
-            <p>Commits, pull request reviews and code ownership in the last 30 days.</p>
+            <p>Commits and pull request reviews in the last 90 days.</p>
           </div>
           <Chip tone="neutral">{team.activeContributors ?? team.contributors?.length ?? 0} active contributors</Chip>
         </header>
@@ -59,13 +54,12 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
         <div className="team-stats">
           <Stat label="Average commits per week" value={String(commitsPerWeek)} status={<Chip tone="neutral">{team.commitsStatus ?? NA}</Chip>} />
           <Stat label="Median PR merge time" value={team.prMergeHours === null ? "N/A" : `${team.prMergeHours}h`} status={<Chip tone="neutral">{team.prMergeStatus ?? NA}</Chip>} />
-          <Stat label="Code Owners coverage" value={team.codeOwnersCoverage === null ? NA : `${team.codeOwnersCoverage}%`} status={<Chip tone={!team.codeOwnersStatus ? "neutral" : team.codeOwnersCoverage === 0 ? "warn" : "good"}>{team.codeOwnersStatus ?? NA}</Chip>} />
         </div>
 
         <div className="team-table-wrap">
           <table className="team-table">
             <thead>
-              <tr><th scope="col">Contributor</th><th scope="col">Commits</th><th scope="col">Review participation</th><th scope="col">Code ownership</th></tr>
+              <tr><th scope="col">Contributor</th><th scope="col">Commits</th><th scope="col">PR made</th><th scope="col">Review participation</th></tr>
             </thead>
             <tbody>
               {!team.contributors && <tr><td colSpan={4}>{NA}</td></tr>}
@@ -78,6 +72,7 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
                     </div>
                   </td>
                   <td>{person.commits}</td>
+                  <td>{person.prsMade ?? NA}</td>
                   <td>
                     {person.reviewParticipation === null ? NA : (
                       <div className="team-review">
@@ -86,7 +81,6 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
                       </div>
                     )}
                   </td>
-                  <td>{person.ownership ?? NA}</td>
                 </tr>
               ))}
             </tbody>
@@ -105,11 +99,6 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
 
         <div className="hygiene-overview">
           <HygieneChart team={team} />
-          <div className="hygiene-grade" role="img" aria-label={grade ? `Git hygiene grade ${grade.total} out of 100` : "Git hygiene grade not available"}>
-            <strong>{grade ? grade.total : "N/A"}</strong>
-            {grade && <span>/ 100</span>}
-            <small>Git hygiene grade</small>
-          </div>
         </div>
 
         <div className="hygiene-checks">
@@ -119,11 +108,13 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
               <div>
                 <dt>Rules</dt>
                 <dd>
-                  {branches.rules ? (
+                  {branches.rules && branches.rules.length === 0 && "No rules"}
+                  {branches.rules && branches.rules.length > 0 && (
                     <ul className="branch-rules">
                       {branches.rules.map((rule) => <li key={rule}><Icon name="check" size={16} />{rule}</li>)}
                     </ul>
-                  ) : NA}
+                  )}
+                  {!branches.rules && NA}
                 </dd>
               </div>
               {branches.protectedBranches.length > 0 && (
@@ -161,14 +152,7 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
         </div>
       </section>
 
-      {analysis.activity && (
-        <DataNotes
-          activity={analysis.activity}
-          commitsPerMonth={team.commits30d}
-          mergeHours={team.prMergeHours}
-          options={{ timeZone: DATA_TIME_ZONE, codeOwners: { coverage: team.codeOwnersCoverage, status: team.codeOwnersStatus } }}
-        />
-      )}
+      {analysis.requests && <RequestLog requests={analysis.requests} via="through the RepoPrint backend" />}
     </section>
   );
 }

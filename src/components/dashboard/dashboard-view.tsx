@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings, useLinddun } from "@/linddun";
 import type { LinddunThreat } from "@/linddun";
@@ -42,7 +43,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
 
   const rawTab = searchParams.get("tab");
   const isDemo = analysis.source === "demo";
-  const tab: Tab = isTab(rawTab) ? rawTab : isDemo ? "threats" : "team";
+  const tab: Tab = isTab(rawTab) ? rawTab : "threats";
 
   const stride = useRepositoryStride({ repository: analysis.repository });
   const { report, status, error, refetch } = useLinddun(isDemo ? "" : analysis.repository, { code: true });
@@ -162,67 +163,73 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
         />
 
-        <nav className="dashboard-tabs" role="tablist" aria-label="Dashboard analysis sections">
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              id={`${id}-tab`}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              aria-controls={`${id}-panel`}
-              className={`dashboard-tab ${tab === id ? "active" : ""}`}
-              onClick={() => selectTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <Tabs value={tab} onValueChange={(next) => selectTab(next as Tab)} activationMode="manual">
+          <TabsList className="dashboard-tabs" aria-label="Dashboard analysis sections">
+            {TABS.map(({ id, label }) => (
+              <TabsTrigger key={id} value={id} className="dashboard-tab">
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-        <div className="dashboard-tab-content">
-          <div id={`${tab}-panel`} className="dashboard-tab-panel" role="tabpanel" aria-labelledby={`${tab}-tab`}>
-            {/* O STRIDE e o LINDDUN são independentes: se um falhar, o outro mostra-se na mesma */}
-            {tab === "threats" && !isDemo && stride.status === "error" && (
-              <div className="dfd-state dfd-state-error m-6" role="alert">
-                <Icon name="warning" size={22} />
-                <div>
-                  <strong>Could not run STRIDE analysis</strong>
-                  <span>{stride.error}</span>
+          <div className="dashboard-tab-content">
+            <TabsContent value="threats" className="dashboard-tab-panel">
+              {/* O STRIDE e o LINDDUN são independentes: se um falhar, o outro mostra-se na mesma */}
+              {!isDemo && stride.status === "error" && (
+                <div className="dfd-state dfd-state-error m-6" role="alert">
+                  <Icon name="warning" size={22} />
+                  <div>
+                    <strong>Could not run STRIDE analysis</strong>
+                    <span>{stride.error}</span>
+                  </div>
+                  <button type="button" className="button button-outline" onClick={stride.retry}>
+                    Try again
+                  </button>
                 </div>
-                <button type="button" className="button button-outline" onClick={stride.retry}>
-                  Try again
-                </button>
-              </div>
-            )}
-            {tab === "threats" && !isDemo && (
-              stride.status === "loading" && !report ? (
-                <LoadingPanel
-                  title="Analyzing threats"
-                  detail="Evaluating security and privacy threats…"
-                />
-              ) : status === "loading" && !report ? (
-                <div className="threat-report-view">
-                  <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
-                    <div style={{ padding: "48px 24px", textAlign: "center" }}>
-                      <p style={{ fontWeight: 600, marginBottom: "8px" }}>Analyzing privacy and architectural threats…</p>
-                      <p style={{ fontSize: "14px", opacity: 0.7 }}>Running LINDDUN privacy analysis on {analysis.repository}…</p>
-                    </div>
-                  </section>
-                </div>
-              ) : status === "error" && !report ? (
-                <div className="threat-report-view">
-                  <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
-                    <div style={{ padding: "48px 24px", textAlign: "center" }}>
-                      <p style={{ fontWeight: 600, color: "#be123c", marginBottom: "8px" }}>
-                        {error}
-                      </p>
-                      <button type="button" className="threat-report-action" onClick={refetch}>
-                        Retry analysis
-                      </button>
-                    </div>
-                  </section>
-                </div>
-              ) : (
+              )}
+              {!isDemo && (
+                stride.status === "loading" && !report ? (
+                  <LoadingPanel
+                    title="Analyzing threats"
+                    detail="Evaluating security and privacy threats…"
+                  />
+                ) : status === "loading" && !report ? (
+                  <div className="threat-report-view">
+                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                      <div style={{ padding: "48px 24px", textAlign: "center" }}>
+                        <p style={{ fontWeight: 600, marginBottom: "8px" }}>Analyzing privacy and architectural threats…</p>
+                        <p style={{ fontSize: "14px", opacity: 0.7 }}>Running LINDDUN privacy analysis on {analysis.repository}…</p>
+                      </div>
+                    </section>
+                  </div>
+                ) : status === "error" && !report ? (
+                  <div className="threat-report-view">
+                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                      <div style={{ padding: "48px 24px", textAlign: "center" }}>
+                        <p style={{ fontWeight: 600, color: "#be123c", marginBottom: "8px" }}>
+                          {error}
+                        </p>
+                        <button type="button" className="threat-report-action" onClick={refetch}>
+                          Retry analysis
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                ) : (
+                  <ThreatsTab
+                    analysis={effectiveAnalysis}
+                    linddunReport={report}
+                    risks={risks}
+                    nodeId={activeNodeId}
+                    falsePositives={falsePositives.byThreat}
+                    onTriage={setTriaged}
+                    onUndoTriage={undoTriage}
+                    onSelectNode={setNodeId}
+                    onShowInDiagram={(id) => openNode("dfd", id)}
+                  />
+                )
+              )}
+              {isDemo && (
                 <ThreatsTab
                   analysis={effectiveAnalysis}
                   linddunReport={report}
@@ -234,22 +241,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   onSelectNode={setNodeId}
                   onShowInDiagram={(id) => openNode("dfd", id)}
                 />
-              )
-            )}
-            {tab === "threats" && isDemo && (
-              <ThreatsTab
-                analysis={effectiveAnalysis}
-                linddunReport={report}
-                risks={risks}
-                nodeId={activeNodeId}
-                falsePositives={falsePositives.byThreat}
-                onTriage={setTriaged}
-                onUndoTriage={undoTriage}
-                onSelectNode={setNodeId}
-                onShowInDiagram={(id) => openNode("dfd", id)}
-              />
-            )}
-            {tab === "dfd" && (
+              )}
+            </TabsContent>
+            <TabsContent value="dfd" className="dashboard-tab-panel">
               <DfdTab
                 repository={analysis.repository}
                 demoModel={effectiveAnalysis.dfd}
@@ -260,10 +254,12 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                 onOpenThreats={(id) => openNode("threats", id)}
                 onEdit={() => router.push(canvasUrl)}
               />
-            )}
-            {tab === "team" && <TeamTab analysis={effectiveAnalysis} />}
+            </TabsContent>
+            <TabsContent value="team" className="dashboard-tab-panel">
+              <TeamTab analysis={effectiveAnalysis} />
+            </TabsContent>
           </div>
-        </div>
+        </Tabs>
       </main>
 
       {triaged && (

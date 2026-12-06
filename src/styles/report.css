@@ -7,8 +7,7 @@
   }
   .topbar,
   .export-report,
-  .modal-backdrop,
-  .toast {
+  [data-sonner-toaster] {
     display: none !important;
   }
   .dashboard-main {

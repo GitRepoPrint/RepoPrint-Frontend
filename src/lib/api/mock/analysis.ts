@@ -47,6 +47,7 @@ export const mockAnalysis: Omit<RepositoryAnalysis, "repository"> = {
   },
   team: {
     commits30d: 47,
+    commits90d: 141,
     commitsStatus: "Stable",
     prMergeHours: 4.2,
     prMergeStatus: "Fast turnaround",
@@ -75,10 +76,10 @@ export const mockAnalysis: Omit<RepositoryAnalysis, "repository"> = {
       }),
     ),
     contributors: [
-      { initials: "MC", name: "Marta Costa", role: "Maintainer", commits: 142, reviewParticipation: 94, ownership: "Core / Payments", color: "lavender" },
-      { initials: "JL", name: "João Lima", role: "Backend", commits: 98, reviewParticipation: 88, ownership: "Auth / API Gateway", color: "peach" },
-      { initials: "AS", name: "Ana Silva", role: "Security", commits: 76, reviewParticipation: 97, ownership: "Policies / Telemetry", color: "mint" },
-      { initials: "RP", name: "Rui Pereira", role: "Frontend", commits: 54, reviewParticipation: 81, ownership: "Client / Webhooks", color: "blue" },
+      { initials: "MC", name: "Marta Costa", role: "Maintainer", commits: 142, reviewParticipation: 94, prsMade: 38, color: "lavender" },
+      { initials: "JL", name: "João Lima", role: "Backend", commits: 98, reviewParticipation: 88, prsMade: 27, color: "peach" },
+      { initials: "AS", name: "Ana Silva", role: "Security", commits: 76, reviewParticipation: 97, prsMade: 19, color: "mint" },
+      { initials: "RP", name: "Rui Pereira", role: "Frontend", commits: 54, reviewParticipation: 81, prsMade: 14, color: "blue" },
     ],
   },
   hygiene: {

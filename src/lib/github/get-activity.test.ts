@@ -83,9 +83,9 @@ describe("getActivity", () => {
     expect(data.cached).toBe(false);
   });
 
-  it("ignores an entry written by another version", async () => {
+  it("ignores an entry written by the version with the 30 and 90 day numbers", async () => {
     const { github, storage, clock }= setup();
-    storage.data.set("repoprint:activity:o/r", JSON.stringify({ version: 0, fetchedAt: clock(), activity: {} }));
+    storage.data.set("repoprint:activity:o/r", JSON.stringify({ version: 1, fetchedAt: clock(), activity: {} }));
 
     const data= await getActivity("o", "r", { fetcher: github.fetcher, storage, clock });
 

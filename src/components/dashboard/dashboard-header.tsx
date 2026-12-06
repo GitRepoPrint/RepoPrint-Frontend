@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ScanSummary } from "@/lib/api/types";
+
+export const HISTORY_TRIGGER = "h-[38px] w-[min(390px,calc(100vw-240px))] border-border bg-popover text-sm text-popover-foreground";
 
 type DashboardHeaderProps = {
   repository: string;
@@ -19,24 +22,6 @@ type DashboardHeaderProps = {
 };
 
 export function DashboardHeader(p: DashboardHeaderProps) {
-  const [branchOpen, setBranchOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  // Fecha o menu ao clicar fora ou com Escape.
-  useEffect(() => {
-    if (!branchOpen) return;
-    const onDown = (event: MouseEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setBranchOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setBranchOpen(false); };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [branchOpen]);
-
   return (
     <div className="dashboard-heading">
       <div className="dashboard-heading-primary">
@@ -59,26 +44,31 @@ export function DashboardHeader(p: DashboardHeaderProps) {
         </div>
       </div>
       <div className="dashboard-controls">
-        <div className="dropdown-wrap" ref={wrapRef}>
-          <button type="button" className="branch-button" aria-haspopup="menu" aria-expanded={branchOpen} onClick={() => setBranchOpen((open) => !open)}>
-            <Icon name="branch" size={14} /> {p.branch} <Icon name="chevron" size={13} />
-          </button>
-          {branchOpen && (
-            <div className="dropdown-menu branch-menu" role="menu">
+        <div className="dropdown-wrap">
+          <DropdownMenu>
+            <DropdownMenuTrigger className="branch-button">
+              <Icon name="branch" size={14} /> {p.branch} <Icon name="chevron" size={13} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-[190px]">
               {p.branches.map((item) => (
-                <button key={item} type="button" role="menuitem" onClick={() => { p.onBranchChange(item); setBranchOpen(false); }}>
+                <DropdownMenuItem key={item} onSelect={() => p.onBranchChange(item)}>
                   {item}{p.branch === item && <Icon name="check" size={14} />}
-                </button>
+                </DropdownMenuItem>
               ))}
-            </div>
-          )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <div className="analysis-history-controls">
           <label>
             <span>Analysis history</span>
-            <select aria-label="Recent analysis history" value={p.scanId} onChange={(event) => p.onScanChange(event.target.value)}>
-              {p.scans.length ? p.scans.map((scan) => <option key={scan.id} value={scan.id}>{scan.label}</option>) : <option value="">Not available</option>}
-            </select>
+            <Select value={p.scanId} onValueChange={p.onScanChange} disabled={p.scans.length === 0}>
+              <SelectTrigger aria-label="Recent analysis history" className={HISTORY_TRIGGER}>
+                <SelectValue placeholder="Not available">{p.scans.find((scan) => scan.id === p.scanId)?.label}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {p.scans.map((scan) => <SelectItem key={scan.id} value={scan.id}>{scan.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
         </div>
       </div>

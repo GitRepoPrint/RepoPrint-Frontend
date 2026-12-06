@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { HygieneGradeCard } from "@/components/score/score-parts";
+import { RequestLog } from "@/components/dev/request-log";
 import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { fileBaseName } from "@/lib/download";
@@ -9,6 +9,7 @@ import { printReport } from "@/lib/print";
 import type { InstantReport as Report } from "@/lib/api/types";
 import { LinddunResults } from "@/linddun/components/linddun-results";
 import type { UseLinddunResult } from "@/linddun";
+import { ActivityCard } from "./activity-card";
 import { UnavailableFrameworkCard, UnavailablePanel } from "./unavailable-card";
 
 export function InstantReport({
@@ -20,7 +21,6 @@ export function InstantReport({
 }) {
   const router = useRouter();
   const { authenticated } = useAuth();
-  const git = { prMergeHours: report.prMergeHours, commitsPerMonth: report.commitsPerMonth };
 
   const linddunReport = linddunResult?.report ?? null;
   const linddunStatus = linddunResult?.status ?? "idle";
@@ -46,7 +46,6 @@ export function InstantReport({
 
       <div className="framework-cards">
         <UnavailableFrameworkCard label="THREAT MODELING · STRIDE" icon="warning" iconTone="red" />
-
         {linddunReport ? (
           <section className="report-panel framework-card">
             <div className="report-kpi-label">
@@ -98,7 +97,7 @@ export function InstantReport({
           <UnavailableFrameworkCard label="PRIVACY · LINDDUN / GDPR" icon="lock" iconTone="orange" />
         )}
 
-        <HygieneGradeCard git={git} />
+        <ActivityCard activity={report.activity} />
       </div>
 
       <section className="report-panel architecture-panel dfd-area">
@@ -143,6 +142,8 @@ export function InstantReport({
           <UnavailablePanel message="The code of this repository has not been analyzed, so there are no findings to show." />
         )}
       </section>
+
+      <RequestLog requests={report.activity.requests} via="from the browser" />
 
       {!authenticated && (
         <div className="report-cta">

@@ -52,15 +52,15 @@ describe("FocusBar", () => {
   it("lists the components to choose from, with a checked box for each one chosen and no limit on how many", () => {
     const picked = nodes.slice(0, 14).map((n) => n.id);
     const out = html(focusIn({ mode: "pick", picked }));
-    expect(out.match(/type="checkbox"/g)).toHaveLength(30 + 1); // 30 componentes e a opção dos testes
-    expect(out.match(/checked=""/g)).toHaveLength(14);
+    expect(out.match(/role="checkbox"/g)).toHaveLength(30 + 1); // 30 componentes e a opção dos testes
+    expect(out.match(/role="checkbox"[^>]*aria-checked="true"/g)).toHaveLength(14);
     expect(out).toContain("14 of 30 components chosen.");
-    expect(out).not.toContain("disabled");
+    expect(out).not.toContain(" disabled");
   });
 
   it("filters the list by what was typed", () => {
     const out = html(focusIn({ mode: "pick", picked: [], query: "folder-2" }));
-    expect(out.match(/type="checkbox"/g)).toHaveLength(11 + 1); // folder-2 e folder-20 ... folder-29, e a opção dos testes
+    expect(out.match(/role="checkbox"/g)).toHaveLength(11 + 1); // folder-2 e folder-20 ... folder-29, e a opção dos testes
     expect(html(focusIn({ mode: "pick", query: "zzz" }))).toContain("No component matches.");
   });
 

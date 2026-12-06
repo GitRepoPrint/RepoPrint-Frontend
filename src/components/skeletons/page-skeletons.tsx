@@ -10,7 +10,9 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Inspector } from "@/components/canvas/inspector";
 import { Toolbox } from "@/components/canvas/toolbox";
 import { FocusBar } from "@/components/dfd/focus-bar";
+import { HISTORY_TRIGGER } from "@/components/dashboard/dashboard-header";
 import { Icon } from "@/components/ui/icon";
+import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DfdFocus } from "@/hooks/use-dfd-focus";
 import { ALL_KINDS } from "@/lib/dfd/focus";
@@ -33,15 +35,15 @@ export function RepositoriesBodySkeleton({ rows = 3 }: { rows?: number }) {
         <div className="repository-health-stats">
           <div>
             <span className="stat-icon green-icon"><Icon name="shield" size={19} /></span>
-            <span className="stat-label">HEALTHY PROJECTS</span>
+            <span className="stat-label">FULLY ANALYZED</span>
             <strong><Skeleton inline width={60} height={38} /></strong>
-            <small>Security score of 80 or higher</small>
+            <small>All three stages done</small>
           </div>
           <div>
             <span className="stat-icon orange-icon"><Icon name="warning" size={19} /></span>
             <span className="stat-label">NEEDS ATTENTION</span>
             <strong><Skeleton inline width={60} height={38} /></strong>
-            <small>Opportunity to improve</small>
+            <small>Last analysis too long ago</small>
           </div>
         </div>
         <div className="lupa-wrap"><Skeleton circle width={200} height={200} /></div>
@@ -59,16 +61,16 @@ export function RepositoriesBodySkeleton({ rows = 3 }: { rows?: number }) {
       </div>
 
       <div className="repository-list">
-        <div className="repository-list-columns"><span>REPOSITORY</span><span>SECURITY SCORE</span><span>ADDED</span><span /></div>
+        <div className="repository-list-columns"><span>REPOSITORY</span><span>PROGRESS OF ANALYSIS</span><span>LAST ANALYSIS</span><span /></div>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="repository-row">
             <span className="repo-identity">
               <span className="repo-icon"><Icon name="github" size={19} /></span>
               <span><Skeleton inline width={170} height={16} /></span>
             </span>
-            <span className="repo-score"><Skeleton inline width={110} height={14} /></span>
+            <span className="repo-score"><Skeleton inline width={190} height={26} /></span>
             <span className="repo-updated"><Icon name="clock" size={14} /> <Skeleton inline width={90} height={14} /></span>
-            <Icon name="arrowRight" size={17} className="row-arrow" />
+            <span className="row-end"><Icon name="arrowRight" size={17} className="row-arrow" /></span>
           </div>
         ))}
         <div className="repository-bottom">
@@ -115,12 +117,12 @@ function TeamSkeleton() {
         <header className="team-box-header">
           <div>
             <h3>Team activity</h3>
-            <p>Commits, pull request reviews and code ownership in the last 30 days.</p>
+            <p>Commits and pull request reviews in the last 90 days.</p>
           </div>
           {chip(130)}
         </header>
         <div className="team-stats">
-          {["Average commits per week", "Median PR merge time", "Code Owners coverage"].map((label) => (
+          {["Average commits per week", "Median PR merge time"].map((label) => (
             <div key={label} className="team-stat">
               <span className="team-stat-label">{label}</span>
               <strong><Skeleton inline width={56} height={30} /></strong>
@@ -131,15 +133,15 @@ function TeamSkeleton() {
         <div className="team-table-wrap">
           <table className="team-table">
             <thead>
-              <tr><th scope="col">Contributor</th><th scope="col">Commits</th><th scope="col">Review participation</th><th scope="col">Code ownership</th></tr>
+              <tr><th scope="col">Contributor</th><th scope="col">Commits</th><th scope="col">PR made</th><th scope="col">Review participation</th></tr>
             </thead>
             <tbody>
               {[0, 1, 2].map((i) => (
                 <tr key={i}>
                   <td><div className="team-person"><Skeleton circle width={40} height={40} /><div><Skeleton width={110} height={16} /></div></div></td>
                   <td><Skeleton inline width={30} height={14} /></td>
+                  <td><Skeleton inline width={30} height={14} /></td>
                   <td><Skeleton inline width={150} height={10} /></td>
-                  <td><Skeleton inline width={90} height={14} /></td>
                 </tr>
               ))}
             </tbody>
@@ -172,11 +174,6 @@ function TeamSkeleton() {
             </figure>
             <p className="chart-summary"><Skeleton inline width="80%" height={14} /></p>
           </section>
-          <div className="hygiene-grade">
-            <strong><Skeleton inline width={90} height={56} /></strong>
-            <span>/ 100</span>
-            <small>Git hygiene grade</small>
-          </div>
         </div>
         <div className="hygiene-checks">
           <article className="hygiene-check tall">
@@ -279,8 +276,8 @@ export function DashboardSkeleton() {
   const { repoId } = useParams<{ repoId: string }>();
   const requested = useSearchParams().get("tab");
   const name = repoFromSlug(String(repoId ?? ""));
-  // Os repositórios reais abrem no separador da equipa (dashboard-view.tsx); o ?tab= manda
-  const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "team";
+  // Os repositórios abrem no separador das ameaças (dashboard-view.tsx); o ?tab= manda
+  const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "threats";
 
   return (
     <main className="dashboard-main sk-mask" aria-busy="true">
@@ -312,7 +309,11 @@ export function DashboardSkeleton() {
           <div className="analysis-history-controls">
             <label>
               <span>Analysis history</span>
-              <select aria-label="Recent analysis history" disabled tabIndex={-1}><option>Not available</option></select>
+              <Select disabled>
+                <SelectTrigger aria-label="Recent analysis history" tabIndex={-1} className={HISTORY_TRIGGER}>
+                  <SelectValue placeholder="Not available" />
+                </SelectTrigger>
+              </Select>
             </label>
           </div>
         </div>
