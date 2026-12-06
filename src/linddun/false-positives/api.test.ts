@@ -28,7 +28,7 @@ describe("LINDDUN false positives", () => {
     expect([call(fetcher)[0], call(fetcher)[1].method]).toEqual(["/api/backend/linddun/false-positives/abc", "DELETE"]);
   });
 
-  it.each([[401, "session expired"], [422, "Could not save"], [500, "Could not reach"]])("explains a %i", async (status, text) => {
+  it.each([[401, "session expired"], [422, "Could not save"], [500, "RepoPrint had a problem"]])("explains a %i", async (status, text) => {
     await expect(markLinddunFalsePositive({ repository: "o/r", threat, reason: "x" }, answer(status, {}))).rejects.toThrow(text);
   });
 

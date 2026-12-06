@@ -15,10 +15,12 @@ export const REASON_MAX_LENGTH = 2000;
 
 const URL_PATH = "/api/backend/linddun/false-positives"; // pelo proxy de sessão: o browser nunca vê o token
 const UNREACHABLE = "Could not reach RepoPrint. Check your connection and try again.";
+const SERVER_ERROR = "RepoPrint had a problem with the false positives. Try again later.";
 
 export function falsePositiveErrorMessage(status: number): string {
   if (status === 401) return "Your session expired. Sign in again.";
   if (status === 422) return "Could not save the false positive. Try again.";
+  if (status >= 500) return SERVER_ERROR; // respondeu: o problema não é a ligação do utilizador
   return UNREACHABLE;
 }
 
