@@ -390,12 +390,6 @@
   margin-bottom: 20px;
 }
 
-@media (min-width: 900px) {
-  .hygiene-overview {
-    grid-template-columns: minmax(0, 1fr) 260px;
-  }
-}
-
 .hygiene-chart {
   min-width: 0;
   padding: 20px;
@@ -583,11 +577,6 @@
   color: var(--c-text);
   font-size: 15px;
   line-height: 1.5;
-}
-
-.team-page .hygiene-grade-card {
-  background: var(--c-surface-2);
-  box-shadow: none;
 }
 
 .team-table-note {

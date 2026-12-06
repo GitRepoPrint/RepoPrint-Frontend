@@ -21,6 +21,12 @@ function formatHour(hour: number) {
   return `${String(hour).padStart(2, "0")}:00`;
 }
 
+function median(values: number[]) {
+  const sorted= [...values].sort((a, b) => a - b);
+  const middle= Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 function Bars({ values, labels, lineAt, limit, warnAbove, caption, unit }: {
   values: number[];
   labels: [string, string];
@@ -109,9 +115,9 @@ function summarize(view: View, team: TeamStats) {
   if (view === "merge") {
     const prs = team.recentPrs;
     if (!prs?.length) return null;
-    const average = prs.reduce((sum, pr) => sum + pr.hours, 0) / prs.length;
+    const typical= median(prs.map((pr) => pr.hours));
     const slow = prs.filter((pr) => pr.hours > MERGE_TARGET_HOURS).length;
-    return `Average of ${average.toFixed(1)}h from opened to merged. ${slow} of the last ${prs.length} pull requests took more than ${MERGE_TARGET_HOURS}h.`;
+    return `Median of ${typical.toFixed(1)}h from opened to merged. ${slow} of the last ${prs.length} pull requests took more than ${MERGE_TARGET_HOURS}h.`;
   }
   const card = team.punchCard;
   if (!card) return null;
@@ -134,7 +140,7 @@ export function HygieneChart({ team }: { team: TeamStats }) {
   }
 
   const weeks = team.weeklyCommits?.length ? team.weeklyCommits : null;
-  const prs = team.recentPrs?.length ? team.recentPrs : null;
+  const prs = team.recentPrs?.length ? [...team.recentPrs].sort((a, b) => a.number - b.number) : null;
   const average = weeks ? Math.round(weeks.reduce((sum, n) => sum + n, 0) / weeks.length) : 0;
   const summary = summarize(view, team);
 
@@ -188,6 +194,7 @@ export function HygieneChart({ team }: { team: TeamStats }) {
         {view === "activity" && !team.punchCard && <Unavailable label="Activity by day and hour" />}
         {view === "activity" && team.punchCard && <Heatmap punchCard={team.punchCard} />}
         {summary && <p className="chart-summary">{summary}</p>}
+        {view !== "merge" && team.chartNote && <p className="chart-summary">{team.chartNote}</p>}
       </div>
     </section>
   );

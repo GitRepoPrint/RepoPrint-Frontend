@@ -115,12 +115,12 @@ function TeamSkeleton() {
         <header className="team-box-header">
           <div>
             <h3>Team activity</h3>
-            <p>Commits, pull request reviews and code ownership in the last 30 days.</p>
+            <p>Commits and pull request reviews in the last 90 days.</p>
           </div>
           {chip(130)}
         </header>
         <div className="team-stats">
-          {["Average commits per week", "Median PR merge time", "Code Owners coverage"].map((label) => (
+          {["Average commits per week", "Median PR merge time"].map((label) => (
             <div key={label} className="team-stat">
               <span className="team-stat-label">{label}</span>
               <strong><Skeleton inline width={56} height={30} /></strong>
@@ -131,15 +131,15 @@ function TeamSkeleton() {
         <div className="team-table-wrap">
           <table className="team-table">
             <thead>
-              <tr><th scope="col">Contributor</th><th scope="col">Commits</th><th scope="col">Review participation</th><th scope="col">Code ownership</th></tr>
+              <tr><th scope="col">Contributor</th><th scope="col">Commits</th><th scope="col">PR made</th><th scope="col">Review participation</th></tr>
             </thead>
             <tbody>
               {[0, 1, 2].map((i) => (
                 <tr key={i}>
                   <td><div className="team-person"><Skeleton circle width={40} height={40} /><div><Skeleton width={110} height={16} /></div></div></td>
                   <td><Skeleton inline width={30} height={14} /></td>
+                  <td><Skeleton inline width={30} height={14} /></td>
                   <td><Skeleton inline width={150} height={10} /></td>
-                  <td><Skeleton inline width={90} height={14} /></td>
                 </tr>
               ))}
             </tbody>
@@ -172,11 +172,6 @@ function TeamSkeleton() {
             </figure>
             <p className="chart-summary"><Skeleton inline width="80%" height={14} /></p>
           </section>
-          <div className="hygiene-grade">
-            <strong><Skeleton inline width={90} height={56} /></strong>
-            <span>/ 100</span>
-            <small>Git hygiene grade</small>
-          </div>
         </div>
         <div className="hygiene-checks">
           <article className="hygiene-check tall">
@@ -279,8 +274,8 @@ export function DashboardSkeleton() {
   const { repoId } = useParams<{ repoId: string }>();
   const requested = useSearchParams().get("tab");
   const name = repoFromSlug(String(repoId ?? ""));
-  // Os repositórios reais abrem no separador da equipa (dashboard-view.tsx); o ?tab= manda
-  const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "team";
+  // Os repositórios abrem no separador das ameaças (dashboard-view.tsx); o ?tab= manda
+  const tab: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "threats";
 
   return (
     <main className="dashboard-main sk-mask" aria-busy="true">
