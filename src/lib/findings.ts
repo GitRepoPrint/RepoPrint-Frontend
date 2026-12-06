@@ -43,6 +43,7 @@ export function risksByNode(model: DfdModel, findings: Finding[]): NodeRisk[] {
         claimed.add(f.id);
         continue;
       }
+      if (f.framework === "LINDDUN") continue; // já vem com os nós certos: pelo nome podia ir parar a outro
       const compLower = (f.component || "").toLowerCase();
       if (compLower && (compLower === nodeIdLower || compLower === nodeTitleLower)) {
         matched.push(f);

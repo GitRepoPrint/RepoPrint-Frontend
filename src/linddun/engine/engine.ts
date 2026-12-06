@@ -99,5 +99,6 @@ export function analyzeLinddun(graph: DfdGraph, now: Date = new Date()): Linddun
     threats,
     review,
     not_applicable: notApplicable,
+    parents: Object.fromEntries(graph.nodes.flatMap((n) => (n.parent ? [[n.id, n.parent]] : []))),
   };
 }

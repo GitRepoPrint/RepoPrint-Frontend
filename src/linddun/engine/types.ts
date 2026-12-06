@@ -80,4 +80,6 @@ export interface LinddunReport {
   review: LinddunReview[];
   /** Cartas cujo hotspot não existe no DFD. */
   not_applicable: string[];
+  /** Nó do DFD -> o que o contém. Para mostrar a ameaça no que está à vista, quando o nó está fechado dentro de outro. */
+  parents: Record<string, string>;
 }

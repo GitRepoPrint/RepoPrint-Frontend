@@ -36,10 +36,20 @@ export function repositoryLinddunFindings(report: LinddunReport | null | undefin
 export function attachLinddunFindingsToDfdModel(model: DfdModel, report: LinddunReport | null | undefined, findings: Finding[]): DfdModel {
   const wanted = new Set(findings.map((f) => f.id));
   const ids = new Map(model.nodes.map((n) => [n.id, new Set(n.findingIds)]));
-  const visible = (id: string) => [...ids.keys()].filter((n) => n === id || id.startsWith(`${n}/`)).sort((a, b) => b.length - a.length)[0];
+  const visible = (id: string): string | undefined => {
+    const seen = new Set<string>(); // um DFD mau pode ter ciclos
+    for (let at: string | undefined = id; at && !seen.has(at); at = report?.parents[at]) {
+      if (ids.has(at)) return at;
+      seen.add(at);
+    }
+    return [...ids.keys()].filter((n) => id.startsWith(`${n}/`)).sort((a, b) => b.length - a.length)[0];
+  };
   for (const t of report?.threats ?? []) {
     if (!wanted.has(findingId(t))) continue;
-    for (const id of t.node_ids) ids.get(visible(id))?.add(findingId(t));
+    for (const id of t.node_ids) {
+      const node = visible(id);
+      if (node) ids.get(node)?.add(findingId(t));
+    }
   }
   return { ...model, nodes: model.nodes.map((n) => ({ ...n, findingIds: [...(ids.get(n.id) ?? [])] })) };
 }

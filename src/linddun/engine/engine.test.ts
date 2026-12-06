@@ -7,6 +7,7 @@ import { buildOverview } from "@/lib/dfd/overview";
 import { selectConfigFiles } from "@/lib/dfd/overview/select";
 import type { DfdGraph } from "@/lib/dfd/schema";
 import type { DfdModel } from "@/lib/api/types";
+import { risksByNode } from "@/lib/findings";
 import { analyzeLinddun, catalog } from "./engine";
 import { attachLinddunFindingsToDfdModel, findingId, repositoryLinddunFindings, threatKey } from "../findings";
 import { api, client, edge, graph, process, store, thirdParty, webApp } from "./fixture";
@@ -182,5 +183,19 @@ describe("na interface", () => {
     const marked = attachLinddunFindingsToDfdModel(model("process:api", "process:api-docs", "process:web"), report, findings);
     expect(marked.nodes.map((n) => n.findingIds.includes(findingId(login)))).toEqual([true, false, false]);
     expect(attachLinddunFindingsToDfdModel(model("process:web"), report, findings).nodes[0].findingIds).toEqual([]);
+  });
+
+  it("um nó fechado dentro de outro com um nome diferente conta para o que o contém", () => {
+    const g = webApp("POST /login");
+    const inside = analyzeLinddun({ ...g, nodes: [process("service"), ...g.nodes.map((n) => (n.id === "process:api" ? { ...n, parent: "process:service" } : n))] });
+    const marked = attachLinddunFindingsToDfdModel(model("process:web", "process:service"), inside, repositoryLinddunFindings(inside));
+    expect(marked.nodes.map((n) => n.findingIds.length)).toEqual([0, 2]);
+  });
+
+  it("uma ameaça não vai para outro componente com o mesmo nome", () => {
+    const m = model("process:api", "process:x/api");
+    m.nodes[1].title = "api";
+    const risks = risksByNode(attachLinddunFindingsToDfdModel(m, report, findings), findings);
+    expect(risks.find((r) => r.node.id === "process:x/api")?.findings).toEqual([]);
   });
 });

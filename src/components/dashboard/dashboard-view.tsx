@@ -254,6 +254,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                 repository={analysis.repository}
                 demoModel={effectiveAnalysis.dfd}
                 findings={effectiveFindings}
+                linddunReport={report}
                 nodeId={activeNodeId}
                 onSelectNode={setNodeId}
                 onOpenThreats={(id) => openNode("threats", id)}
