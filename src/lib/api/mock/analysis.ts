@@ -11,11 +11,6 @@ export const mockAnalysis: Omit<RepositoryAnalysis, "repository"> = {
   lastScanned: "2 hours ago",
   executiveSummary:
     "The primary residual risks concern session integrity, webhook validation, and the correlation of personal identifiers in telemetry and transaction logs.",
-  scans: [
-    { id: "scan-14", label: "Scan #14 — Commit a3f89c1 (main)" },
-    { id: "scan-13", label: "Scan #13 — PR #42" },
-    { id: "scan-12", label: "Scan #12 — Commit a89c01" },
-  ],
   findings,
   dfd: {
     boundary: { x: 272, y: 27, width: 696, height: 274, label: "INTERNAL BACKEND · TRUST BOUNDARY" },

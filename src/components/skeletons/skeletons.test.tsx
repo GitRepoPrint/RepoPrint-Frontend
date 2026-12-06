@@ -83,7 +83,7 @@ describe("skeletons show shapes, not words", () => {
 
 describe("the dashboard skeleton matches the dashboard", () => {
   const header = html(createElement(DashboardHeader, {
-    repository: "pallets/flask", lastScanned: "now", branches: ["main"], branch: "main", onBranchChange() {}, scans: [], scanId: "", onScanChange() {}, onBack() {}, onScan() {}, onExport() {},
+    repository: "pallets/flask", lastScanned: "now", branches: ["main"], branch: "main", onBranchChange() {}, historyHref: "/repositories/pallets--flask/history", onBack() {}, onScan() {}, onExport() {},
   }));
 
   it("uses the same names for the tabs, in the same order, as the real page", () => {

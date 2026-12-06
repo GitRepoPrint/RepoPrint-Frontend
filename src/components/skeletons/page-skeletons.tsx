@@ -10,9 +10,8 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Inspector } from "@/components/canvas/inspector";
 import { Toolbox } from "@/components/canvas/toolbox";
 import { FocusBar } from "@/components/dfd/focus-bar";
-import { HISTORY_TRIGGER } from "@/components/dashboard/dashboard-header";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DfdFocus } from "@/hooks/use-dfd-focus";
 import { ALL_KINDS } from "@/lib/dfd/focus";
@@ -306,16 +305,7 @@ export function DashboardSkeleton() {
           <div className="dropdown-wrap">
             <span className="branch-button"><Icon name="branch" size={14} /> <Skeleton inline width={44} height={14} /> <Icon name="chevron" size={13} /></span>
           </div>
-          <div className="analysis-history-controls">
-            <label>
-              <span>Analysis history</span>
-              <Select disabled>
-                <SelectTrigger aria-label="Recent analysis history" tabIndex={-1} className={HISTORY_TRIGGER}>
-                  <SelectValue placeholder="Not available" />
-                </SelectTrigger>
-              </Select>
-            </label>
-          </div>
+          <Button variant="outline" disabled tabIndex={-1}><Icon name="clock" size={16} /> Analysis history</Button>
         </div>
       </div>
 

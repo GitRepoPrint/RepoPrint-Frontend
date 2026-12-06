@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage } from "@/lib/api/errors";
+import type { SavedDfd } from "@/lib/api/history";
 import type { DfdModel } from "@/lib/api/types";
 import { useOptionalAuth } from "@/lib/auth/auth-provider";
 import { BACKEND_URL } from "@/lib/config";
@@ -10,6 +11,7 @@ import { overviewView } from "@/lib/dfd/project";
 import type { DfdGraph } from "@/lib/dfd/schema";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { overallFraction, rising } from "@/lib/progress";
+import { useSavedAnalysis } from "@/lib/saved-analysis";
 import type { LoadProgress } from "@/lib/progress";
 
 export type RepositoryDfd =
@@ -32,14 +34,7 @@ const overviewFor= (owner: string, repo: string, signedIn: boolean) =>
       : Promise.reject(error),
   );
 
-/**
- * O DFD de um repositório, inferido no navegador a partir da configuração que ele tem no GitHub (compose, Dockerfiles,
- * manifestos). Sem servidor nosso: os pedidos vão direitos ao GitHub e o resultado fica 10 minutos no localStorage.
- *
- * Se o backend de análise de código estiver configurado (NEXT_PUBLIC_BACKEND_URL), `loadDetail` pede-lhe o grafo ao nível
- * do código, para juntar ao anterior (ver combineGraphs).
- */
-export function useRepositoryDfd(repository: string) {
+function useLiveRepositoryDfd(repository: string, enabled: boolean) {
   const auth= useOptionalAuth();
   const ready= auth?.ready ?? true;
   const signedIn= auth?.authenticated ?? false;
@@ -48,7 +43,7 @@ export function useRepositoryDfd(repository: string) {
   const [attempt, setAttempt] = useState(0);
   const [detail, setDetail] = useState<DetailState>(() => {
     const [owner, repo] = repository.split("/");
-    const cached = peekDetail(owner, repo);
+    const cached = enabled ? peekDetail(owner, repo) : null;
     return cached ? { status: "ready", graph: cached } : { status: "idle" };
   });
   const alive = useRef(true);
@@ -74,7 +69,7 @@ export function useRepositoryDfd(repository: string) {
   }, [detailBase]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !enabled) return;
     let cancelled = false;
     const [owner, repo] = repository.split("/");
     overviewFor(owner, repo, signedIn)
@@ -93,7 +88,7 @@ export function useRepositoryDfd(repository: string) {
     return () => {
       cancelled = true;
     };
-  }, [repository, attempt, startDetail, ready, signedIn]);
+  }, [repository, attempt, startDetail, ready, signedIn, enabled]);
 
   const retry = useCallback(() => {
     setDfd({ status: "loading" });
@@ -106,4 +101,40 @@ export function useRepositoryDfd(repository: string) {
   }, [repository, startDetail]);
 
   return { dfd, retry, detail, loadDetail, detailAvailable: detailBase !== null };
+}
+
+type RepositoryDfdHook= ReturnType<typeof useLiveRepositoryDfd>;
+
+/**
+ * O que a página do repositório lê quando o diagrama é o de uma análise guardada: o overview, o código (se houve) e se a leitura ficou
+ * incompleta, tal como estavam. Não se vai a lado nenhum, por isso não há nada para pedir outra vez.
+ */
+export function frozenRepositoryDfd(saved: SavedDfd | null): RepositoryDfdHook {
+  const noop = () => {};
+  if (!saved) {
+    return { dfd: { status: "error", message: "The diagram could not be built when this analysis was saved." }, retry: noop, detail: { status: "idle" }, loadDetail: noop, detailAvailable: false };
+  }
+  return {
+    dfd: { status: "ready", model: graphToDfdModel(overviewView(saved.overview)), graph: saved.overview, partial: saved.partial, cached: true, fetchedAt: saved.overview.meta.generated_at },
+    retry: noop,
+    detail: saved.detail ? { status: "ready", graph: saved.detail } : { status: "idle" },
+    loadDetail: noop,
+    // Só há "código por pedir" se houve código: sem ele não se mostra o botão que o pede
+    detailAvailable: saved.detail !== null,
+  };
+}
+
+/**
+ * O DFD de um repositório, inferido no navegador a partir da configuração que ele tem no GitHub (compose, Dockerfiles,
+ * manifestos). Sem servidor nosso: os pedidos vão direitos ao GitHub e o resultado fica 10 minutos no localStorage.
+ *
+ * Se o backend de análise de código estiver configurado (NEXT_PUBLIC_BACKEND_URL), `loadDetail` pede-lhe o grafo ao nível
+ * do código, para juntar ao anterior (ver combineGraphs).
+ */
+export function useRepositoryDfd(repository: string): RepositoryDfdHook {
+  const saved = useSavedAnalysis();
+  // O hook "vivo" corre sempre (as regras dos hooks), mas dentro de uma análise guardada não faz nenhum pedido
+  const live = useLiveRepositoryDfd(repository, saved === null);
+  const frozen = useMemo(() => (saved ? frozenRepositoryDfd(saved.dfd) : null), [saved]);
+  return frozen ?? live;
 }
