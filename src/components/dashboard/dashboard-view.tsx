@@ -33,7 +33,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const { notify } = useToast();
 
   const rawTab = searchParams.get("tab");
-  const tab: Tab = isTab(rawTab) ? rawTab : analysis.source === "git" ? "team" : "threats";
+  const tab: Tab = isTab(rawTab) ? rawTab : "threats";
   const codeReason = "The code of this repository has not been analyzed, so there is nothing to show here.";
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
