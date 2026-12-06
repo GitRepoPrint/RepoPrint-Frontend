@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Icon } from "@/components/ui/icon";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ThemedLogo } from "@/components/ui/themed-logo";
 import { postAuth } from "@/lib/auth/auth-client";
 import { nextPathFromLocation } from "@/lib/auth/redirect";
@@ -74,9 +76,10 @@ export function LoginCard({ error }: { error?: string }) {
       </div>
       <div className="login-separator"><span /> OR SIGN IN WITH YOUR REPOPRINT ACCOUNT <span /></div>
       <form className="site-login-form" onSubmit={handleSubmit} noValidate>
-        <label htmlFor="account-identifier">Email or username</label>
-        <input
+        <Label htmlFor="account-identifier">Email or username</Label>
+        <Input
           id="account-identifier"
+          className="mb-[17px]"
           type="text"
           placeholder="you@company.com"
           value={identifier}
@@ -86,9 +89,10 @@ export function LoginCard({ error }: { error?: string }) {
           aria-describedby={errors.identifier ? "account-identifier-error" : undefined}
         />
         {errors.identifier && <p id="account-identifier-error" role="alert" className={FIELD_ERROR_CLASS}>{errors.identifier}</p>}
-        <label htmlFor="account-password">Password</label>
-        <input
+        <Label htmlFor="account-password">Password</Label>
+        <Input
           id="account-password"
+          className="mb-[17px]"
           type="password"
           placeholder="Enter your password"
           value={password}

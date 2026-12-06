@@ -274,7 +274,6 @@
   animation: skeleton-shimmer 1.5s linear infinite;
 }
 
-.sk-mask select,
 .sk-mask input {
   appearance: none;
   background: var(--sk-gradient) var(--sk-pos) 0 / var(--sk-size) !important;
@@ -340,7 +339,6 @@
   .sk-mask :not(:empty):not(:has(*)):not(th):not(td):not(option),
   .sk-mask button,
   .sk-mask .button,
-  .sk-mask select,
   .sk-mask input,
   .sk-mask .empty-findings {
     background: var(--sk-base) !important;

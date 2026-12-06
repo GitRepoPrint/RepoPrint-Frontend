@@ -61,25 +61,6 @@
   border-top: 1px solid #222731;
 }
 
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 25px;
-  transform: translateX(-50%);
-  background: #302943;
-  color: #e5dbff;
-  border: 1px solid #7962a9;
-  box-shadow: 0 12px 35px #0009;
-  border-radius: 8px;
-  padding: 11px 15px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  z-index: 40;
-  font-size: 14px;
-  white-space: nowrap;
-}
-
 .brand img {
   display: block;
   width: 165px;
@@ -130,12 +111,6 @@
 .theme-light .landing-footer {
   border-color: #e0e2e9;
   color: #7d8290;
-}
-
-.theme-light .toast {
-  background: #fff;
-  color: #40325f;
-  border-color: #bba5e9;
 }
 
 .app-navbar .nav-actions {

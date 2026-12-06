@@ -2,7 +2,10 @@
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ScanSummary } from "@/lib/api/types";
+
+export const HISTORY_TRIGGER = "h-[38px] w-[min(390px,calc(100vw-240px))] border-border bg-popover text-sm text-popover-foreground";
 
 type DashboardHeaderProps = {
   repository: string;
@@ -58,9 +61,14 @@ export function DashboardHeader(p: DashboardHeaderProps) {
         <div className="analysis-history-controls">
           <label>
             <span>Analysis history</span>
-            <select aria-label="Recent analysis history" value={p.scanId} onChange={(event) => p.onScanChange(event.target.value)}>
-              {p.scans.length ? p.scans.map((scan) => <option key={scan.id} value={scan.id}>{scan.label}</option>) : <option value="">Not available</option>}
-            </select>
+            <Select value={p.scanId} onValueChange={p.onScanChange} disabled={p.scans.length === 0}>
+              <SelectTrigger aria-label="Recent analysis history" className={HISTORY_TRIGGER}>
+                <SelectValue placeholder="Not available">{p.scans.find((scan) => scan.id === p.scanId)?.label}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {p.scans.map((scan) => <SelectItem key={scan.id} value={scan.id}>{scan.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
         </div>
       </div>

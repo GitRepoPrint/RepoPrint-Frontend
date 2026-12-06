@@ -10,6 +10,14 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-modal-border: var(--modal-border);
   --color-overlay: var(--overlay);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-field-foreground: var(--field-foreground);
+  --color-field-ring: var(--field-ring);
+  --color-placeholder: var(--placeholder);
+  --color-label: var(--label);
+  --color-checkbox-border: var(--checkbox-border);
+  --color-checked: var(--checked);
 }
 
 :root,
@@ -23,6 +31,14 @@
   --muted-foreground: #a4a3b1;
   --modal-border: #62527f;
   --overlay: #05060acb;
+  --input: #454657;
+  --field: #252834;
+  --field-foreground: #f0edf8;
+  --field-ring: #a38bf0;
+  --placeholder: #757989;
+  --label: #cac5d7;
+  --checkbox-border: #8b8fa3;
+  --checked: #7559c9;
 }
 
 .theme-light {
@@ -35,4 +51,12 @@
   --muted-foreground: #a4a3b1;
   --modal-border: #d4c8ee;
   --overlay: #05060acb;
+  --input: #d8dce6;
+  --field: #fff;
+  --field-foreground: #282a3a;
+  --field-ring: #a38bf0;
+  --placeholder: #979baa;
+  --label: #4b485e;
+  --checkbox-border: #7b8094;
+  --checked: #7559c9;
 }

@@ -168,7 +168,7 @@ describe("header and report with GitHub data", () => {
     );
 
     expect(header).toContain("Last scanned at 10:30 UTC");
-    expect(header).toMatch(/<option value=""[^>]*>Not available<\/option>/);
+    expect(header).toMatch(/role="combobox"[^>]*disabled[^>]*aria-label="Recent analysis history"[^>]*>.*Not available/);
   });
 
   it("prints Not available for the code analysis and real data for the team section", () => {
