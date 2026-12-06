@@ -1,65 +1,25 @@
 import type { Fetcher } from "./activity";
 
-const HOUR= 60 * 60 * 1000;
-const DAY= 24 * HOUR;
+const DAY= 24 * 60 * 60 * 1000;
 
 export interface FakeSettings {
-  total: number;
-  last30d: number;
-  last90d: number;
-  sample: object[];
-  closed: object[];
-  openPrs: number;
-  openIssuesCount: number;
-  pulls: boolean;
+  commits90d: number;
+  lastCommitAt: string | null;
+  archived: boolean;
+  license: { name: string | null; spdx_id: string } | null;
   empty: boolean;
   missing: boolean;
   limited: boolean;
   renamed: boolean;
 }
 
-export function commit(login: string | null, when: Date, options: { bot?: boolean; email?: string }= {}) {
-  const stamp= when.toISOString();
-  return {
-    author: login ? { login, type: options.bot ? "Bot" : "User" } : null,
-    commit: { author: { email: options.email ?? "anon@example.com" }, committer: { date: stamp } },
-  };
-}
-
-export function pull(hours: number, merged= true) {
-  const created= Date.UTC(2026, 9, 1);
-  return {
-    created_at: new Date(created).toISOString(),
-    merged_at: merged ? new Date(created + hours * HOUR).toISOString() : null,
-  };
-}
-
-function countResponse(count: number): Response {
-  const headers: Record<string, string>= count > 1 ? { Link: `<https://api.github.com/x?per_page=1&page=${count}>; rel="last"` } : {};
-  return Response.json(count ? [{}] : [], { headers });
-}
-
-function commitsResponse(url: URL, settings: FakeSettings): Response {
+function commitsResponse(settings: FakeSettings): Response {
   if (settings.empty) return new Response(null, { status: 409 });
-  const params= url.searchParams;
-  if (params.get("per_page")=== "1") {
-    const since= params.get("since");
-    if (!since) return countResponse(settings.total);
-    const recent= Date.now() - Date.parse(since) < 60 * DAY;
-    return countResponse(recent ? settings.last30d : settings.last90d);
-  }
-  const page= Number(params.get("page") ?? 1);
-  const chunk= settings.sample.slice((page - 1) * 100, page * 100);
-  const headers: Record<string, string>= page * 100 < settings.sample.length
-    ? { Link: `<https://api.github.com/repos/o/r/commits?per_page=100&page=${page + 1}>; rel="next"` }
+  const headers: Record<string, string>= settings.commits90d > 1
+    ? { Link: `<https://api.github.com/x?per_page=1&page=${settings.commits90d}>; rel="last"` }
     : {};
-  return Response.json(chunk, { headers });
-}
-
-function pullsResponse(url: URL, settings: FakeSettings): Response {
-  if (!settings.pulls) return new Response(null, { status: 404 });
-  if (url.searchParams.get("state")=== "open") return countResponse(settings.openPrs);
-  return Response.json(settings.closed);
+  const items= settings.commits90d && settings.lastCommitAt ? [{ commit: { committer: { date: settings.lastCommitAt } } }] : [];
+  return Response.json(items, { headers });
 }
 
 function respond(url: URL, settings: FakeSettings): Response {
@@ -68,10 +28,17 @@ function respond(url: URL, settings: FakeSettings): Response {
     return new Response(null, { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset } });
   }
   if (settings.missing) return new Response(null, { status: 404 });
-  if (url.pathname.endsWith("/commits")) return commitsResponse(url, settings);
-  if (url.pathname.endsWith("/pulls")) return pullsResponse(url, settings);
-  const info= Response.json({ default_branch: "main", open_issues_count: settings.openIssuesCount, stargazers_count: 7 });
-  if (settings.renamed && url.pathname.startsWith("/repos/")) {
+  if (url.pathname.endsWith("/commits")) return commitsResponse(settings);
+  const info= Response.json({
+    default_branch: "main",
+    archived: settings.archived,
+    stargazers_count: 7,
+    forks_count: 2,
+    license: settings.license,
+    created_at: "2020-05-01T10:00:00Z",
+    open_issues_count: 10,
+  });
+  if (settings.renamed) {
     Object.defineProperty(info, "redirected", { value: true });
     Object.defineProperty(info, "url", { value: "https://api.github.com/repositories/123" });
   }
@@ -80,14 +47,10 @@ function respond(url: URL, settings: FakeSettings): Response {
 
 export function fakeGithub(overrides: Partial<FakeSettings>= {}) {
   const settings: FakeSettings= {
-    total: 1200,
-    last30d: 40,
-    last90d: 300,
-    sample: [],
-    closed: [],
-    openPrs: 3,
-    openIssuesCount: 10,
-    pulls: true,
+    commits90d: 40,
+    lastCommitAt: new Date(Date.now() - 2 * DAY).toISOString(),
+    archived: false,
+    license: { name: "MIT License", spdx_id: "MIT" },
     empty: false,
     missing: false,
     limited: false,

@@ -1,6 +1,8 @@
 // Tipos partilhados entre a análise instantânea, a lista de repositórios e o dashboard.
 // São o "contrato" com o futuro backend: quando existir, as respostas da API devem ter esta forma.
 
+import type { ActivityStatusKey } from "@/lib/activity-status";
+
 export type Severity = "high" | "medium" | "low";
 export type Framework = "STRIDE" | "LINDDUN";
 
@@ -36,14 +38,29 @@ export interface Finding {
 
 // ---------- Análise instantânea ----------
 
-export interface ActivityInfo {
+export interface RequestTrace {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  status: number;
+  why: string;
+}
+
+export interface InstantActivity {
   fetchedAt: string;
   refreshAvailableAt: string;
   cached: boolean;
-  activeContributors: number;
-  botsExcluded: number;
-  contributorsWindow: { complete: boolean; commitsRead: number; since: string };
-  mergeSampleSize: number;
+  status: ActivityStatusKey;
+  commitsLast90d: number;
+  lastCommitAt: string | null;
+  facts: {
+    stars: number;
+    forks: number;
+    license: string | null;
+    createdAt: string;
+    openIssuesAndPrs: number;
+  };
+  requests: RequestTrace[];
 }
 
 export interface InstantReport {
@@ -52,7 +69,7 @@ export interface InstantReport {
   analyzedAt: string;        // ISO 8601
   commitsPerMonth: number;
   prMergeHours: number | null;
-  activity: ActivityInfo;
+  activity: InstantActivity;
 }
 
 // ---------- Repositórios ----------
@@ -138,12 +155,13 @@ export interface Contributor {
   role: string | null;
   commits: number;           // total no repositório
   reviewParticipation: number | null; // 0-100
-  ownership: string | null;
+  prsMade: number | null;
   color: "lavender" | "peach" | "mint" | "blue";
 }
 
 export interface TeamStats {
   commits30d: number;
+  commits90d: number;
   commitsStatus: string | null;
   prMergeHours: number | null;
   prMergeStatus: string | null;
@@ -155,6 +173,7 @@ export interface TeamStats {
   contributors: Contributor[] | null;
   activeContributors?: string;
   contributorsNote?: string;
+  chartNote?: string;
   timeZone?: string;
 }
 
@@ -180,7 +199,7 @@ export interface LoadFailure {
 
 export interface RepositoryAnalysis {
   source: AnalysisSource;
-  activity?: ActivityInfo;
+  requests?: RequestTrace[];
   repository: string;
   commit: string | null;
   branches: string[];
