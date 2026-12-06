@@ -18,7 +18,7 @@ export interface Effort {
 export interface Finding {
   id: string;
   framework: Framework;
-  category: string;          // "Spoofing", "Linkability"
+  category: string;          // "Spoofing", "Linking"
   severity?: Severity;
   component: string;         // título do nó do DFD: "Auth Gateway"
   file: string;              // "auth/session.ts"

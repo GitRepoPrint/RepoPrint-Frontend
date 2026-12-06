@@ -57,7 +57,7 @@ export function Inspector({ node, findings }: InspectorProps) {
                 <span><Icon name="shield" size={16} /> MITIGATION</span>
                 {top && <span className="ai-tag">{top.topic}</span>}
               </div>
-              <p>{top ? top.mitigation : GENERIC_RECOMMENDATION}</p>
+              <p>{top?.mitigation || GENERIC_RECOMMENDATION}</p>
             </div>
           </>
         )}

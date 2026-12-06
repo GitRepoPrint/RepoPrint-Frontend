@@ -75,7 +75,7 @@ describe("demo dashboard markup", () => {
 
   it("threats tab", () => {
     const html= renderToStaticMarkup(
-      <ThreatsTab analysis={analysis} risks={risks} nodeId={risks[0].node.id} reasons={{}} onTriage={noop} onSelectNode={noop} onShowInDiagram={noop} />,
+      <ThreatsTab analysis={analysis} risks={risks} nodeId={risks[0].node.id} onTriage={noop} onSelectNode={noop} onShowInDiagram={noop} />,
     );
     expect(html).toMatchSnapshot();
   });

@@ -73,7 +73,8 @@ export function LinddunTable({ findings }: { findings: Finding[] }) {
 export function PrintMitigations({ findings }: { findings: Finding[] }) {
   return (
     <ol>
-      {prioritize(findings).map((f) => (
+      {/* uma ameaça sem mitigação conhecida (ainda todas as LINDDUN) não entra na lista de mitigações */}
+      {prioritize(findings.filter((f) => f.mitigation)).map((f) => (
         <li key={f.id}>
           <strong>{f.severity ? `${SEVERITY_LABEL[f.severity]} Priority · ` : ""}{f.topic}:</strong> {f.mitigation}
         </li>

@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { HygieneGradeCard } from "@/components/score/score-parts";
 import { Icon } from "@/components/ui/icon";
@@ -8,12 +7,13 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import type { InstantReport as Report } from "@/lib/api/types";
-import { useLinddun, type UseLinddunResult } from "@/linddun";
+import { LinddunResults } from "@/components/linddun/linddun-results";
+import type { UseLinddunResult } from "@/linddun";
 import { UnavailableFrameworkCard, UnavailablePanel } from "./unavailable-card";
 
 export function InstantReport({
   report,
-  linddunResult: externalLinddunResult,
+  linddunResult,
 }: {
   report: Report;
   linddunResult?: UseLinddunResult;
@@ -22,13 +22,8 @@ export function InstantReport({
   const { authenticated } = useAuth();
   const git = { prMergeHours: report.prMergeHours, commitsPerMonth: report.commitsPerMonth };
 
-  const internalLinddunResult = useLinddun(externalLinddunResult ? "" : report.repository);
-  const linddun = externalLinddunResult ?? internalLinddunResult;
-  const { report: linddunReport, status: linddunStatus, error: linddunError, refetch } = linddun;
-
-  const threatList = useMemo(() => {
-    return linddunReport?.threats || linddunReport?.findings || [];
-  }, [linddunReport]);
+  const linddunReport = linddunResult?.report ?? null;
+  const linddunStatus = linddunResult?.status ?? "idle";
 
   return (
     <section className="fingerprint-report" aria-labelledby="fingerprint-title">
@@ -128,76 +123,8 @@ export function InstantReport({
           </span>
         </div>
 
-        {linddunReport && threatList.length > 0 ? (
-          <div className="threat-report-view">
-            <div className="threat-report-table-wrap">
-              <table className="formal-table formal-table-linddun">
-                <thead>
-                  <tr>
-                    <th className="col-threat">Privacy Threat / Card</th>
-                    <th className="col-component">Affected component</th>
-                    <th className="col-hotspot">Hotspot</th>
-                    <th className="col-source">Threat source</th>
-                    <th className="col-desc">Description &amp; Consequences</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {threatList.map((finding, idx) => {
-                    const id = `linddun-${finding.threat_id.toLowerCase()}-${finding.component_id}-${idx}`;
-                    const compLabel = finding.component_name || finding.component_id || finding.target_type || "Component";
-                    const fileLabel = finding.file_path || (finding.source && finding.target ? `${finding.source} -> ${finding.target}` : undefined);
-                    const hotspot = finding.hotspot || "System";
-                    const threatSources = finding.threat_sources && finding.threat_sources.length > 0 ? finding.threat_sources : ["Organizational"];
-
-                    return (
-                      <tr key={id}>
-                        <td>
-                          <strong>{finding.category}</strong>
-                          {finding.title && finding.title !== finding.category && (
-                            <div className="threat-report-context">
-                              {finding.threat_id ? `[${finding.threat_id}] ` : ""}
-                              {finding.title}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          {fileLabel ? <code>{fileLabel}</code> : null}
-                          {fileLabel && compLabel ? " " : null}
-                          {compLabel && (
-                            <span className="threat-report-context">
-                              {fileLabel ? `(${compLabel})` : compLabel}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <span className="threat-report-hotspot-badge">{hotspot}</span>
-                        </td>
-                        <td>
-                          <div className="threat-report-tags">
-                            {threatSources.map((source) => (
-                              <span className="threat-report-tag" key={source}>
-                                {source}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="threat-report-desc">
-                            {finding.description}
-                          </div>
-                          {finding.consequences && finding.consequences.length > 0 && (
-                            <div className="threat-report-context" style={{ marginTop: "4px" }}>
-                              {finding.consequences[0]}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        {linddunReport ? (
+          <LinddunResults report={linddunReport} />
         ) : linddunStatus === "loading" ? (
           <div className="repo-empty">
             <span className="analysis-spinner large" style={{ margin: "0 auto 12px" }} />
@@ -207,8 +134,8 @@ export function InstantReport({
         ) : linddunStatus === "error" ? (
           <div className="repo-empty">
             <strong>Threat analysis unavailable</strong>
-            <p>{linddunError instanceof Error ? linddunError.message : "Failed to load threat analysis"}</p>
-            <button type="button" className="button button-outline" style={{ marginTop: "12px" }} onClick={refetch}>
+            <p>{linddunResult?.error}</p>
+            <button type="button" className="button button-outline" style={{ marginTop: "12px" }} onClick={linddunResult?.refetch}>
               Retry analysis
             </button>
           </div>

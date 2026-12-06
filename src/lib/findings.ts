@@ -112,16 +112,6 @@ export const STRIDE_CATEGORIES = [
   "Elevation of Privilege",
 ] as const;
 
-export const LINDDUN_CATEGORIES = [
-  "Linkability",
-  "Identifiability",
-  "Non-repudiation",
-  "Detectability",
-  "Disclosure of Information",
-  "Unawareness",
-  "Non-compliance",
-] as const;
-
 export const countByCategory = (findings: Finding[], categories: readonly string[]) =>
   categories.map((category) => ({
     category,

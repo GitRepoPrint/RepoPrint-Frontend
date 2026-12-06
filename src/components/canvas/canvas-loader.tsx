@@ -6,11 +6,12 @@ import { FocusBar } from "@/components/dfd/focus-bar";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { useDfdFocus } from "@/hooks/use-dfd-focus";
+import { useLinddunFalsePositives } from "@/hooks/use-linddun-false-positives";
 import { useRepositoryDfd } from "@/hooks/use-repository-dfd";
 import { useRepositoryStride } from "@/hooks/use-repository-stride";
 import { isDemoRepository } from "@/lib/api/repositories";
 import { attachFindingsToDfdModel, enrichModelWithFindings } from "@/lib/api/stride";
-import { attachLinddunFindingsToDfdModel, toFrontendFindings, useLinddun } from "@/linddun";
+import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings, useLinddun } from "@/linddun";
 import { combineGraphs } from "@/lib/dfd/combine";
 import { findings as mockFindings } from "@/lib/api/mock/findings";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
@@ -51,20 +52,17 @@ function LiveCanvas({ analysis, branch }: CanvasLoaderProps) {
     return detail.status === "ready" ? combineGraphs(dfd.graph, detail.graph) : dfd.graph;
   }, [dfd, detail]);
   const stride = useRepositoryStride({ repository: analysis.repository, dfdGraph: graph });
-  const linddun = useLinddun(analysis.repository, analysis.dfd);
+  const linddun = useLinddun(analysis.repository, { graph });
+  const { byThreat } = useLinddunFalsePositives(analysis.repository);
   const effectiveFindings = useMemo(() => {
     const baselineStride = mockFindings.filter((f) => f.framework === "STRIDE");
     const existingStride = analysis.findings.filter((f) => f.framework === "STRIDE");
     const strideList = stride.status === "ready"
       ? stride.findings
       : (existingStride.length > 0 ? existingStride : baselineStride);
-    const baselineLinddun = mockFindings.filter((f) => f.framework === "LINDDUN");
-    const existingLinddun = analysis.findings.filter((f) => f.framework === "LINDDUN");
-    const linddunList = linddun.report?.findings?.length
-      ? toFrontendFindings(linddun.report)
-      : (existingLinddun.length > 0 ? existingLinddun : baselineLinddun);
+    const linddunList = repositoryLinddunFindings(linddun.report, new Set(byThreat.keys()));
     return [...strideList, ...linddunList];
-  }, [stride, linddun.report, analysis.findings]);
+  }, [stride, linddun.report, byThreat, analysis.findings]);
 
   const focus = useDfdFocus(graph);
   const rawModel = useMemo(() => (graph ? graphToDfdModel(focus.result.view) : null), [graph, focus.result.view]);
@@ -74,10 +72,8 @@ function LiveCanvas({ analysis, branch }: CanvasLoaderProps) {
     if (stride.status === "ready" && stride.report) {
       m = attachFindingsToDfdModel(m, stride.report, effectiveFindings.filter((f) => f.framework === "STRIDE"));
     }
-    if (linddun.report && (linddun.report.findings?.length || linddun.report.threats?.length)) {
-      m = attachLinddunFindingsToDfdModel(m, linddun.report, effectiveFindings.filter((f) => f.framework === "LINDDUN"));
-    }
-    return enrichModelWithFindings(m, effectiveFindings);
+    m = enrichModelWithFindings(m, effectiveFindings.filter((f) => f.framework === "STRIDE"));
+    return attachLinddunFindingsToDfdModel(m, linddun.report, effectiveFindings.filter((f) => f.framework === "LINDDUN"));
   }, [rawModel, stride, linddun.report, effectiveFindings]);
   // O React Flow só lê o diagrama inicial uma vez: quando o que se vê muda, desenha-se de novo
   const viewKey = useMemo(() => `${focus.state.mode}:${focus.result.view.nodes.map((n) => n.id).join("|")}`, [focus.state.mode, focus.result.view]);

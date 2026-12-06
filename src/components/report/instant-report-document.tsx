@@ -1,7 +1,8 @@
 import { formatHours, formatReportDate } from "@/lib/format";
 import { hygieneGradeWithoutOwners } from "@/lib/score";
 import type { InstantReport } from "@/lib/api/types";
-import type { LinddunReport } from "@/linddun";
+import { evidenceText } from "@/linddun/findings";
+import type { LinddunReport } from "@/linddun/types";
 import { ReportFooter, ReportHeader, ReportSection } from "./report-parts";
 
 const NA = "Not available";
@@ -16,7 +17,7 @@ export function InstantReportDocument({
 }) {
   const date = formatReportDate(report.analyzedAt);
   const grade = hygieneGradeWithoutOwners({ prMergeHours: report.prMergeHours, commitsPerMonth: report.commitsPerMonth });
-  const threats = linddunReport?.threats || linddunReport?.findings || [];
+  const threats = linddunReport?.threats ?? [];
 
   return (
     <main className="report-document hidden! print:block!" aria-labelledby="formal-report-title">
@@ -25,7 +26,7 @@ export function InstantReportDocument({
       <ReportSection number="01" title="Executive Summary & Risk Overview">
         <p className="report-lead">
           {linddunReport
-            ? `Security & privacy assessment for ${report.repository}. ${linddunReport.summary.total_findings} privacy threats identified across ${Object.keys(linddunReport.summary.by_category).length} categories.`
+            ? `Security & privacy assessment for ${report.repository}. ${linddunReport.summary.total_findings} privacy threats detected, ${linddunReport.summary.to_review} LINDDUN GO cards to review.`
             : NA}
         </p>
         <table className="formal-table">
@@ -33,7 +34,7 @@ export function InstantReportDocument({
             <tr><th>Threat modeling (STRIDE)</th><td>{NA}</td></tr>
             <tr>
               <th>Privacy (LINDDUN / GDPR)</th>
-              <td>{linddunReport ? `${linddunReport.summary.total_findings} privacy findings identified (LINDDUN GO)` : NA}</td>
+              <td>{linddunReport ? `${linddunReport.summary.total_findings} privacy threats detected (LINDDUN GO)` : NA}</td>
             </tr>
             <tr>
               <th>Git intelligence &amp; hygiene</th>
@@ -61,16 +62,16 @@ export function InstantReportDocument({
             <tbody>
               {threats.map((f, i) => (
                 <tr key={i}>
-                  <td><strong>{f.threat_id ? `[${f.threat_id}] ` : ""}{f.title || f.category}</strong></td>
-                  <td>{f.component_name || f.component_id || f.target_type || "Component"}</td>
-                  <td>{f.hotspot || "System"}</td>
-                  <td>{f.description}</td>
+                  <td><strong>[{f.threat_id}] {f.title}</strong></td>
+                  <td>{f.component_name}</td>
+                  <td>{f.hotspot}</td>
+                  <td>{f.description} {f.evidence.slice(0, 5).map(evidenceText).join("; ")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ) : (
-          <p>{NA}</p>
+          <p>{linddunReport ? "No privacy threats detected automatically." : NA}</p>
         )}
       </ReportSection>
 
