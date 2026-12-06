@@ -84,12 +84,22 @@ export interface Repository {
   analyzedAt?: string;
 }
 
+export type AnalysisStageKey= "git" | "dfd" | "stride_linddun";
+
+export type StageStatus= "pending" | "running" | "completed" | "failed" | "needs_app";
+
+export interface AnalysisProgress {
+  stages: Record<AnalysisStageKey, StageStatus>;
+  lastAnalysisAt: string | null;
+}
+
 export interface SavedRepository {
   id: string;
   name: string;
   isPrivate: boolean;
   defaultBranch: string | null;
   addedAt: string;
+  analysis: AnalysisProgress;
 }
 
 // ---------- Dashboard ----------
