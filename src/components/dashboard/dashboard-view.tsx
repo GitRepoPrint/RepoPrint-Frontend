@@ -13,15 +13,16 @@ import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings, useLinddun 
 import type { LinddunThreat } from "@/linddun";
 import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-false-positives";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
-import { useRepositoryStride } from "@/hooks/use-repository-stride";
 import { repoSlug } from "@/lib/api/repositories";
-import { attachFindingsToDfdModel, enrichModelWithFindings } from "@/lib/api/stride";
 import { risksByNode } from "@/lib/findings";
-import { findings as mockFindings } from "@/lib/api/mock/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import { useSavedAnalysis } from "@/lib/saved-analysis";
 import type { RepositoryAnalysis } from "@/lib/api/types";
+import { attachStrideFindingsToDfdModel, repositoryStrideFindings, useStride } from "@/stride";
+import type { StrideThreat } from "@/stride";
+import { useStrideFalsePositives } from "@/stride/false-positives/use-stride-false-positives";
+import type { StrideFalsePositive } from "@/stride/false-positives/api";
 import { DashboardHeader } from "./dashboard-header";
 import { DfdTab } from "./dfd-tab";
 import { FalsePositiveModal } from "@/components/threats/false-positive-modal";
@@ -30,6 +31,9 @@ import { TeamTab } from "./team-tab";
 import { ThreatsTab } from "./threats-tab";
 
 type Tab = "threats" | "dfd" | "team";
+
+/** A ameaça que se está a marcar como falso positivo, e de que análise é. */
+type Triaged = { framework: "STRIDE"; threat: StrideThreat } | { framework: "LINDDUN"; threat: LinddunThreat };
 
 export const TABS: { id: Tab; label: string }[] = [
   { id: "threats", label: "Threat Modeling & Architectural Posture" },
@@ -51,18 +55,17 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const isDemo = analysis.source === "demo";
   const tab: Tab = isTab(rawTab) ? rawTab : "threats";
 
-  const stride = useRepositoryStride({ repository: analysis.repository });
+  const stride = useStride(isDemo ? "" : analysis.repository, { code: true });
+  const strideFalsePositives = useStrideFalsePositives(isDemo ? "" : analysis.repository);
+  const strideDismissed = useMemo(() => new Set(strideFalsePositives.byThreat.keys()), [strideFalsePositives.byThreat]);
   const { report, status, error, refetch } = useLinddun(isDemo ? "" : analysis.repository, { code: true });
   const falsePositives = useLinddunFalsePositives(isDemo ? "" : analysis.repository);
   const dismissed = useMemo(() => new Set(falsePositives.byThreat.keys()), [falsePositives.byThreat]);
 
   const strideFindings = useMemo(() => {
-    const baselineStride = mockFindings.filter((f) => f.framework === "STRIDE");
-    const existingStride = analysis.findings.filter((f) => f.framework === "STRIDE");
-    if (isDemo) return existingStride.length > 0 ? existingStride : baselineStride;
-    if (stride.status === "ready") return stride.findings;
-    return existingStride.length > 0 ? existingStride : baselineStride;
-  }, [isDemo, analysis.findings, stride]);
+    if (isDemo) return analysis.findings.filter((f) => f.framework === "STRIDE");
+    return repositoryStrideFindings(stride.report, strideDismissed);
+  }, [analysis.findings, isDemo, stride.report, strideDismissed]);
 
   const linddunFindings = useMemo(() => {
     if (isDemo) return analysis.findings.filter((f) => f.framework === "LINDDUN");
@@ -71,15 +74,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
 
   const effectiveDfd = useMemo(() => {
     if (isDemo) return analysis.dfd;
-    let model = analysis.dfd;
-    if (stride.status === "ready" && stride.report) {
-      model = attachFindingsToDfdModel(model, stride.report, strideFindings);
-    } else if (strideFindings.length > 0) {
-      model = enrichModelWithFindings(model, strideFindings);
-    }
-
+    const model = attachStrideFindingsToDfdModel(analysis.dfd, stride.report, strideFindings);
     return attachLinddunFindingsToDfdModel(model, report, linddunFindings);
-  }, [isDemo, analysis.dfd, stride, strideFindings, report, linddunFindings]);
+  }, [isDemo, analysis.dfd, stride.report, strideFindings, report, linddunFindings]);
 
   const effectiveFindings = useMemo(() => {
     return [...strideFindings, ...linddunFindings];
@@ -100,7 +97,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   );
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
-  const [triaged, setTriaged] = useState<LinddunThreat | null>(null);
+  const [triaged, setTriaged] = useState<Triaged | null>(null);
   const [savingTriage, setSavingTriage] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
   const [nodeId, setNodeId] = useState("");
@@ -128,13 +125,14 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
     setSavingTriage(true);
     setTriageError(null);
     try {
-      await falsePositives.mark(triaged, reason);
+      if (triaged.framework === "STRIDE") await strideFalsePositives.mark(triaged.threat, reason);
+      else await falsePositives.mark(triaged.threat, reason);
     } catch (error) {
       // Só a UI muda depois de o backend responder 201; em erro o modal continua aberto com o motivo escrito.
       const status = (error as { status?: number }).status;
       if (status === undefined || status >= 500) notify("Could not save the false positive. Try again.");
       setTriageError(error instanceof Error ? error.message : "Could not save the false positive.");
-      console.error("LINDDUN false-positive failed:", error);
+      console.error(`${triaged.framework} false-positive failed:`, error);
       return;
     } finally {
       setSavingTriage(false);
@@ -143,13 +141,17 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
     notify("Finding marked as false positive.");
   }
 
-  async function undoTriage(falsePositive: LinddunFalsePositive) {
+  async function undo(remove: () => Promise<void>) {
     try {
-      await falsePositives.remove(falsePositive.id);
+      await remove();
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not undo. Try again.");
     }
   }
+  const undoTriage = (falsePositive: LinddunFalsePositive) => undo(() => falsePositives.remove(falsePositive.id));
+  const undoStrideTriage = (falsePositive: StrideFalsePositive) => undo(() => strideFalsePositives.remove(falsePositive.id));
+  const triageLinddun = (threat: LinddunThreat) => setTriaged({ framework: "LINDDUN", threat });
+  const triageStride = (threat: StrideThreat) => setTriaged({ framework: "STRIDE", threat });
 
   return (
     <>
@@ -187,13 +189,13 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                     <strong>Could not run STRIDE analysis</strong>
                     <span>{stride.error}</span>
                   </div>
-                  <button type="button" className="button button-outline" onClick={stride.retry}>
+                  <button type="button" className="button button-outline" onClick={stride.refetch}>
                     Try again
                   </button>
                 </div>
               )}
               {!isDemo && (
-                stride.status === "loading" && !report ? (
+                stride.status === "loading" && status === "loading" ? (
                   <LoadingPanel
                     title="Analyzing threats"
                     detail="Evaluating security and privacy threats…"
@@ -223,13 +225,16 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                 ) : (
                   <ThreatsTab
                     analysis={effectiveAnalysis}
-                    strideReport={stride.status === "ready" ? stride.report : null}
+                    strideReport={stride.report}
                     linddunReport={report}
                     risks={risks}
                     nodeId={activeNodeId}
                     falsePositives={falsePositives.byThreat}
-                    onTriage={setTriaged}
+                    onTriage={triageLinddun}
                     onUndoTriage={undoTriage}
+                    strideFalsePositives={strideFalsePositives.byThreat}
+                    onTriageStride={triageStride}
+                    onUndoStrideTriage={undoStrideTriage}
                     onSelectNode={setNodeId}
                     onShowInDiagram={(id) => openNode("dfd", id)}
                   />
@@ -242,7 +247,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   risks={risks}
                   nodeId={activeNodeId}
                   falsePositives={falsePositives.byThreat}
-                  onTriage={setTriaged}
+                  onTriage={triageLinddun}
                   onUndoTriage={undoTriage}
                   onSelectNode={setNodeId}
                   onShowInDiagram={(id) => openNode("dfd", id)}
@@ -257,6 +262,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   repository={analysis.repository}
                   demoModel={effectiveAnalysis.dfd}
                   findings={effectiveFindings}
+                  strideReport={stride.report}
                   linddunReport={report}
                   nodeId={activeNodeId}
                   onSelectNode={setNodeId}
@@ -274,7 +280,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
 
       {triaged && (
         <FalsePositiveModal
-          label={`${triaged.title}: ${triaged.component_name}`}
+          label={`${triaged.threat.title}: ${triaged.threat.component_name}`}
           initialReason=""
           saving={savingTriage}
           error={triageError}

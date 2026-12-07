@@ -16,10 +16,11 @@ import { project } from "@/lib/dfd/project";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { describeProgress } from "@/lib/progress";
 import { isDemoRepository } from "@/lib/api/repositories";
-import { enrichModelWithFindings } from "@/lib/api/stride";
 import { risksByNode, SEVERITY_LABEL } from "@/lib/findings";
 import { attachLinddunFindingsToDfdModel } from "@/linddun";
 import type { LinddunReport } from "@/linddun";
+import { attachStrideFindingsToDfdModel } from "@/stride";
+import type { StrideReport } from "@/stride";
 import type { DfdEvidence, DfdModel, DfdNodeData, Finding } from "@/lib/api/types";
 
 type DfdTabProps = {
@@ -27,6 +28,7 @@ type DfdTabProps = {
   /** O diagrama de demonstração: é o que se mostra nos repositórios de demonstração. */
   demoModel: DfdModel;
   findings: Finding[];
+  strideReport?: StrideReport | null;
   linddunReport?: LinddunReport | null;
   nodeId: string;
   onSelectNode: (id: string) => void;
@@ -34,14 +36,14 @@ type DfdTabProps = {
   onEdit: () => void;
 };
 
-export function DfdTab({ repository, demoModel, findings, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit }: DfdTabProps) {
+export function DfdTab({ repository, demoModel, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit }: DfdTabProps) {
   if (isDemoRepository(repository)) {
     return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
   }
-  return <LiveDfdTab repository={repository} findings={findings} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
+  return <LiveDfdTab repository={repository} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
 }
 
-function LiveDfdTab({ repository, findings, linddunReport, onOpenThreats, onEdit }: Pick<DfdTabProps, "repository" | "findings" | "linddunReport" | "onOpenThreats" | "onEdit">) {
+function LiveDfdTab({ repository, findings, strideReport, linddunReport, onOpenThreats, onEdit }: Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit">) {
   const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(repository);
   const [selected, setSelected] = useState<string | null>(null);
   // null = ainda não mexeu: aberto por defeito fica o "Application" (quando é só ele), para se ver o que tem dentro
@@ -61,9 +63,9 @@ function LiveDfdTab({ repository, findings, linddunReport, onOpenThreats, onEdit
   const rawModel = useMemo(() => (focused ? graphToDfdModel(focused.view) : null), [focused]);
   const model = useMemo(() => {
     if (!rawModel) return null;
-    const withStride = enrichModelWithFindings(rawModel, findings.filter((f) => f.framework === "STRIDE"));
+    const withStride = attachStrideFindingsToDfdModel(rawModel, strideReport, findings.filter((f) => f.framework === "STRIDE"));
     return attachLinddunFindingsToDfdModel(withStride, linddunReport, findings.filter((f) => f.framework === "LINDDUN"));
-  }, [rawModel, findings, linddunReport]);
+  }, [rawModel, findings, strideReport, linddunReport]);
 
   if (dfd.status === "loading") return <LoadingPanel title="Inferring the architecture" detail="Reading the configuration…" />;
 
@@ -132,7 +134,7 @@ type DetailControls = {
   onLoad: () => void;
 };
 
-type PanelProps = Omit<DfdTabProps, "demoModel" | "linddunReport"> & {
+type PanelProps = Omit<DfdTabProps, "demoModel" | "strideReport" | "linddunReport"> & {
   model: DfdModel;
   inferred?: { partial: boolean; files: number; fallback?: string; codeRead?: string };
   detail?: DetailControls;

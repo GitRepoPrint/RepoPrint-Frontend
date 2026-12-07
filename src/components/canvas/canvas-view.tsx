@@ -13,6 +13,8 @@ import { repoSlug } from "@/lib/api/repositories";
 import type { DfdNodeKind, RepositoryAnalysis } from "@/lib/api/types";
 import { refreshLinddunFindings } from "@/linddun";
 import type { LinddunReport } from "@/linddun";
+import { refreshStrideFindings } from "@/stride";
+import type { StrideReport } from "@/stride";
 import { markEdges } from "@/lib/dfd/declutter";
 import { buildDiagramSvg } from "@/lib/dfd/export-svg";
 import {
@@ -54,6 +56,8 @@ type CanvasViewProps = {
   topSlot?: ReactNode;
   /** Ignora o diagrama guardado e desenha o da análise (o utilizador acabou de mudar o que se vê). */
   fresh?: boolean;
+  /** A análise STRIDE atual: num diagrama guardado, substitui as ameaças de quando se guardou. */
+  strideReport?: StrideReport | null;
   /** A análise LINDDUN atual: num diagrama guardado, substitui as ameaças de quando se guardou. */
   linddunReport?: LinddunReport | null;
 };
@@ -67,7 +71,7 @@ export function CanvasView(props: CanvasViewProps) {
   );
 }
 
-function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, linddunReport }: CanvasViewProps) {
+function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strideReport, linddunReport }: CanvasViewProps) {
   const router = useRouter();
   const { notify } = useToast();
   const { resolvedTheme } = useTheme();
@@ -83,7 +87,8 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, lindd
   const [initial] = useState(() => {
     const saved = fresh ? null : loadDiagram(analysis.repository, live);
     if (!saved) return diagramFromModel(analysis.dfd);
-    return linddunReport ? refreshLinddunFindings(saved, linddunReport, analysis.findings) : saved;
+    const withStride = strideReport ? refreshStrideFindings(saved, strideReport, analysis.findings) : saved;
+    return linddunReport ? refreshLinddunFindings(withStride, linddunReport, analysis.findings) : withStride;
   });
   const [nodes, setNodes, onNodesChange] = useNodesState<DfdFlowNode>(useMemo(() => toFlowNodes(initial), [initial]));
   const [edges, setEdges, onEdgesChange] = useEdgesState<DfdFlowEdge>(useMemo(() => toFlowEdges(initial), [initial]));
