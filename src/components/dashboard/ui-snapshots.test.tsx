@@ -54,6 +54,17 @@ describe("demo dashboard markup", () => {
     expect(renderToStaticMarkup(<HygieneChart team={analysis.team} />)).toMatchSnapshot();
   });
 
+  it("merge view puts the highest PR number on the right and summarizes with the median", () => {
+    withState("merge");
+    const team= { ...analysis.team, recentPrs: [{ number: 40, hours: 30 }, { number: 12, hours: 2 }, { number: 55, hours: 4 }, { number: 31, hours: 6 }] };
+
+    const html= renderToStaticMarkup(<HygieneChart team={team} />);
+
+    expect(html).toContain("<span>PR #12</span><span>PR #55</span>");
+    expect(html.indexOf('title="2 hours"')).toBeLessThan(html.indexOf('title="30 hours"'));
+    expect(html).toContain("Median of 5.0h from opened to merged.");
+  });
+
   it("header", () => {
     const html= renderToStaticMarkup(
       <DashboardHeader
@@ -62,9 +73,7 @@ describe("demo dashboard markup", () => {
         branches={analysis.branches}
         branch={analysis.defaultBranch}
         onBranchChange={noop}
-        scans={analysis.scans}
-        scanId={analysis.scans[0].id}
-        onScanChange={noop}
+        historyHref="/repositories/deti-org--payments-api/history"
         onBack={noop}
         onScan={noop}
         onExport={noop}
@@ -75,7 +84,7 @@ describe("demo dashboard markup", () => {
 
   it("threats tab", () => {
     const html= renderToStaticMarkup(
-      <ThreatsTab analysis={analysis} risks={risks} nodeId={risks[0].node.id} reasons={{}} onTriage={noop} onSelectNode={noop} onShowInDiagram={noop} />,
+      <ThreatsTab analysis={analysis} risks={risks} nodeId={risks[0].node.id} onTriage={noop} onSelectNode={noop} onShowInDiagram={noop} />,
     );
     expect(html).toMatchSnapshot();
   });

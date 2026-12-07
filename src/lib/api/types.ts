@@ -1,6 +1,8 @@
 // Tipos partilhados entre a análise instantânea, a lista de repositórios e o dashboard.
 // São o "contrato" com o futuro backend: quando existir, as respostas da API devem ter esta forma.
 
+import type { ActivityStatusKey } from "@/lib/activity-status";
+
 export type Severity = "high" | "medium" | "low";
 export type Framework = "STRIDE" | "LINDDUN";
 
@@ -18,16 +20,16 @@ export interface Effort {
 export interface Finding {
   id: string;
   framework: Framework;
-  category: string;          // "Spoofing", "Linkability"
-  severity: Severity;
+  category: string;          // "Spoofing", "Linking"
+  severity?: Severity;
   component: string;         // título do nó do DFD: "Auth Gateway"
   file: string;              // "auth/session.ts"
   location: string;          // "client to API"
   title: string;
   impact: string;            // frase curta (cartões da análise instantânea)
   impactDetail: string;      // frase completa (tabelas do dashboard e do relatório)
-  exposure: Exposure;
-  effort: Effort;
+  exposure?: Exposure;
+  effort?: Effort;
   topic: string;             // tema da mitigação: "Sessions", "Webhooks"...
   mitigation: string;        // texto estático (sem SLM)
   regulatoryTags: string[];  // "NIS 2 Art. 21", "GDPR Arts. 25, 32"...
@@ -36,14 +38,29 @@ export interface Finding {
 
 // ---------- Análise instantânea ----------
 
-export interface ActivityInfo {
+export interface RequestTrace {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  status: number;
+  why: string;
+}
+
+export interface InstantActivity {
   fetchedAt: string;
   refreshAvailableAt: string;
   cached: boolean;
-  activeContributors: number;
-  botsExcluded: number;
-  contributorsWindow: { complete: boolean; commitsRead: number; since: string };
-  mergeSampleSize: number;
+  status: ActivityStatusKey;
+  commitsLast90d: number;
+  lastCommitAt: string | null;
+  facts: {
+    stars: number;
+    forks: number;
+    license: string | null;
+    createdAt: string;
+    openIssuesAndPrs: number;
+  };
+  requests: RequestTrace[];
 }
 
 export interface InstantReport {
@@ -52,7 +69,7 @@ export interface InstantReport {
   analyzedAt: string;        // ISO 8601
   commitsPerMonth: number;
   prMergeHours: number | null;
-  activity: ActivityInfo;
+  activity: InstantActivity;
 }
 
 // ---------- Repositórios ----------
@@ -67,12 +84,22 @@ export interface Repository {
   analyzedAt?: string;
 }
 
+export type AnalysisStageKey= "git" | "dfd" | "stride_linddun";
+
+export type StageStatus= "pending" | "running" | "completed" | "failed" | "needs_app";
+
+export interface AnalysisProgress {
+  stages: Record<AnalysisStageKey, StageStatus>;
+  lastAnalysisAt: string | null;
+}
+
 export interface SavedRepository {
   id: string;
   name: string;
   isPrivate: boolean;
   defaultBranch: string | null;
   addedAt: string;
+  analysis: AnalysisProgress;
 }
 
 // ---------- Dashboard ----------
@@ -138,12 +165,13 @@ export interface Contributor {
   role: string | null;
   commits: number;           // total no repositório
   reviewParticipation: number | null; // 0-100
-  ownership: string | null;
+  prsMade: number | null;
   color: "lavender" | "peach" | "mint" | "blue";
 }
 
 export interface TeamStats {
   commits30d: number;
+  commits90d: number;
   commitsStatus: string | null;
   prMergeHours: number | null;
   prMergeStatus: string | null;
@@ -155,6 +183,7 @@ export interface TeamStats {
   contributors: Contributor[] | null;
   activeContributors?: string;
   contributorsNote?: string;
+  chartNote?: string;
   timeZone?: string;
 }
 
@@ -163,11 +192,6 @@ export interface Hygiene {
   branches: { defaultBranch: string; protected: boolean | null; rules: string[] | null; protectedBranches: string[]; total: number | null };
   quality: { coverage: number | null; ci: { provider: string; passing: boolean | null; lastRun: string } | null };
   license: { name: string | null; osiApproved: boolean | null; commercialUseCompliant: boolean | null };
-}
-
-export interface ScanSummary {
-  id: string;
-  label: string;
 }
 
 export type AnalysisSource= "demo" | "git";
@@ -180,7 +204,7 @@ export interface LoadFailure {
 
 export interface RepositoryAnalysis {
   source: AnalysisSource;
-  activity?: ActivityInfo;
+  requests?: RequestTrace[];
   repository: string;
   commit: string | null;
   branches: string[];
@@ -188,7 +212,6 @@ export interface RepositoryAnalysis {
   analyzedAt: string;        // ISO 8601
   lastScanned: string;       // "2 hours ago"
   executiveSummary: string | null;
-  scans: ScanSummary[];
   findings: Finding[];
   dfd: DfdModel;
   team: TeamStats;

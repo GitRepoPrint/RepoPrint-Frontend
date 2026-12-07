@@ -1,28 +1,56 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AssociateModal } from "@/components/repositories/associate-modal";
+import { AnalysisProgressBar } from "@/components/repositories/analysis-progress";
 import { RepositoryHealth } from "@/components/repositories/repository-health";
 import { Icon } from "@/components/ui/icon";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { RepositoriesBodySkeleton } from "@/components/skeletons/page-skeletons";
 import { useToast } from "@/components/ui/toast";
 import { useRepositories } from "@/hooks/use-repositories";
+import { NEEDS_APP_TIP, needsApp } from "@/lib/analysis-progress";
 import { errorMessage } from "@/lib/api/errors";
 import { associateRepository, formatAdded, parseGithubRepository, repoSlug } from "@/lib/api/repositories";
 import type { SavedRepository } from "@/lib/api/types";
 
 function RepositoryRow({ item, onOpen }: { item: SavedRepository; onOpen: (item: SavedRepository) => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+
   return (
-    <button type="button" className="repository-row" onClick={() => onOpen(item)}>
+    <button
+      type="button"
+      className="repository-row"
+      onClick={() => onOpen(item)}
+      onFocus={(event) => setFocused(event.currentTarget.matches(":focus-visible"))}
+      onBlur={() => setFocused(false)}
+    >
       <span className="repo-identity">
         <span className="repo-icon"><Icon name={item.isPrivate ? "lock" : "github"} size={19} /></span>
         <span><strong>{item.name}</strong></span>
       </span>
-      <span className="repo-score"><span className="pending-score">Pending analysis</span></span>
-      <span className="repo-updated"><Icon name="clock" size={14} /> Added {formatAdded(item.addedAt)}</span>
-      <Icon name="arrowRight" size={17} className="row-arrow" />
+      <span className="repo-score"><AnalysisProgressBar analysis={item.analysis} /></span>
+      <span className="repo-updated">
+        <Icon name="clock" size={14} /> {item.analysis.lastAnalysisAt ? formatAdded(item.analysis.lastAnalysisAt) : "Never"}
+      </span>
+      <span className="row-end">
+        {needsApp(item.analysis) && (
+          <TooltipProvider delayDuration={0}>
+            <Tooltip open={hovered || focused} onOpenChange={setHovered}>
+              <TooltipTrigger asChild>
+                <span className="repo-warning" role="img" aria-label={NEEDS_APP_TIP}>
+                  <Icon name="warning" size={18} />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="w-[340px]">{NEEDS_APP_TIP}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+        <Icon name="arrowRight" size={17} className="row-arrow" />
+      </span>
     </button>
   );
 }
@@ -35,6 +63,15 @@ const GITHUB_MESSAGES: Record<string, string> = {
   error: "Could not connect GitHub. Please try again.",
 };
 
+const GITHUB_APP_MESSAGES: Record<string, string> = {
+  installed: "RepoPrint app installed. Code analysis can now read the private repositories it covers.",
+  denied: "The RepoPrint app was not installed.",
+  requested: "Installation requested. An owner of the organization has to approve it.",
+  forbidden: "That installation does not belong to your GitHub account.",
+  unavailable: "The RepoPrint app is not set up on this server yet.",
+  error: "Could not install the RepoPrint app. Please try again.",
+};
+
 function StatePanel({ title, message, role, children }: { title: string; message: string; role?: "status" | "alert"; children?: ReactNode }) {
   return (
     <div className="repo-empty" role={role}>
@@ -45,7 +82,7 @@ function StatePanel({ title, message, role, children }: { title: string; message
   );
 }
 
-export function RepositoriesView({ githubStatus }: { githubStatus?: string }) {
+export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStatus?: string; githubAppStatus?: string }) {
   const router= useRouter();
   const { notify }= useToast();
   const { state, add, retry }= useRepositories();
@@ -54,13 +91,14 @@ export function RepositoriesView({ githubStatus }: { githubStatus?: string }) {
   const closeModal= useCallback(() => setModalOpen(false), []);
 
   useEffect(() => {
-    const message= githubStatus ? GITHUB_MESSAGES[githubStatus] : undefined;
+    const message= (githubStatus ? GITHUB_MESSAGES[githubStatus] : undefined) ?? (githubAppStatus ? GITHUB_APP_MESSAGES[githubAppStatus] : undefined);
     if (!message) return;
     notify(message);
     window.history.replaceState(null, "", "/repositories");
-  }, [githubStatus, notify]);
+  }, [githubStatus, githubAppStatus, notify]);
 
-  const repositories= state.status === "ready" ? state.repositories : [];
+  const repositories= useMemo(() => (state.status === "ready" ? state.repositories : []), [state]);
+  const tracked= useMemo(() => repositories.map(({ name, analysis }) => ({ name, analysis })), [repositories]);
   const query= search.toLowerCase();
   const filtered= repositories.filter((r) => r.name.toLowerCase().includes(query));
 
@@ -119,7 +157,7 @@ export function RepositoriesView({ githubStatus }: { githubStatus?: string }) {
 
         {state.status === "ready" && repositories.length > 0 && (
           <>
-            <RepositoryHealth repositories={repositories.map(({ name }) => ({ name, score: null }))} />
+            <RepositoryHealth repositories={tracked} />
 
             <div className="repository-list-heading">
               <div><h2>Repository overview <span>{repositories.length}</span></h2></div>
@@ -130,7 +168,7 @@ export function RepositoriesView({ githubStatus }: { githubStatus?: string }) {
             </div>
 
             <div className="repository-list">
-              <div className="repository-list-columns"><span>REPOSITORY</span><span>SECURITY SCORE</span><span>ADDED</span><span /></div>
+              <div className="repository-list-columns"><span>REPOSITORY</span><span>PROGRESS OF ANALYSIS</span><span>LAST ANALYSIS</span><span /></div>
               {filtered.length
                 ? filtered.map((item) => <RepositoryRow key={item.id} item={item} onOpen={open} />)
                 : <div className="repo-empty">No repositories match your search.</div>}

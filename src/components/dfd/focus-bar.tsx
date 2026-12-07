@@ -1,7 +1,10 @@
 "use client";
 
 import { useId } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { DetailLevel, DfdFocus } from "@/hooks/use-dfd-focus";
 import { DEFAULT_LEVELS } from "@/hooks/use-dfd-focus";
 import type { FocusMode, FocusSort } from "@/lib/dfd/focus";
@@ -55,41 +58,45 @@ export function FocusBar({ focus, loading = false }: { focus: DfdFocus; loading?
   return (
     <section className="dfd-focus" aria-label="What the diagram shows">
       <div className="dfd-focus-row">
-        <div className="dfd-focus-modes" role="radiogroup" aria-label="View">
+        <ToggleGroup
+          type="single"
+          className="dfd-focus-modes"
+          aria-label="View"
+          value={state.mode}
+          onValueChange={(next) => { if (next) focus.setMode(next as FocusMode); }}
+        >
           {MODES.map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              role="radio"
-              aria-checked={state.mode === mode.id}
-              className={`dfd-focus-mode ${state.mode === mode.id ? "active" : ""}`}
-              onClick={() => focus.setMode(mode.id)}
-            >
+            <ToggleGroupItem key={mode.id} value={mode.id} className="dfd-focus-mode">
               {mode.label}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
-        <div className="dfd-focus-kinds" role="group" aria-label="Types of component">
+        </ToggleGroup>
+        <ToggleGroup
+          type="multiple"
+          className="dfd-focus-kinds"
+          aria-label="Types of component"
+          value={KINDS.filter((kind) => state.kinds.has(kind.id)).map((kind) => kind.id)}
+          onValueChange={(next) => {
+            for (const kind of KINDS) if (next.includes(kind.id) !== state.kinds.has(kind.id)) focus.toggleKind(kind.id);
+          }}
+        >
           {KINDS.map((kind) => (
-            <button
-              key={kind.id}
-              type="button"
-              aria-pressed={state.kinds.has(kind.id)}
-              className={`dfd-focus-kind ${state.kinds.has(kind.id) ? "active" : ""}`}
-              onClick={() => focus.toggleKind(kind.id)}
-            >
+            <ToggleGroupItem key={kind.id} value={kind.id} className="dfd-focus-kind">
               {kind.label}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         <label htmlFor={`${id}-levels`} className="dfd-focus-sort">
           <span>Detail</span>
-          <select id={`${id}-levels`} value={String(state.levels)} onChange={(event) => focus.setLevels(parseLevels(event.target.value))}>
-            {LEVELS.map((level) => <option key={String(level.id)} value={String(level.id)}>{level.label}</option>)}
-          </select>
+          <Select value={String(state.levels)} onValueChange={(next) => focus.setLevels(parseLevels(next))}>
+            <SelectTrigger id={`${id}-levels`}><SelectValue>{LEVELS.find((level) => level.id === state.levels)?.label}</SelectValue></SelectTrigger>
+            <SelectContent>
+              {LEVELS.map((level) => <SelectItem key={String(level.id)} value={String(level.id)}>{level.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </label>
         <label className="dfd-focus-check">
-          <input type="checkbox" checked={state.includeAuxiliary} onChange={(event) => focus.setIncludeAuxiliary(event.target.checked)} />
+          <Checkbox checked={state.includeAuxiliary} onCheckedChange={(next) => focus.setIncludeAuxiliary(next === true)} />
           <span>Include tests, docs and examples</span>
         </label>
         {changed && <button type="button" className="dfd-focus-reset" onClick={focus.reset}>Reset</button>}
@@ -123,16 +130,19 @@ export function FocusBar({ focus, loading = false }: { focus: DfdFocus; loading?
             />
             <label htmlFor={`${id}-sort`} className="dfd-focus-sort">
               <span>Sort by</span>
-              <select id={`${id}-sort`} value={state.sort} onChange={(event) => focus.setSort(event.target.value as FocusSort)}>
-                {SORTS.map((sort) => <option key={sort.id} value={sort.id}>{sort.label}</option>)}
-              </select>
+              <Select value={state.sort} onValueChange={(next) => focus.setSort(next as FocusSort)}>
+                <SelectTrigger id={`${id}-sort`}><SelectValue>{SORTS.find((sort) => sort.id === state.sort)?.label}</SelectValue></SelectTrigger>
+                <SelectContent>
+                  {SORTS.map((sort) => <SelectItem key={sort.id} value={sort.id}>{sort.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </label>
           </div>
           <ul className="dfd-focus-list" aria-label="Components">
             {focus.rows.map((row) => (
               <li key={row.id}>
                 <label>
-                  <input type="checkbox" checked={state.picked.includes(row.id)} onChange={() => focus.togglePicked(row.id)} />
+                  <Checkbox checked={state.picked.includes(row.id)} onCheckedChange={() => focus.togglePicked(row.id)} />
                   <span className="dfd-focus-name">{row.name}</span>
                   <span className="dfd-focus-meta">{KIND_LABEL[row.kind]} · {row.connections} {row.connections === 1 ? "connection" : "connections"}</span>
                 </label>

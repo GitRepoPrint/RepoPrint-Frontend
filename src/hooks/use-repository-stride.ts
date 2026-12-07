@@ -91,7 +91,7 @@ export function useRepositoryStride({ repository, dfdGraph, enabled = true }: Us
             setState({ status: "ready", report, findings });
           }
         } catch (err) {
-          console.error("STRIDE analysis failed", err);
+          console.warn("STRIDE analysis unavailable:", errorMessage(err, "Failed to analyze threats using STRIDE."));
           if (!cancelled && alive.current) {
             setState({
               status: "error",

@@ -209,14 +209,20 @@ export async function analyzeDfdStride(dfd: DfdGraph, options?: StrideOptions): 
   const base = options?.backendUrl ?? BACKEND_URL ?? "http://localhost:8000";
   const fetcher = options?.fetcher ?? fetch;
 
-  const response = await fetcher(`${base}/stride/analyze`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(dfd),
-  });
+  let response: Response;
+  try {
+    response = await fetcher(`${base}/stride/analyze`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(dfd),
+    });
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(`Unable to connect to STRIDE service at ${base}.`, 0);
+  }
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => "");
@@ -235,12 +241,18 @@ export async function fetchRepositoryStride(repository: string, options?: Stride
     group_by: options?.groupBy ?? "directory",
   });
 
-  const response = await fetcher(`${base}/stride?${query}`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetcher(`${base}/stride?${query}`, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+      },
+    });
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(`Unable to connect to STRIDE service at ${base}.`, 0);
+  }
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => "");

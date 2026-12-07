@@ -109,37 +109,6 @@ button:disabled {
   position: relative;
 }
 
-.dropdown-menu {
-  position: absolute;
-  top: calc(100% + 9px);
-  left: 0;
-  min-width: 190px;
-  background: #20232e;
-  border: 1px solid #3b3e4b;
-  border-radius: 8px;
-  padding: 5px;
-  box-shadow: 0 15px 35px #0008;
-  z-index: 20;
-}
-
-.dropdown-menu button {
-  border: 0;
-  background: none;
-  color: #dcdde5;
-  width: 100%;
-  text-align: left;
-  padding: 10px;
-  border-radius: 5px;
-  font-size: 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.dropdown-menu button:hover {
-  background: #373448;
-}
-
 .section-kicker {
   display: inline-flex;
   align-items: center;
@@ -179,20 +148,6 @@ button:disabled {
 
 .theme-light .section-kicker {
   color: #6957a7;
-}
-
-.theme-light .dropdown-menu {
-  background: #fff;
-  border-color: #dedfeb;
-  box-shadow: 0 15px 35px #28224420;
-}
-
-.theme-light .dropdown-menu button {
-  color: #323246;
-}
-
-.theme-light .dropdown-menu button:hover {
-  background: #f3efff;
 }
 
 .theme-light .login-card h1,

@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
 import { toGitAnalysis } from "@/lib/api/git-analysis";
-import { hygieneGrade } from "@/lib/score";
 import type { BackendActivity } from "@/lib/api/git-analysis";
 import { DashboardHeader } from "./dashboard-header";
 import { NotAvailableCard } from "./not-available-card";
@@ -36,7 +35,6 @@ const BODY: BackendActivity= {
     { login: "ana-dev", commits: 40, last_commit_at: "2026-11-14T09:00:00Z", review_participation: 66.7 },
     { login: null, commits: 12, last_commit_at: "2026-11-02T18:30:00Z" },
   ],
-  code_owners: null,
 };
 
 const html= (body: BackendActivity) => renderToStaticMarkup(<TeamTab analysis={toGitAnalysis("org/repo", body)} />);
@@ -48,7 +46,7 @@ describe("team tab with GitHub data", () => {
     expect(page).toContain("At least 7 active contributors");
     expect(page).toContain("<strong>11</strong>");
     expect(page).toContain("<strong>4.2h</strong>");
-    expect(page).toContain("Based on 12 merged PRs");
+    expect(page).toContain("Median of 12 merged PRs, from the last 100 closed");
     expect(page).toContain("MIT License");
     expect(page).toContain("Failing");
     expect(page).toContain("Protected");
@@ -70,27 +68,22 @@ describe("team tab with GitHub data", () => {
     expect(page).toContain("width:67%");
   });
 
-  it("explains how the numbers are measured, in UTC", () => {
-    expect(page).toContain("GIT DATA");
-    expect(page).toContain("data-notes-panel");
-    expect(page).toContain("How these numbers are measured");
-    expect(page).toContain("Commits / month");
-    expect(page).toContain("Code Owners coverage");
-    expect(page).toContain("Read at 10:30 UTC");
+  it("has no GIT DATA box and captions the approximate numbers instead", () => {
+    for (const text of ["GIT DATA", "How these numbers are measured", "data-notes"]) expect(page).not.toContain(text);
+    expect(page).toContain("Last 90 days");
+    expect(page).toContain("Commits and pull request reviews in the last 90 days.");
+    expect(page).toContain("Charts use only the 500 most recent commits, back to 1 Oct 2026.");
   });
 
-  it("does not show the measurement box in the demo dashboard", () => {
-    expect(renderToStaticMarkup(<TeamTab analysis={{ ...toGitAnalysis("org/repo", BODY), activity: undefined }} />)).not.toContain("How these numbers are measured");
+  it("has no hygiene grade and no Code Owners", () => {
+    for (const text of ["Git hygiene grade", "hygiene-grade", "Code Owners", "/ 100"]) expect(page).not.toContain(text);
   });
 
   it("says Not available where GitHub gives nothing", () => {
-    expect(page).toContain("<strong>Not available</strong>");
     expect(page).toContain("<td>Not available</td><td>Not available</td>");
     expect(page).toContain("Test coverage: Not available");
     expect(page).toContain("Commercial use: Not available");
-    expect(page).toContain("Git hygiene grade not available");
-    expect(page).toContain("<strong>N/A</strong>");
-    expect(page).not.toContain("/ 100");
+    expect(page).toMatch(/Rules<\/dt><dd>Not available<\/dd>/);
   });
 
   it("does not invent a score, owners or coverage", () => {
@@ -111,57 +104,80 @@ describe("team tab with GitHub data", () => {
   });
 });
 
-describe("hygiene grade with Code Owners", () => {
-  const withOwners= (coverage: number, file: string | null)=> html({ ...BODY, code_owners: { file, coverage, files_total: 100, files_owned: coverage } });
+describe("branch rules in the team tab", () => {
+  const rules= { branch: "main", protected: true, pull_request_required: true, required_approvals: 2, required_checks: ["ci"], force_push_blocked: true, deletion_blocked: false };
 
-  it("shows the grade and the coverage once the data exists", () => {
-    const page= withOwners(60, ".github/CODEOWNERS");
+  it("lists what the branch enforces", () => {
+    const page= html({ ...BODY, branch_rules: rules });
 
-    expect(page).toContain("<strong>60%</strong>");
-    expect(page).toContain("60 of 100 files");
-    expect(page).toContain("Git hygiene grade ");
-    expect(page).not.toContain("Git hygiene grade not available");
-    expect(page).toContain("/ 100");
+    expect(page).toContain("Pull request required");
+    expect(page).toContain("2 approvals required");
+    expect(page).toContain("Required checks: ci");
+    expect(page).toContain("Force pushes blocked");
+    expect(page).not.toContain("Deletion blocked");
   });
 
-  it("computes the grade from merge time, activity and Code Owners", () => {
-    const grade= hygieneGrade({ prMergeHours: 4.2, commitsPerMonth: 47, codeOwnersCoverage: 60 });
+  it("says No rules only for a branch with no protection at all", () => {
+    const none= { ...rules, protected: false, pull_request_required: false, required_approvals: null, required_checks: [], force_push_blocked: false, deletion_blocked: false };
 
-    expect(withOwners(60, ".github/CODEOWNERS")).toContain(`aria-label="Git hygiene grade ${grade.total} out of 100"`);
+    expect(html({ ...BODY, branch_rules: none })).toMatch(/Rules<\/dt><dd>No rules<\/dd>/);
+  });
+});
+
+describe("request log", () => {
+  const requests= [{ method: "GET", path: "/repos/org/repo/commits", query: { per_page: "1" }, status: 200, why: "Commit count" }];
+  const withLog= () => html({ ...BODY, requests });
+
+  it("is hidden outside development", () => {
+    expect(withLog()).not.toContain("DEVELOPMENT ONLY");
   });
 
-  it("scores zero coverage and warns about the missing file", () => {
-    const page= withOwners(0, null);
+  it("lists each request with its purpose in development", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      const page= withLog();
 
-    expect(page).toContain("No CODEOWNERS file");
-    expect(page).toContain("<strong>0%</strong>");
-    expect(page).toContain("team-chip warn");
-    expect(page).not.toContain("Git hygiene grade not available");
+      expect(page).toContain("DEVELOPMENT ONLY");
+      expect(page).toContain("1 request to GitHub, through the RepoPrint backend");
+      expect(page).toContain("GET /repos/org/repo/commits?per_page=1");
+      expect(page).toContain("Commit count");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
 describe("header and report with GitHub data", () => {
   const analysis= toGitAnalysis("org/repo", BODY);
 
-  it("keeps the header and offers no analysis history", () => {
-    const header= renderToStaticMarkup(
-      <DashboardHeader
-        repository={analysis.repository}
-        lastScanned={analysis.lastScanned}
-        branches={analysis.branches}
-        branch={analysis.defaultBranch}
-        onBranchChange={() => undefined}
-        scans={analysis.scans}
-        scanId=""
-        onScanChange={() => undefined}
-        onBack={() => undefined}
-        onScan={() => undefined}
-        onExport={() => undefined}
-      />,
-    );
+  const header= (historyHref?: string) => renderToStaticMarkup(
+    <DashboardHeader
+      repository={analysis.repository}
+      lastScanned={analysis.lastScanned}
+      branches={analysis.branches}
+      branch={analysis.defaultBranch}
+      onBranchChange={() => undefined}
+      historyHref={historyHref}
+      onBack={() => undefined}
+      onScan={() => undefined}
+      onExport={() => undefined}
+    />,
+  );
 
-    expect(header).toContain("Last scanned at 10:30 UTC");
-    expect(header).toMatch(/<option value=""[^>]*>Not available<\/option>/);
+  it("keeps the header and links to the analysis history instead of showing a placeholder", () => {
+    const out= header("/repositories/org--repo/history");
+
+    expect(out).toContain("Last scanned at 10:30 UTC");
+    expect(out).toMatch(/<a [^>]*href="\/repositories\/org--repo\/history"[^>]*>.*Analysis history<\/a>/);
+    expect(out).not.toContain("<select");
+    expect(out).not.toContain("Not available");
+  });
+
+  it("offers no history link when there is nowhere to link to", () => {
+    const out= header();
+
+    expect(out).toContain("Last scanned at 10:30 UTC");
+    expect(out).not.toContain("Analysis history");
   });
 
   it("prints Not available for the code analysis and real data for the team section", () => {
@@ -183,5 +199,35 @@ describe("header and report with GitHub data", () => {
     expect(card).toContain("team-box");
     expect(card).toContain("Not available");
     expect(card).toContain("Nothing to show.");
+  });
+});
+
+describe("header of a saved analysis", () => {
+  const analysis= toGitAnalysis("org/repo", BODY);
+  const render= () => renderToStaticMarkup(
+    <DashboardHeader
+      repository={analysis.repository}
+      lastScanned={analysis.lastScanned}
+      branches={analysis.branches}
+      branch={analysis.defaultBranch}
+      onBranchChange={() => undefined}
+      historyHref="/repositories/org--repo/history"
+      backLabel="Back to the history"
+      onBack={() => undefined}
+      onExport={() => undefined}
+    />,
+  );
+
+  it("has no Scan Now (there is nothing to scan) but keeps the time and the export", () => {
+    const out= render();
+
+    expect(out).not.toContain("Scan Now");
+    expect(out).toContain("Last scanned at 10:30 UTC");
+    expect(out).toContain("Export PDF Report");
+  });
+
+  it("names where the back button goes", () => {
+    expect(render()).toContain('aria-label="Back to the history"');
+    expect(render()).not.toContain("Back to repositories");
   });
 });

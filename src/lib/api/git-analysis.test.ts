@@ -36,7 +36,16 @@ const BODY: BackendActivity= {
     { login: null, commits: 12, last_commit_at: "2026-11-02T18:30:00Z", review_participation: null },
   ],
   reviews_sampled: 50,
-  code_owners: { file: ".github/CODEOWNERS", coverage: 62.5, files_total: 200, files_owned: 125 },
+};
+
+const RULES= {
+  branch: "main",
+  protected: true,
+  pull_request_required: true,
+  required_approvals: 2,
+  required_checks: ["ci", "lint"],
+  force_push_blocked: true,
+  deletion_blocked: false,
 };
 
 const reply= (status: number, body: unknown= BODY) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
@@ -54,8 +63,12 @@ describe("toGitAnalysis", () => {
     expect(analysis.lastScanned).toBe("at 10:30 UTC");
     expect(analysis.team).toMatchObject({
       commits30d: 47,
+      commits90d: 140,
+      commitsStatus: "Last 90 days",
       prMergeHours: 4.2,
-      prMergeStatus: "Based on 12 merged PRs",
+      prMergeStatus: "Median of 12 merged PRs, from the last 100 closed",
+      codeOwnersCoverage: null,
+      chartNote: "Charts use the 140 commits of the last 90 days.",
       weeklyCommits: WEEKS,
       punchCard: PUNCH,
       recentPrs: [{ number: 431, hours: 2.1 }, { number: 434, hours: 5.5 }],
@@ -68,16 +81,15 @@ describe("toGitAnalysis", () => {
   });
 
   it("leaves unavailable data empty instead of inventing it", () => {
-    const { team, hygiene, findings, scans, executiveSummary }= toGitAnalysis("org/repo", BODY);
+    const { team, hygiene, findings, executiveSummary }= toGitAnalysis("org/repo", BODY);
 
-    expect(team.commitsStatus).toBeNull();
-    expect(team.contributors?.every((person) => person.ownership === null)).toBe(true);
+    expect(team.codeOwnersStatus).toBeNull();
+    expect(team.contributors?.every((person) => person.prsMade === null)).toBe(true);
     expect(hygiene.languages).toBeNull();
     expect(hygiene.quality.coverage).toBeNull();
     expect(hygiene.license.osiApproved).toBeNull();
     expect(hygiene.license.commercialUseCompliant).toBeNull();
     expect(findings).toEqual([]);
-    expect(scans).toEqual([]);
     expect(executiveSummary).toBeNull();
   });
 
@@ -99,7 +111,7 @@ describe("toGitAnalysis", () => {
     });
 
     expect(analysis.team.prMergeHours).toBeNull();
-    expect(analysis.team.prMergeStatus).toBe("No merged PRs");
+    expect(analysis.team.prMergeStatus).toBe("No merged PRs among the last 100 closed");
     expect(analysis.team.recentPrs).toBeNull();
     expect(analysis.team.commits30d).toBe(0);
   });
@@ -138,47 +150,74 @@ describe("toGitAnalysis", () => {
   });
 });
 
-describe("code owners", () => {
-  it("maps the coverage and explains where it comes from", () => {
+describe("branch rules", () => {
+  const rulesOf= (branch_rules: unknown) => toGitAnalysis("org/repo", { ...BODY, branch_rules } as BackendActivity).hygiene.branches.rules;
+
+  it("lists the rules the branch enforces", () => {
+    expect(rulesOf(RULES)).toEqual(["Pull request required", "2 approvals required", "Required checks: ci, lint", "Force pushes blocked"]);
+  });
+
+  it("uses the singular for one approval", () => {
+    expect(rulesOf({ ...RULES, required_approvals: 1, required_checks: [], force_push_blocked: false })).toEqual(["Pull request required", "1 approval required"]);
+  });
+
+  it("says there are no rules only when GitHub shows the branch has none", () => {
+    const none= { ...RULES, protected: false, pull_request_required: false, required_approvals: null, required_checks: [], force_push_blocked: false, deletion_blocked: false };
+
+    expect(rulesOf(none)).toEqual([]);
+  });
+
+  it("is not available when GitHub hides the details of a protected branch", () => {
+    const hidden= { ...RULES, pull_request_required: null, required_approvals: null, required_checks: [], force_push_blocked: null, deletion_blocked: null };
+
+    expect(rulesOf(hidden)).toBeNull();
+  });
+
+  it("is not available without the rules block", () => {
+    expect(rulesOf(null)).toBeNull();
+    expect(toGitAnalysis("org/repo", BODY).hygiene.branches.rules).toBeNull();
+  });
+
+  it("never reports Code Owners", () => {
     const { team }= toGitAnalysis("org/repo", BODY);
-
-    expect(team.codeOwnersCoverage).toBe(62.5);
-    expect(team.codeOwnersStatus).toBe("125 of 200 files");
-  });
-
-  it("reports a missing CODEOWNERS file as zero coverage", () => {
-    const { team }= toGitAnalysis("org/repo", { ...BODY, code_owners: { file: null, coverage: 0, files_total: 90, files_owned: 0 } });
-
-    expect(team.codeOwnersCoverage).toBe(0);
-    expect(team.codeOwnersStatus).toBe("No CODEOWNERS file");
-  });
-
-  it("is not available when the backend could not compute it", () => {
-    const { team }= toGitAnalysis("org/repo", { ...BODY, code_owners: null });
-    const { code_owners, ...old }= BODY;
-    void code_owners;
 
     expect(team.codeOwnersCoverage).toBeNull();
     expect(team.codeOwnersStatus).toBeNull();
-    expect(toGitAnalysis("org/repo", old).team.codeOwnersCoverage).toBeNull();
   });
 
   it.each([
-    ["a coverage above 100", { file: null, coverage: 120, files_total: 1, files_owned: 1 }],
-    ["a text file name", { file: 5, coverage: 10, files_total: 1, files_owned: 1 }],
-    ["a missing total", { file: null, coverage: 10, files_owned: 1 }],
+    ["approvals as text", { ...RULES, required_approvals: "2" }],
+    ["checks that are not text", { ...RULES, required_checks: [1] }],
+    ["a missing branch", { ...RULES, branch: undefined }],
+    ["a flag that is not a boolean", { ...RULES, deletion_blocked: "yes" }],
   ])("rejects %s", (_name, value) => {
-    expect(isBackendActivity({ ...BODY, code_owners: value })).toBe(false);
+    expect(isBackendActivity({ ...BODY, branch_rules: value })).toBe(false);
+  });
+});
+
+describe("request trace", () => {
+  const TRACE= [{ method: "GET", path: "/repos/org/repo", query: {}, status: 200, why: "Repository details" }];
+
+  it("carries the backend trace to the analysis", () => {
+    expect(toGitAnalysis("org/repo", { ...BODY, requests: TRACE }).requests).toEqual(TRACE);
+    expect(toGitAnalysis("org/repo", BODY).requests).toBeUndefined();
+  });
+
+  it.each([
+    ["a status as text", [{ ...TRACE[0], status: "200" }]],
+    ["a missing purpose", [{ method: "GET", path: "/x", query: {}, status: 200 }]],
+  ])("rejects %s", (_name, value) => {
+    expect(isBackendActivity({ ...BODY, requests: value })).toBe(false);
   });
 });
 
 describe("contributors", () => {
-  it("maps the ranking to the table without inventing review or ownership data", () => {
+  it("maps the ranking to the table without inventing review or pull request data", () => {
     const { contributors }= toGitAnalysis("org/repo", BODY).team;
 
     expect(contributors).toEqual([
-      { initials: "AN", name: "ana-dev", role: "Last commit 14 Nov 2026", commits: 40, reviewParticipation: 67, ownership: null, color: "lavender" },
-      { initials: "?", name: "Unlinked author", role: "Last commit 2 Nov 2026", commits: 12, reviewParticipation: null, ownership: null, color: "peach" },
+      { initials: "AN", name: "ana-dev", role: "Last commit 14 Nov 2026", commits: 40, reviewParticipation: 67, prsMade: null, color: "lavender" },
+      { initials: "?", name: "Unlinked author", role: "Last commit 2 Nov 2026", commits: 12, reviewParticipation: null, prsMade: null, color: "peach" },
     ]);
   });
 
@@ -193,6 +232,18 @@ describe("contributors", () => {
     const reviews= " Review participation is the share of the last 50 merged pull requests by other people that the person reviewed.";
     expect(complete).toBe(`Top 2 of 7 contributors. Commits in the last 90 days. Bots are excluded.${reviews}`);
     expect(partial).toBe(`Top 2 of at least 49 contributors. Commits since 30 Oct 2026, from the 500 most recent commits. Bots are excluded.${reviews}`);
+  });
+
+  it("shows the pull requests made and explains where the count comes from", () => {
+    const body= { ...BODY, contributors: [{ login: "ana-dev", commits: 40, last_commit_at: "2026-11-14T09:00:00Z", prs_made: 6 }, { login: null, commits: 12, last_commit_at: "2026-11-02T09:00:00Z", prs_made: null }] };
+    const { team }= toGitAnalysis("org/repo", body);
+
+    expect(team.contributors?.map((person) => person.prsMade)).toEqual([6, null]);
+    expect(team.contributorsNote).toContain("PR made counts the pull requests the person opened among the last 100 closed ones, merged or not.");
+  });
+
+  it("does not explain PR made when the backend gave no counts", () => {
+    expect(toGitAnalysis("org/repo", BODY).team.contributorsNote).not.toContain("PR made");
   });
 
   it("has no table when GitHub returned no commits or the backend is older", () => {
@@ -216,6 +267,7 @@ describe("contributors", () => {
     ["a review share above 100", [{ login: "a", commits: 3, last_commit_at: "2026-11-14T09:00:00Z", review_participation: 140 }]],
     ["a text commit count", [{ login: "a", commits: "3", last_commit_at: "2026-11-14T09:00:00Z" }]],
     ["a bad date", [{ login: "a", commits: 3, last_commit_at: "yesterday" }]],
+    ["a negative pull request count", [{ login: "a", commits: 3, last_commit_at: "2026-11-14T09:00:00Z", prs_made: -1 }]],
     ["a numeric login", [{ login: 5, commits: 3, last_commit_at: "2026-11-14T09:00:00Z" }]],
   ])("rejects %s", (_name, value) => {
     expect(isBackendActivity({ ...BODY, contributors: value })).toBe(false);

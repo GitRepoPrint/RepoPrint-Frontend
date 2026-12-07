@@ -1,5 +1,5 @@
 /**
- * Endereço do backend de análise de código e serviços de privacidade LINDDUN.
+ * Endereço do backend de análise de código.
  * Suporta NEXT_PUBLIC_BACKEND_URL, NEXT_PUBLIC_API_URL, VITE_API_URL, REACT_APP_API_URL.
  */
 export function backendUrl(raw: string | undefined): string | null {

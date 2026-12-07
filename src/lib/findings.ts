@@ -14,9 +14,13 @@ export const countBySeverity = (findings: Finding[]) =>
 export const byFramework = (findings: Finding[], framework: Framework) =>
   findings.filter((f) => f.framework === framework);
 
-/** Mais graves primeiro; mantém a ordem original entre findings com a mesma severidade. */
+/** Mais graves primeiro; mantém a ordem original entre findings com a mesma severidade. Findings sem severidade vão para o fim. */
 export const prioritize = (findings: Finding[]) =>
-  [...findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  [...findings].sort((a, b) => {
+    const rankA = a.severity ? SEVERITY_ORDER[a.severity] : 99;
+    const rankB = b.severity ? SEVERITY_ORDER[b.severity] : 99;
+    return rankA - rankB;
+  });
 
 export interface NodeRisk {
   node: DfdNodeData;
@@ -39,6 +43,7 @@ export function risksByNode(model: DfdModel, findings: Finding[]): NodeRisk[] {
         claimed.add(f.id);
         continue;
       }
+      if (f.framework === "LINDDUN") continue; // já vem com os nós certos: pelo nome podia ir parar a outro
       const compLower = (f.component || "").toLowerCase();
       if (compLower && (compLower === nodeIdLower || compLower === nodeTitleLower)) {
         matched.push(f);
@@ -54,7 +59,7 @@ export function risksByNode(model: DfdModel, findings: Finding[]): NodeRisk[] {
     }
 
     const list = prioritize(matched);
-    return { node, findings: list, severity: list[0]?.severity ?? null };
+    return { node, findings: list, severity: list.find((f) => f.severity)?.severity ?? null };
   });
 
   const unclaimed = findings.filter((f) => !claimed.has(f.id));
@@ -84,7 +89,7 @@ export function risksByNode(model: DfdModel, findings: Finding[]): NodeRisk[] {
         classification: "Analyzed component",
         findingIds: list.map((f) => f.id),
       };
-      risks.push({ node: syntheticNode, findings: list, severity: list[0]?.severity ?? null });
+      risks.push({ node: syntheticNode, findings: list, severity: list.find((f) => f.severity)?.severity ?? null });
     }
   }
 
@@ -106,16 +111,6 @@ export const STRIDE_CATEGORIES = [
   "Information Disclosure",
   "Denial of Service",
   "Elevation of Privilege",
-] as const;
-
-export const LINDDUN_CATEGORIES = [
-  "Linkability",
-  "Identifiability",
-  "Non-repudiation",
-  "Detectability",
-  "Disclosure of Information",
-  "Unawareness",
-  "Non-compliance",
 ] as const;
 
 export const countByCategory = (findings: Finding[], categories: readonly string[]) =>

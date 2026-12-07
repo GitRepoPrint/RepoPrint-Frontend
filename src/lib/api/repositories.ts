@@ -1,6 +1,6 @@
 import { ApiError } from "./errors";
 import { demoRepositories } from "./mock/repositories";
-import type { SavedRepository } from "./types";
+import type { AnalysisProgress, AnalysisStageKey, SavedRepository, StageStatus } from "./types";
 
 const LEGACY_STORAGE_KEY= "repoprint-repositories";
 
@@ -36,13 +36,32 @@ export const isDemoRepository= (name: string) => demoRepositories.some((reposito
 
 type Fetcher= (input: string, init?: RequestInit) => Promise<Response>;
 
+type BackendAnalysis= {
+  stages?: Partial<Record<string, string>>;
+  last_analysis_at?: string | null;
+};
+
 type BackendRepository= {
   id: string;
   name: string;
   is_private: boolean;
   default_branch: string | null;
   created_at: string;
+  analysis?: BackendAnalysis;
 };
+
+const STAGE_KEYS: AnalysisStageKey[]= ["git", "dfd", "stride_linddun"];
+const STATUSES: StageStatus[]= ["pending", "running", "completed", "failed", "needs_app"];
+
+function toAnalysis(value: BackendAnalysis | undefined): AnalysisProgress {
+  const stages= { git: "pending", dfd: "pending", stride_linddun: "pending" } as Record<AnalysisStageKey, StageStatus>;
+  for (const key of STAGE_KEYS) {
+    const status= value?.stages?.[key];
+    if (STATUSES.includes(status as StageStatus)) stages[key]= status as StageStatus;
+  }
+  const last= value?.last_analysis_at;
+  return { stages, lastAnalysisAt: typeof last === "string" && !Number.isNaN(Date.parse(last)) ? last : null };
+}
 
 const SESSION_EXPIRED= "Your session expired. Sign in again.";
 const GITHUB_DOWN= "GitHub did not respond. Please try again.";
@@ -80,7 +99,7 @@ function isBackendRepository(value: unknown): value is BackendRepository {
 }
 
 export function toSavedRepository(value: BackendRepository): SavedRepository {
-  return { id: value.id, name: value.name, isPrivate: value.is_private, defaultBranch: value.default_branch, addedAt: value.created_at };
+  return { id: value.id, name: value.name, isPrivate: value.is_private, defaultBranch: value.default_branch, addedAt: value.created_at, analysis: toAnalysis(value.analysis) };
 }
 
 async function request(path: string, init: RequestInit | undefined, fetcher: Fetcher): Promise<Response> {
