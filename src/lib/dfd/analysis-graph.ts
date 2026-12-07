@@ -1,9 +1,10 @@
-import { combineGraphs } from "@/lib/dfd/combine";
-import { getDetail } from "@/lib/dfd/detail-cache";
-import { withoutAuxiliary } from "@/lib/dfd/focus";
-import { getOverview } from "@/lib/dfd/overview/get-overview";
-import type { DfdGraph } from "@/lib/dfd/schema";
+// O DFD que os motores de ameaças (STRIDE e LINDDUN) analisam. Os dois pedem-no aqui, por isso no mesmo ecrã só se carrega uma vez.
 import { BACKEND_URL } from "@/lib/config";
+import { combineGraphs } from "./combine";
+import { getDetail } from "./detail-cache";
+import { withoutAuxiliary } from "./focus";
+import { getOverview } from "./overview/get-overview";
+import type { DfdGraph } from "./schema";
 
 const pending = new Map<string, Promise<DfdGraph>>();
 
@@ -14,7 +15,7 @@ async function load(owner: string, repo: string, code: boolean): Promise<DfdGrap
     return combineGraphs(graph, await getDetail(owner, repo, { backendUrl: BACKEND_URL }));
   } catch (error) {
     // Sem o DFD do código analisa-se o da configuração; o relatório diz qual foi (`scope`).
-    console.warn("LINDDUN: code-level DFD unavailable", error);
+    console.warn("Threat analysis: code-level DFD unavailable", error);
     return graph;
   }
 }

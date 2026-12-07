@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorMessage } from "@/lib/api/errors";
 import type { DfdGraph } from "@/lib/dfd/schema";
 import { analyzeLinddun } from "./engine/engine";
-import { analyzable, loadDfd } from "./dfd";
+import { analyzable, loadDfd } from "@/lib/dfd/analysis-graph";
 import type { LinddunReport } from "./engine/types";
 
 export interface UseLinddunResult {
