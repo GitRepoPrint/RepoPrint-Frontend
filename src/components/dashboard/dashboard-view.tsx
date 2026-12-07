@@ -5,17 +5,26 @@ import { useCallback, useMemo, useState } from "react";
 import { AnalysisRecorder } from "@/components/history/analysis-recorder";
 import { SavedBanner } from "@/components/history/saved-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
+import { Icon } from "@/components/ui/icon";
+import { LoadingPanel } from "@/components/ui/loading-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings, useLinddun } from "@/linddun";
+import type { LinddunThreat } from "@/linddun";
+import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-false-positives";
+import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
+import { useRepositoryStride } from "@/hooks/use-repository-stride";
 import { repoSlug } from "@/lib/api/repositories";
+import { attachFindingsToDfdModel, enrichModelWithFindings } from "@/lib/api/stride";
 import { risksByNode } from "@/lib/findings";
+import { findings as mockFindings } from "@/lib/api/mock/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import { useSavedAnalysis } from "@/lib/saved-analysis";
-import type { Finding, RepositoryAnalysis } from "@/lib/api/types";
+import type { RepositoryAnalysis } from "@/lib/api/types";
 import { DashboardHeader } from "./dashboard-header";
 import { DfdTab } from "./dfd-tab";
-import { FalsePositiveModal } from "./false-positive-modal";
+import { FalsePositiveModal } from "@/linddun/false-positives/false-positive-modal";
 import { NotAvailableCard } from "./not-available-card";
 import { TeamTab } from "./team-tab";
 import { ThreatsTab } from "./threats-tab";
@@ -39,15 +48,68 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const saved = useSavedAnalysis();
 
   const rawTab = searchParams.get("tab");
+  const isDemo = analysis.source === "demo";
   const tab: Tab = isTab(rawTab) ? rawTab : "threats";
-  const codeReason = "The code of this repository has not been analyzed, so there is nothing to show here.";
+
+  const stride = useRepositoryStride({ repository: analysis.repository });
+  const { report, status, error, refetch } = useLinddun(isDemo ? "" : analysis.repository, { code: true });
+  const falsePositives = useLinddunFalsePositives(isDemo ? "" : analysis.repository);
+  const dismissed = useMemo(() => new Set(falsePositives.byThreat.keys()), [falsePositives.byThreat]);
+
+  const strideFindings = useMemo(() => {
+    const baselineStride = mockFindings.filter((f) => f.framework === "STRIDE");
+    const existingStride = analysis.findings.filter((f) => f.framework === "STRIDE");
+    if (isDemo) return existingStride.length > 0 ? existingStride : baselineStride;
+    if (stride.status === "ready") return stride.findings;
+    return existingStride.length > 0 ? existingStride : baselineStride;
+  }, [isDemo, analysis.findings, stride]);
+
+  const linddunFindings = useMemo(() => {
+    if (isDemo) return analysis.findings.filter((f) => f.framework === "LINDDUN");
+    return repositoryLinddunFindings(report, dismissed);
+  }, [analysis.findings, isDemo, report, dismissed]);
+
+  const effectiveDfd = useMemo(() => {
+    if (isDemo) return analysis.dfd;
+    let model = analysis.dfd;
+    if (stride.status === "ready" && stride.report) {
+      model = attachFindingsToDfdModel(model, stride.report, strideFindings);
+    } else if (strideFindings.length > 0) {
+      model = enrichModelWithFindings(model, strideFindings);
+    }
+
+    return attachLinddunFindingsToDfdModel(model, report, linddunFindings);
+  }, [isDemo, analysis.dfd, stride, strideFindings, report, linddunFindings]);
+
+  const effectiveFindings = useMemo(() => {
+    return [...strideFindings, ...linddunFindings];
+  }, [strideFindings, linddunFindings]);
+
+  const risks = useMemo(() => risksByNode(effectiveDfd, effectiveFindings), [effectiveDfd, effectiveFindings]);
+
+  const effectiveAnalysis = useMemo<RepositoryAnalysis>(
+    () => ({
+      ...analysis,
+      findings: effectiveFindings,
+      dfd: {
+        ...effectiveDfd,
+        nodes: effectiveDfd.nodes.length > 0 ? effectiveDfd.nodes : risks.map((r) => r.node),
+      },
+    }),
+    [analysis, effectiveFindings, effectiveDfd, risks],
+  );
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [triaged, setTriaged] = useState<Finding | null>(null);
-  const closeTriage = useCallback(() => setTriaged(null), []);
-  const risks = useMemo(() => risksByNode(analysis.dfd, analysis.findings), [analysis]);
-  const [nodeId, setNodeId] = useState(risks[0]?.node.id ?? "");
+  const [triaged, setTriaged] = useState<LinddunThreat | null>(null);
+  const [savingTriage, setSavingTriage] = useState(false);
+  const [triageError, setTriageError] = useState<string | null>(null);
+  const [nodeId, setNodeId] = useState("");
+
+  const closeTriage = useCallback(() => {
+    setTriaged(null);
+    setTriageError(null);
+  }, []);
+  const activeNodeId = risks.some((r) => r.node.id === nodeId) ? nodeId : (risks[0]?.node.id ?? "");
 
   const base = saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`;
   const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}`;
@@ -61,11 +123,32 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
     selectTab(next);
   }
 
-  function saveReason(reason: string) {
-    if (!triaged) return;
-    setReasons((current) => ({ ...current, [triaged.id]: reason }));
+  async function saveReason(reason: string) {
+    if (!triaged || savingTriage) return;
+    setSavingTriage(true);
+    setTriageError(null);
+    try {
+      await falsePositives.mark(triaged, reason);
+    } catch (error) {
+      // Só a UI muda depois de o backend responder 201; em erro o modal continua aberto com o motivo escrito.
+      const status = (error as { status?: number }).status;
+      if (status === undefined || status >= 500) notify("Could not save the false positive. Try again.");
+      setTriageError(error instanceof Error ? error.message : "Could not save the false positive.");
+      console.error("LINDDUN false-positive failed:", error);
+      return;
+    } finally {
+      setSavingTriage(false);
+    }
     setTriaged(null);
     notify("Finding marked as false positive.");
+  }
+
+  async function undoTriage(falsePositive: LinddunFalsePositive) {
+    try {
+      await falsePositives.remove(falsePositive.id);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not undo. Try again.");
+    }
   }
 
   return (
@@ -96,14 +179,70 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
 
           <div className="dashboard-tab-content">
             <TabsContent value="threats" className="dashboard-tab-panel">
-              {analysis.source === "git" && <NotAvailableCard title="Threat Modeling and Architectural Posture" reason={codeReason} />}
-              {analysis.source === "demo" && (
+              {/* O STRIDE e o LINDDUN são independentes: se um falhar, o outro mostra-se na mesma */}
+              {!isDemo && stride.status === "error" && (
+                <div className="dfd-state dfd-state-error m-6" role="alert">
+                  <Icon name="warning" size={22} />
+                  <div>
+                    <strong>Could not run STRIDE analysis</strong>
+                    <span>{stride.error}</span>
+                  </div>
+                  <button type="button" className="button button-outline" onClick={stride.retry}>
+                    Try again
+                  </button>
+                </div>
+              )}
+              {!isDemo && (
+                stride.status === "loading" && !report ? (
+                  <LoadingPanel
+                    title="Analyzing threats"
+                    detail="Evaluating security and privacy threats…"
+                  />
+                ) : status === "loading" && !report ? (
+                  <div className="threat-report-view">
+                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                      <div style={{ padding: "48px 24px", textAlign: "center" }}>
+                        <p style={{ fontWeight: 600, marginBottom: "8px" }}>Analyzing privacy and architectural threats…</p>
+                        <p style={{ fontSize: "14px", opacity: 0.7 }}>Running LINDDUN privacy analysis on {analysis.repository}…</p>
+                      </div>
+                    </section>
+                  </div>
+                ) : status === "error" && !report ? (
+                  <div className="threat-report-view">
+                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                      <div style={{ padding: "48px 24px", textAlign: "center" }}>
+                        <p style={{ fontWeight: 600, color: "#be123c", marginBottom: "8px" }}>
+                          {error}
+                        </p>
+                        <button type="button" className="threat-report-action" onClick={refetch}>
+                          Retry analysis
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                ) : (
+                  <ThreatsTab
+                    analysis={effectiveAnalysis}
+                    linddunReport={report}
+                    risks={risks}
+                    nodeId={activeNodeId}
+                    falsePositives={falsePositives.byThreat}
+                    onTriage={setTriaged}
+                    onUndoTriage={undoTriage}
+                    onSelectNode={setNodeId}
+                    onShowInDiagram={(id) => openNode("dfd", id)}
+                  />
+                )
+              )}
+              {isDemo && (
                 <ThreatsTab
-                  analysis={analysis}
+                  analysis={effectiveAnalysis}
+                  linddunReport={report}
                   risks={risks}
-                  nodeId={nodeId}
-                  reasons={reasons}
+                  nodeId={activeNodeId}
+                  falsePositives={falsePositives.byThreat}
                   onTriage={setTriaged}
+                  onUndoTriage={undoTriage}
                   onSelectNode={setNodeId}
                   onShowInDiagram={(id) => openNode("dfd", id)}
                 />
@@ -115,9 +254,10 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               ) : (
                 <DfdTab
                   repository={analysis.repository}
-                  demoModel={analysis.dfd}
-                  findings={analysis.findings}
-                  nodeId={nodeId}
+                  demoModel={effectiveAnalysis.dfd}
+                  findings={effectiveFindings}
+                  linddunReport={report}
+                  nodeId={activeNodeId}
                   onSelectNode={setNodeId}
                   onOpenThreats={(id) => openNode("threats", id)}
                   onEdit={() => router.push(canvasUrl)}
@@ -125,17 +265,24 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               )}
             </TabsContent>
             <TabsContent value="team" className="dashboard-tab-panel">
-              <TeamTab analysis={analysis} />
+              <TeamTab analysis={effectiveAnalysis} />
             </TabsContent>
           </div>
         </Tabs>
       </main>
 
       {triaged && (
-        <FalsePositiveModal finding={triaged} initialReason={reasons[triaged.id] ?? ""} onClose={closeTriage} onSave={saveReason} />
+        <FalsePositiveModal
+          label={`${triaged.title}: ${triaged.component_name}`}
+          initialReason=""
+          saving={savingTriage}
+          error={triageError}
+          onClose={closeTriage}
+          onSave={saveReason}
+        />
       )}
 
-      <DashboardReportDocument analysis={analysis} branch={branch} />
+      <DashboardReportDocument analysis={effectiveAnalysis} branch={branch} />
       {/* Guarda a análise no histórico (só repositórios reais; não desenha nada) */}
       {analysis.source === "git" && !saved && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
     </>

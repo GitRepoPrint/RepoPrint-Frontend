@@ -14,9 +14,13 @@ export const countBySeverity = (findings: Finding[]) =>
 export const byFramework = (findings: Finding[], framework: Framework) =>
   findings.filter((f) => f.framework === framework);
 
-/** Mais graves primeiro; mantém a ordem original entre findings com a mesma severidade. */
+/** Mais graves primeiro; mantém a ordem original entre findings com a mesma severidade. Findings sem severidade vão para o fim. */
 export const prioritize = (findings: Finding[]) =>
-  [...findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  [...findings].sort((a, b) => {
+    const rankA = a.severity ? SEVERITY_ORDER[a.severity] : 99;
+    const rankB = b.severity ? SEVERITY_ORDER[b.severity] : 99;
+    return rankA - rankB;
+  });
 
 export interface NodeRisk {
   node: DfdNodeData;
@@ -26,11 +30,69 @@ export interface NodeRisk {
 
 /** Findings de cada nó do DFD; componentes com mais risco primeiro. */
 export function risksByNode(model: DfdModel, findings: Finding[]): NodeRisk[] {
-  const byId = new Map(findings.map((f) => [f.id, f]));
-  const risks = model.nodes.map((node) => {
-    const list = prioritize(node.findingIds.flatMap((id) => byId.get(id) ?? []));
-    return { node, findings: list, severity: list[0]?.severity ?? null };
+  const claimed = new Set<string>();
+
+  const risks: NodeRisk[] = model.nodes.map((node) => {
+    const matched: Finding[] = [];
+    const nodeIdLower = node.id.toLowerCase();
+    const nodeTitleLower = node.title.toLowerCase();
+
+    for (const f of findings) {
+      if (node.findingIds.includes(f.id)) {
+        matched.push(f);
+        claimed.add(f.id);
+        continue;
+      }
+      if (f.framework === "LINDDUN") continue; // já vem com os nós certos: pelo nome podia ir parar a outro
+      const compLower = (f.component || "").toLowerCase();
+      if (compLower && (compLower === nodeIdLower || compLower === nodeTitleLower)) {
+        matched.push(f);
+        claimed.add(f.id);
+        continue;
+      }
+      const locLower = (f.location || "").toLowerCase();
+      if (locLower && (locLower === nodeIdLower || locLower === nodeTitleLower)) {
+        matched.push(f);
+        claimed.add(f.id);
+        continue;
+      }
+    }
+
+    const list = prioritize(matched);
+    return { node, findings: list, severity: list.find((f) => f.severity)?.severity ?? null };
   });
+
+  const unclaimed = findings.filter((f) => !claimed.has(f.id));
+  if (unclaimed.length > 0) {
+    const groups = new Map<string, Finding[]>();
+    for (const f of unclaimed) {
+      const key = f.component || f.file || "General";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(f);
+    }
+
+    for (const [key, group] of groups.entries()) {
+      const list = prioritize(group);
+      const isStore =
+        key.toLowerCase().includes("db") ||
+        key.toLowerCase().includes("data") ||
+        key.toLowerCase().includes("store") ||
+        key.toLowerCase().includes("log");
+      const syntheticNode: DfdNodeData = {
+        id: `synth-${key.toLowerCase().replace(/[^a-z0-9_-]/g, "-")}`,
+        title: key,
+        subtitle: isStore ? "DATA STORE" : "PROCESS",
+        kind: isStore ? "store" : "process",
+        x: 0,
+        y: 0,
+        code: "C-" + key.slice(0, 6).toUpperCase(),
+        classification: "Analyzed component",
+        findingIds: list.map((f) => f.id),
+      };
+      risks.push({ node: syntheticNode, findings: list, severity: list.find((f) => f.severity)?.severity ?? null });
+    }
+  }
+
   const rank = (risk: NodeRisk) => (risk.severity ? SEVERITY_ORDER[risk.severity] : 3);
   return risks.sort((a, b) => rank(a) - rank(b) || b.findings.length - a.findings.length);
 }
@@ -49,16 +111,6 @@ export const STRIDE_CATEGORIES = [
   "Information Disclosure",
   "Denial of Service",
   "Elevation of Privilege",
-] as const;
-
-export const LINDDUN_CATEGORIES = [
-  "Linkability",
-  "Identifiability",
-  "Non-repudiation",
-  "Detectability",
-  "Disclosure of Information",
-  "Unawareness",
-  "Non-compliance",
 ] as const;
 
 export const countByCategory = (findings: Finding[], categories: readonly string[]) =>

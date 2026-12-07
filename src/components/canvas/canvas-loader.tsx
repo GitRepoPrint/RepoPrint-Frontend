@@ -7,9 +7,14 @@ import { InstallAppButton } from "@/components/dfd/install-app-button";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { useDfdFocus } from "@/hooks/use-dfd-focus";
+import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-false-positives";
 import { useRepositoryDfd } from "@/hooks/use-repository-dfd";
+import { useRepositoryStride } from "@/hooks/use-repository-stride";
 import { isDemoRepository } from "@/lib/api/repositories";
+import { attachFindingsToDfdModel, enrichModelWithFindings } from "@/lib/api/stride";
+import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings, useLinddun } from "@/linddun";
 import { combineGraphs } from "@/lib/dfd/combine";
+import { findings as mockFindings } from "@/lib/api/mock/findings";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { describeProgress } from "@/lib/progress";
 import type { CanvasView as CanvasViewType } from "./canvas-view";
@@ -24,7 +29,7 @@ const CanvasView = dynamic(() => import("./canvas-view").then((m) => m.CanvasVie
   loading: () => <div className="canvas-app h-[calc(100vh-var(--nav-h))]!" aria-busy="true" />,
 });
 
-type CanvasLoaderProps = Omit<ComponentProps<typeof CanvasViewType>, "live">;
+type CanvasLoaderProps = Omit<ComponentProps<typeof CanvasViewType>, "live" | "linddunReport">;
 
 export function CanvasLoader(props: CanvasLoaderProps) {
   // Os repositórios de demonstração não existem no GitHub: mantêm o diagrama de demonstração.
@@ -47,14 +52,36 @@ function LiveCanvas({ analysis, branch }: CanvasLoaderProps) {
     if (dfd.status !== "ready") return null;
     return detail.status === "ready" ? combineGraphs(dfd.graph, detail.graph) : dfd.graph;
   }, [dfd, detail]);
+  const stride = useRepositoryStride({ repository: analysis.repository, dfdGraph: graph });
+  const linddun = useLinddun(analysis.repository, { graph });
+  const { byThreat } = useLinddunFalsePositives(analysis.repository);
+  const effectiveFindings = useMemo(() => {
+    const baselineStride = mockFindings.filter((f) => f.framework === "STRIDE");
+    const existingStride = analysis.findings.filter((f) => f.framework === "STRIDE");
+    const strideList = stride.status === "ready"
+      ? stride.findings
+      : (existingStride.length > 0 ? existingStride : baselineStride);
+    const linddunList = repositoryLinddunFindings(linddun.report, new Set(byThreat.keys()));
+    return [...strideList, ...linddunList];
+  }, [stride, linddun.report, byThreat, analysis.findings]);
+
   const focus = useDfdFocus(graph);
-  const model = useMemo(() => (graph ? graphToDfdModel(focus.result.view) : null), [graph, focus.result.view]);
+  const rawModel = useMemo(() => (graph ? graphToDfdModel(focus.result.view) : null), [graph, focus.result.view]);
+  const model = useMemo(() => {
+    if (!rawModel) return null;
+    let m = rawModel;
+    if (stride.status === "ready" && stride.report) {
+      m = attachFindingsToDfdModel(m, stride.report, effectiveFindings.filter((f) => f.framework === "STRIDE"));
+    }
+    m = enrichModelWithFindings(m, effectiveFindings.filter((f) => f.framework === "STRIDE"));
+    return attachLinddunFindingsToDfdModel(m, linddun.report, effectiveFindings.filter((f) => f.framework === "LINDDUN"));
+  }, [rawModel, stride, linddun.report, effectiveFindings]);
   // O React Flow só lê o diagrama inicial uma vez: quando o que se vê muda, desenha-se de novo
   const viewKey = useMemo(() => `${focus.state.mode}:${focus.result.view.nodes.map((n) => n.id).join("|")}`, [focus.state.mode, focus.result.view]);
 
   const waitingForCode = dfd.status === "ready" && detailAvailable && (detail.status === "idle" || detail.status === "loading");
   if (dfd.status === "ready" && model && !waitingForCode) {
-    return <CanvasView key={viewKey} analysis={{ ...analysis, dfd: model }} branch={branch} live fresh={focus.touched} topSlot={<FocusBar focus={focus} />} />;
+    return <CanvasView key={viewKey} analysis={{ ...analysis, dfd: model, findings: effectiveFindings }} branch={branch} live fresh={focus.touched} linddunReport={linddun.report} topSlot={<FocusBar focus={focus} />} />;
   }
 
   const reading = dfd.status === "ready";

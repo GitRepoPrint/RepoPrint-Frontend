@@ -16,8 +16,8 @@ export function ExposureTable({ findings }: { findings: Finding[] }) {
           <tr key={f.id}>
             <td>{f.component}</td>
             <td>{f.title}</td>
-            <td>{SEVERITY_LABEL[f.exposure.impact]} · {f.exposure.impactLabel}</td>
-            <td>{effortText(f.effort)}</td>
+            <td>{f.exposure ? `${SEVERITY_LABEL[f.exposure.impact]} · ${f.exposure.impactLabel}` : "—"}</td>
+            <td>{f.effort ? effortText(f.effort) : "—"}</td>
           </tr>
         ))}
       </tbody>
@@ -38,7 +38,7 @@ export function StrideTable({ findings }: { findings: Finding[] }) {
           <tr key={f.id}>
             <td>{f.category}</td>
             <td><code>{f.file}</code> · {f.location}</td>
-            <td className={`formal-${f.severity}`}>{SEVERITY_LABEL[f.severity]}</td>
+            <td className={f.severity ? `formal-${f.severity}` : ""}>{f.severity ? SEVERITY_LABEL[f.severity] : "—"}</td>
             <td>{f.impactDetail}</td>
             <td>{f.regulatoryTags.join("; ")}</td>
           </tr>
@@ -53,16 +53,16 @@ export function LinddunTable({ findings }: { findings: Finding[] }) {
   return (
     <table className="formal-table">
       <thead>
-        <tr><th>Privacy risk</th><th>Affected component</th><th>Severity</th><th>Applicable GDPR articles</th></tr>
+        <tr><th>Privacy Threat (LINDDUN GO)</th><th>Affected component</th><th>Hotspot</th><th>Description</th></tr>
       </thead>
       <tbody>
         {rows.length === 0 && <tr><td colSpan={4}>No findings reported.</td></tr>}
         {rows.map((f) => (
           <tr key={f.id}>
-            <td>{f.category}</td>
+            <td><strong>{f.category}</strong>{f.ref ? ` [${f.ref}]` : ""}</td>
             <td>{f.component} · <code>{f.file}</code></td>
-            <td className={`formal-${f.severity}`}>{SEVERITY_LABEL[f.severity]}</td>
-            <td>{gdprArticles(f).join("; ")}</td>
+            <td>{f.topic || "Inbound User"}</td>
+            <td>{f.impactDetail || f.title}</td>
           </tr>
         ))}
       </tbody>
@@ -73,9 +73,10 @@ export function LinddunTable({ findings }: { findings: Finding[] }) {
 export function PrintMitigations({ findings }: { findings: Finding[] }) {
   return (
     <ol>
-      {prioritize(findings).map((f) => (
+      {/* uma ameaça sem mitigação conhecida (ainda todas as LINDDUN) não entra na lista de mitigações */}
+      {prioritize(findings.filter((f) => f.mitigation)).map((f) => (
         <li key={f.id}>
-          <strong>{SEVERITY_LABEL[f.severity]} Priority · {f.topic}:</strong> {f.mitigation}
+          <strong>{f.severity ? `${SEVERITY_LABEL[f.severity]} Priority · ` : ""}{f.topic}:</strong> {f.mitigation}
         </li>
       ))}
     </ol>

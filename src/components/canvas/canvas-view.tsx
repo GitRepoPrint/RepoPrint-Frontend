@@ -11,6 +11,8 @@ import { useToast } from "@/components/ui/toast";
 import { loadDiagram, saveDiagram } from "@/lib/api/diagram";
 import { repoSlug } from "@/lib/api/repositories";
 import type { DfdNodeKind, RepositoryAnalysis } from "@/lib/api/types";
+import { refreshLinddunFindings } from "@/linddun";
+import type { LinddunReport } from "@/linddun";
 import { markEdges } from "@/lib/dfd/declutter";
 import { buildDiagramSvg } from "@/lib/dfd/export-svg";
 import {
@@ -52,6 +54,8 @@ type CanvasViewProps = {
   topSlot?: ReactNode;
   /** Ignora o diagrama guardado e desenha o da análise (o utilizador acabou de mudar o que se vê). */
   fresh?: boolean;
+  /** A análise LINDDUN atual: num diagrama guardado, substitui as ameaças de quando se guardou. */
+  linddunReport?: LinddunReport | null;
 };
 
 export function CanvasView(props: CanvasViewProps) {
@@ -63,7 +67,7 @@ export function CanvasView(props: CanvasViewProps) {
   );
 }
 
-function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false }: CanvasViewProps) {
+function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, linddunReport }: CanvasViewProps) {
   const router = useRouter();
   const { notify } = useToast();
   const { resolvedTheme } = useTheme();
@@ -76,7 +80,11 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false }: Can
   // Este componente só corre no browser (ver canvas-loader.tsx), por isso o diagrama guardado no localStorage
   // pode ser lido logo no estado inicial; se não houver nenhum, usa o da análise.
   // useNodesState/useEdgesState só usam o valor inicial na primeira vez; depois o estado é do React Flow.
-  const [initial] = useState(() => (fresh ? null : loadDiagram(storageKey, live)) ?? diagramFromModel(analysis.dfd));
+  const [initial] = useState(() => {
+    const saved = fresh ? null : loadDiagram(analysis.repository, live);
+    if (!saved) return diagramFromModel(analysis.dfd);
+    return linddunReport ? refreshLinddunFindings(saved, linddunReport, analysis.findings) : saved;
+  });
   const [nodes, setNodes, onNodesChange] = useNodesState<DfdFlowNode>(useMemo(() => toFlowNodes(initial), [initial]));
   const [edges, setEdges, onEdgesChange] = useEdgesState<DfdFlowEdge>(useMemo(() => toFlowEdges(initial), [initial]));
   const [savedSerial, setSavedSerial] = useState(() => serializeDiagram(initial));

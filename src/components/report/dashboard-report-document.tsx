@@ -36,7 +36,7 @@ export function DashboardReportDocument({ analysis, branch }: Props) {
       </ReportSection>
 
       <ReportSection number="03" title="Privacy Risk Assessment (LINDDUN)">
-        {real ? <p>{NA}</p> : <LinddunTable findings={findings} />}
+        {real && !findings.some((f) => f.framework === "LINDDUN") ? <p>{NA}</p> : <LinddunTable findings={findings} />}
       </ReportSection>
 
       <ReportSection number="04" title="Inferred Architecture & Data Flow Diagram (DFD)" className="formal-dfd-section">

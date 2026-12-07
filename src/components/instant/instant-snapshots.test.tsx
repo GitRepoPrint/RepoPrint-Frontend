@@ -86,7 +86,7 @@ describe("instant analysis markup", () => {
   });
 
   it("has no mock content", () => {
-    for (const text of ["a3f89c1", "92%", "Auth Gateway", "Spoofing", "Payment Engine", "Linkability"]) {
+    for (const text of ["a3f89c1", "92%", "Auth Gateway", "Spoofing", "Payment Engine", "Linking"]) {
       expect(page).not.toContain(text);
       expect(printed).not.toContain(text);
     }

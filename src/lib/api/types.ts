@@ -20,16 +20,16 @@ export interface Effort {
 export interface Finding {
   id: string;
   framework: Framework;
-  category: string;          // "Spoofing", "Linkability"
-  severity: Severity;
+  category: string;          // "Spoofing", "Linking"
+  severity?: Severity;
   component: string;         // título do nó do DFD: "Auth Gateway"
   file: string;              // "auth/session.ts"
   location: string;          // "client to API"
   title: string;
   impact: string;            // frase curta (cartões da análise instantânea)
   impactDetail: string;      // frase completa (tabelas do dashboard e do relatório)
-  exposure: Exposure;
-  effort: Effort;
+  exposure?: Exposure;
+  effort?: Effort;
   topic: string;             // tema da mitigação: "Sessions", "Webhooks"...
   mitigation: string;        // texto estático (sem SLM)
   regulatoryTags: string[];  // "NIS 2 Art. 21", "GDPR Arts. 25, 32"...
