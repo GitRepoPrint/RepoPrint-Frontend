@@ -24,7 +24,7 @@ import { useSavedAnalysis } from "@/lib/saved-analysis";
 import type { RepositoryAnalysis } from "@/lib/api/types";
 import { DashboardHeader } from "./dashboard-header";
 import { DfdTab } from "./dfd-tab";
-import { FalsePositiveModal } from "@/linddun/false-positives/false-positive-modal";
+import { FalsePositiveModal } from "@/components/threats/false-positive-modal";
 import { NotAvailableCard } from "./not-available-card";
 import { TeamTab } from "./team-tab";
 import { ThreatsTab } from "./threats-tab";
