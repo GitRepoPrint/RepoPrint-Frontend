@@ -21,10 +21,11 @@ import { findings as mockFindings } from "@/lib/api/mock/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import { useSavedAnalysis } from "@/lib/saved-analysis";
-import type { Finding, RepositoryAnalysis } from "@/lib/api/types";
+import type { RepositoryAnalysis } from "@/lib/api/types";
 import { DashboardHeader } from "./dashboard-header";
 import { DfdTab } from "./dfd-tab";
 import { FalsePositiveModal } from "@/linddun/false-positives/false-positive-modal";
+import { NotAvailableCard } from "./not-available-card";
 import { TeamTab } from "./team-tab";
 import { ThreatsTab } from "./threats-tab";
 
@@ -99,20 +100,16 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   );
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
-  const [scanId, setScanId] = useState(analysis.scans[0]?.id ?? "");
   const [triaged, setTriaged] = useState<LinddunThreat | null>(null);
   const [savingTriage, setSavingTriage] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [nodeId, setNodeId] = useState(risks[0]?.node.id ?? "");
-  
+  const [nodeId, setNodeId] = useState("");
+
   const closeTriage = useCallback(() => {
     setTriaged(null);
     setTriageError(null);
   }, []);
   const activeNodeId = risks.some((r) => r.node.id === nodeId) ? nodeId : (risks[0]?.node.id ?? "");
-  const closeTriage = useCallback(() => setTriaged(null), []);
-  const risks = useMemo(() => risksByNode(analysis.dfd, analysis.findings), [analysis]);
 
   const base = saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`;
   const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}`;
@@ -252,16 +249,20 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               )}
             </TabsContent>
             <TabsContent value="dfd" className="dashboard-tab-panel">
-              <DfdTab
-                repository={analysis.repository}
-                demoModel={effectiveAnalysis.dfd}
-                findings={effectiveFindings}
-                linddunReport={report}
-                nodeId={activeNodeId}
-                onSelectNode={setNodeId}
-                onOpenThreats={(id) => openNode("threats", id)}
-                onEdit={() => router.push(canvasUrl)}
-              />
+              {saved && !saved.dfd ? (
+                <NotAvailableCard title="Inferred Architecture and Data Flow Diagram" reason="The diagram could not be built when this analysis was saved, so only the Git statistics were kept." />
+              ) : (
+                <DfdTab
+                  repository={analysis.repository}
+                  demoModel={effectiveAnalysis.dfd}
+                  findings={effectiveFindings}
+                  linddunReport={report}
+                  nodeId={activeNodeId}
+                  onSelectNode={setNodeId}
+                  onOpenThreats={(id) => openNode("threats", id)}
+                  onEdit={() => router.push(canvasUrl)}
+                />
+              )}
             </TabsContent>
             <TabsContent value="team" className="dashboard-tab-panel">
               <TeamTab analysis={effectiveAnalysis} />
