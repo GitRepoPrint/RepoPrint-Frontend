@@ -2,6 +2,8 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { AnalysisRecorder } from "@/components/history/analysis-recorder";
+import { SavedBanner } from "@/components/history/saved-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
@@ -18,7 +20,8 @@ import { risksByNode } from "@/lib/findings";
 import { findings as mockFindings } from "@/lib/api/mock/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
-import type { RepositoryAnalysis } from "@/lib/api/types";
+import { useSavedAnalysis } from "@/lib/saved-analysis";
+import type { Finding, RepositoryAnalysis } from "@/lib/api/types";
 import { DashboardHeader } from "./dashboard-header";
 import { DfdTab } from "./dfd-tab";
 import { FalsePositiveModal } from "@/linddun/false-positives/false-positive-modal";
@@ -40,6 +43,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { notify } = useToast();
+  // Dentro de uma análise guardada esta é a mesma página, só que com o que se guardou (ver lib/saved-analysis.tsx)
+  const saved = useSavedAnalysis();
 
   const rawTab = searchParams.get("tab");
   const isDemo = analysis.source === "demo";
@@ -98,15 +103,18 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const [triaged, setTriaged] = useState<LinddunThreat | null>(null);
   const [savingTriage, setSavingTriage] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [nodeId, setNodeId] = useState(risks[0]?.node.id ?? "");
+  
   const closeTriage = useCallback(() => {
     setTriaged(null);
     setTriageError(null);
   }, []);
-
-  const [nodeId, setNodeId] = useState("");
   const activeNodeId = risks.some((r) => r.node.id === nodeId) ? nodeId : (risks[0]?.node.id ?? "");
+  const closeTriage = useCallback(() => setTriaged(null), []);
+  const risks = useMemo(() => risksByNode(analysis.dfd, analysis.findings), [analysis]);
 
-  const base = `/repositories/${repoSlug(analysis.repository)}`;
+  const base = saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`;
   const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}`;
 
   function selectTab(next: Tab) {
@@ -149,17 +157,17 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   return (
     <>
       <main className="dashboard-main print:hidden!">
+        {saved && <SavedBanner saved={saved} />}
         <DashboardHeader
           repository={analysis.repository}
           lastScanned={analysis.lastScanned}
           branches={analysis.branches}
           branch={branch}
           onBranchChange={setBranch}
-          scans={analysis.scans}
-          scanId={scanId}
-          onScanChange={setScanId}
-          onBack={() => router.push("/repositories")}
-          onScan={() => router.push(canvasUrl)}
+          historyHref={saved ? saved.historyHref : analysis.source === "git" ? `${base}/history` : undefined}
+          onBack={() => router.push(saved ? saved.historyHref : "/repositories")}
+          backLabel={saved ? "Back to the history" : undefined}
+          onScan={saved ? undefined : () => router.push(canvasUrl)}
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
         />
 
@@ -274,6 +282,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
       )}
 
       <DashboardReportDocument analysis={effectiveAnalysis} branch={branch} />
+      {/* Guarda a análise no histórico (só repositórios reais; não desenha nada) */}
+      {analysis.source === "git" && !saved && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
     </>
   );
 }

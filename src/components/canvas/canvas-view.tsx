@@ -19,6 +19,7 @@ import {
   GRID, MAX_ZOOM, MIN_ZOOM, NODE_HEIGHT, NODE_WIDTH, createNode, diagramFromModel, serializeDiagram, toDiagram, toFlowEdge, toFlowEdges, toFlowNodes,
 } from "@/lib/dfd/graph";
 import { downloadFile, fileBaseName } from "@/lib/download";
+import { diagramKey, useSavedAnalysis } from "@/lib/saved-analysis";
 import type { DfdFlowEdge, DfdFlowNode } from "@/lib/dfd/graph";
 import { autoLayout } from "@/lib/dfd/layout";
 import { CanvasToolbar } from "./canvas-toolbar";
@@ -72,6 +73,9 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, lindd
   const { resolvedTheme } = useTheme();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
+  // Numa análise guardada o diagrama editado guarda-se à parte (ver diagramKey) e "voltar" é para a cópia guardada
+  const saved = useSavedAnalysis();
+  const storageKey = diagramKey(analysis.repository, saved);
 
   // Este componente só corre no browser (ver canvas-loader.tsx), por isso o diagrama guardado no localStorage
   // pode ser lido logo no estado inicial; se não houver nenhum, usa o da análise.
@@ -146,7 +150,7 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, lindd
   }
 
   function save() {
-    if (saveDiagram(analysis.repository, diagram, live)) {
+    if (saveDiagram(storageKey, diagram, live)) {
       setSavedSerial(serializeDiagram(diagram));
       notify("Diagram saved locally.");
     } else {
@@ -166,7 +170,8 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, lindd
         repository={analysis.repository}
         branch={branch}
         dirty={dirty}
-        onBack={() => router.push(`/repositories/${repoSlug(analysis.repository)}`)}
+        saved={saved !== null}
+        onBack={() => router.push(saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`)}
         onLayout={layout}
         onSave={save}
         onExport={exportSvg}

@@ -194,11 +194,6 @@ export interface Hygiene {
   license: { name: string | null; osiApproved: boolean | null; commercialUseCompliant: boolean | null };
 }
 
-export interface ScanSummary {
-  id: string;
-  label: string;
-}
-
 export type AnalysisSource= "demo" | "git";
 
 export interface LoadFailure {
@@ -217,7 +212,6 @@ export interface RepositoryAnalysis {
   analyzedAt: string;        // ISO 8601
   lastScanned: string;       // "2 hours ago"
   executiveSummary: string | null;
-  scans: ScanSummary[];
   findings: Finding[];
   dfd: DfdModel;
   team: TeamStats;

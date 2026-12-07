@@ -12,7 +12,8 @@ function screenFromPath(path: string): Screen {
   if (path === "/") return "landing";
   if (path.startsWith("/login") || path.startsWith("/signup")) return "login";
   if (path === "/terms" || path === "/privacy") return "legal";
-  if (/^\/repositories\/[^/]+\/dfd/.test(path)) return "canvas";
+  // o diagrama completo, o de agora ou o de uma análise guardada (/repositories/<repo>/history/<id>/dfd)
+  if (/^\/repositories\/[^/]+(\/history\/[^/]+)?\/dfd/.test(path)) return "canvas";
   if (/^\/repositories\/[^/]+/.test(path)) return "dashboard";
   return "repositories";
 }

@@ -1,11 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { ScanSummary } from "@/lib/api/types";
-
-export const HISTORY_TRIGGER = "h-[38px] w-[min(390px,calc(100vw-240px))] border-border bg-popover text-sm text-popover-foreground";
 
 type DashboardHeaderProps = {
   repository: string;
@@ -13,11 +11,13 @@ type DashboardHeaderProps = {
   branches: string[];
   branch: string;
   onBranchChange: (branch: string) => void;
-  scans: ScanSummary[];
-  scanId: string;
-  onScanChange: (id: string) => void;
+  /** Para onde vai "Analysis history". Sem endereço (repositórios de demonstração, que não têm histórico) o atalho não aparece. */
+  historyHref?: string;
   onBack: () => void;
-  onScan: () => void;
+  /** Sem isto não há "Scan Now": uma análise guardada não tem nada para analisar outra vez. */
+  onScan?: () => void;
+  /** O que diz o botão de voltar (onde vai depende de quem mostra o dashboard). */
+  backLabel?: string;
   onExport: () => void;
 };
 
@@ -26,7 +26,7 @@ export function DashboardHeader(p: DashboardHeaderProps) {
     <div className="dashboard-heading">
       <div className="dashboard-heading-primary">
         <h1 className="dashboard-repository-title">
-          <button type="button" className="dashboard-back-button" aria-label="Back to repositories" title="Back to repositories" onClick={p.onBack}>
+          <button type="button" className="dashboard-back-button" aria-label={p.backLabel ?? "Back to repositories"} title={p.backLabel ?? "Back to repositories"} onClick={p.onBack}>
             <Icon name="arrow" size={18} />
           </button>
           <Icon name="github" size={25} /> <span>{p.repository}</span>
@@ -34,7 +34,7 @@ export function DashboardHeader(p: DashboardHeaderProps) {
         <div className="dashboard-heading-actions">
           <div className="dashboard-action-buttons">
             <div className="scan-action">
-              <button type="button" className="button button-primary scan-now" onClick={p.onScan}><Icon name="spark" size={16} /> Scan Now</button>
+              {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan}><Icon name="spark" size={16} /> Scan Now</button>}
               <span className="scan-time">Last scanned {p.lastScanned}</span>
             </div>
             <button type="button" className="button button-outline export-report" onClick={p.onExport}>
@@ -58,19 +58,11 @@ export function DashboardHeader(p: DashboardHeaderProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="analysis-history-controls">
-          <label>
-            <span>Analysis history</span>
-            <Select value={p.scanId} onValueChange={p.onScanChange} disabled={p.scans.length === 0}>
-              <SelectTrigger aria-label="Recent analysis history" className={HISTORY_TRIGGER}>
-                <SelectValue placeholder="Not available">{p.scans.find((scan) => scan.id === p.scanId)?.label}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {p.scans.map((scan) => <SelectItem key={scan.id} value={scan.id}>{scan.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </label>
-        </div>
+        {p.historyHref && (
+          <Button asChild variant="outline">
+            <Link href={p.historyHref}><Icon name="clock" size={16} /> Analysis history</Link>
+          </Button>
+        )}
       </div>
     </div>
   );
