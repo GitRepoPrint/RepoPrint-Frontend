@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/lib/api/errors";
 import { POLL_INTERVAL_MS, needsPolling } from "@/lib/analysis-progress";
 import { forgetLegacyRepositories, listRepositories } from "@/lib/api/repositories";
-import type { SavedRepository } from "@/lib/api/types";
+import type { AnalysisProgress, SavedRepository } from "@/lib/api/types";
 
 export type RepositoriesState=
   | { status: "loading" }
@@ -50,5 +50,11 @@ export function useRepositories() {
     setState((current) => (current.status === "ready" ? { status: "ready", repositories: [repository, ...current.repositories] } : current));
   }, []);
 
-  return { state, add, retry };
+  const updateAnalysis= useCallback((id: string, analysis: AnalysisProgress) => {
+    setState((current) => (current.status === "ready"
+      ? { status: "ready", repositories: current.repositories.map((repository) => (repository.id === id ? { ...repository, analysis } : repository)) }
+      : current));
+  }, []);
+
+  return { state, add, retry, updateAnalysis };
 }
