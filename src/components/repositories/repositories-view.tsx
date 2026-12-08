@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { RepositoriesBodySkeleton } from "@/components/skeletons/page-skeletons";
 import { useToast } from "@/components/ui/toast";
 import { useRepositories } from "@/hooks/use-repositories";
+import { useThreatStage } from "@/hooks/use-threat-stage";
 import { NEEDS_APP_TIP, needsApp } from "@/lib/analysis-progress";
 import { errorMessage } from "@/lib/api/errors";
 import { associateRepository, formatAdded, parseGithubRepository, repoSlug } from "@/lib/api/repositories";
@@ -85,7 +86,7 @@ function StatePanel({ title, message, role, children }: { title: string; message
 export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStatus?: string; githubAppStatus?: string }) {
   const router= useRouter();
   const { notify }= useToast();
-  const { state, add, retry }= useRepositories();
+  const { state, add, retry, updateAnalysis }= useRepositories();
   const [search, setSearch]= useState("");
   const [modalOpen, setModalOpen]= useState(false);
   const closeModal= useCallback(() => setModalOpen(false), []);
@@ -98,6 +99,8 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
   }, [githubStatus, githubAppStatus, notify]);
 
   const repositories= useMemo(() => (state.status === "ready" ? state.repositories : []), [state]);
+  // A etapa "Stride-Linddun" acaba aqui: os motores correm no navegador (ver lib/threat-stage.ts)
+  useThreatStage(repositories, updateAnalysis);
   const tracked= useMemo(() => repositories.map(({ name, analysis }) => ({ name, analysis })), [repositories]);
   const query= search.toLowerCase();
   const filtered= repositories.filter((r) => r.name.toLowerCase().includes(query));
