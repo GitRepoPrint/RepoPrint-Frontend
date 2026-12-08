@@ -31,6 +31,18 @@ export function loadDfd(repository: string, code: boolean): Promise<DfdGraph> {
   return promise;
 }
 
+type CodeDfdDeps = { overview?: typeof getOverview; detail?: typeof getDetail };
+
+/**
+ * O DFD da configuração junto com o do código, sem plano B: se o do código falhar, o erro passa (ao contrário de `loadDfd`).
+ * É o que conta como análise feita na etapa STRIDE/LINDDUN. `backendUrl`: "/api/backend" leva a sessão (e o token da App).
+ */
+export async function loadCodeDfd(repository: string, backendUrl: string, deps: CodeDfdDeps = {}): Promise<DfdGraph> {
+  const [owner, repo] = repository.split("/");
+  const { graph } = await (deps.overview ?? getOverview)(owner, repo);
+  return combineGraphs(graph, await (deps.detail ?? getDetail)(owner, repo, { backendUrl }));
+}
+
 // Em Java e Kotlin, o que vem depois de src/main é o nome do pacote: "examples" aí não quer dizer que seja um exemplo.
 const beforePackage = (path: string) => path.replace(/(^|\/)src\/main\/.*$/, "$1src/main");
 
