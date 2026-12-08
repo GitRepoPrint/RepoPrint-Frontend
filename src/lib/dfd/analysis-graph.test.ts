@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { graph, process } from "./engine/fixture";
-import { analyzable } from "./dfd";
+import { graph, process } from "@/linddun/engine/fixture";
+import { analyzable } from "./analysis-graph";
 
 const app = process("app"); // sem nenhum componente a sério, o filtro não tira nada
 const keeps = (path: string) => analyzable(graph([app, process(path)], [])).nodes.some((n) => n.path === path);

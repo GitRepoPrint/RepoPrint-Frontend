@@ -1,0 +1,86 @@
+export const STRIDE_CATEGORIES = [
+  "Spoofing",
+  "Tampering",
+  "Repudiation",
+  "Information Disclosure",
+  "Denial of Service",
+  "Elevation of Privilege",
+] as const;
+export type StrideCategory = (typeof STRIDE_CATEGORIES)[number];
+
+/** Severidade de uma regra e da ameaça final. */
+export type Level = "Critical" | "High" | "Medium" | "Low";
+/** Exposição e confiança. */
+export type Grade = "High" | "Medium" | "Low";
+export type TargetType = "process" | "data_store" | "data_flow" | "external_entity";
+export type FindingType = "vulnerability" | "architectural_hardening";
+
+/** Uma regra do catálogo (catalog.json). */
+export interface StrideRule {
+  id: string; // "STRIDE-S-01"
+  category: StrideCategory;
+  stride_letter: string;
+  applies_to: TargetType;
+  severity: Level;
+  finding_type?: FindingType;
+  default_confidence?: Grade;
+  conditions?: Record<string, unknown>;
+  title: string;
+  description: string;
+  mitigation?: string;
+  references?: string[];
+}
+
+/** O que, no repositório, sustenta uma ameaça. */
+export interface StrideEvidence {
+  detail: string;
+  file?: string;
+  line?: number;
+}
+
+/** Uma ameaça detetada: uma regra, num elemento ou ligação do DFD. */
+export interface StrideThreat {
+  threat_id: string;
+  category: StrideCategory;
+  stride_letter: string;
+  severity: Level;
+  base_severity: Level;
+  exposure_level: Grade;
+  risk_rationale: string;
+  target_type: TargetType;
+  finding_type: FindingType;
+  confidence: Grade;
+  component_id: string;
+  component_name: string;
+  /** Nós do DFD onde a ameaça se mostra: o elemento, ou a origem e o destino de uma ligação. */
+  node_ids: string[];
+  title: string;
+  description: string;
+  mitigation: string;
+  references: string[];
+  source: string | null;
+  target: string | null;
+  protocol: string | null;
+  file_path: string | null;
+  evidence: StrideEvidence[];
+}
+
+export interface StrideReport {
+  repository: string; // "owner/repo"
+  analyzed_at: string;
+  catalog_version: string;
+  /** "code": DFD com o código lido. "configuration": só ficheiros de configuração, vê menos. */
+  scope: "code" | "configuration";
+  summary: {
+    total_findings: number;
+    by_category: Record<StrideCategory, number>;
+    by_severity: Record<Level, number>;
+    by_type: Record<FindingType, number>;
+    by_confidence: Record<Grade, number>;
+  };
+  threats: StrideThreat[];
+  /** Elemento do DFD -> categorias STRIDE que tem. */
+  stride_matrix: Record<string, StrideCategory[]>;
+  /** Nó do DFD -> o que o contém. Para mostrar a ameaça no que está à vista, quando o nó está fechado dentro de outro. */
+  parents: Record<string, string>;
+}

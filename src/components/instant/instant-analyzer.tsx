@@ -10,6 +10,7 @@ import { analyzeInstant } from "@/lib/api/instant";
 import { parseGithubRepository } from "@/lib/api/repositories";
 import type { InstantReport as Report } from "@/lib/api/types";
 import { useLinddun } from "@/linddun";
+import { useStride } from "@/stride";
 import { InstantForm } from "./instant-form";
 import { InstantReport } from "./instant-report";
 
@@ -22,7 +23,9 @@ type State =
 export function InstantAnalyzer({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: "idle" });
   const { notify } = useToast();
-  const linddun = useLinddun(state.status === "done" ? state.report.repository : "", { code: true }); // sobre o DFD do code-to-dfd, como com login
+  // sobre o DFD do code-to-dfd, como com login
+  const stride = useStride(state.status === "done" ? state.report.repository : "", { code: true });
+  const linddun = useLinddun(state.status === "done" ? state.report.repository : "", { code: true });
 
   async function run(input: string) {
     const trimmed = input.trim();
@@ -66,11 +69,11 @@ export function InstantAnalyzer({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {state.status === "done" && <InstantReport report={state.report} linddunResult={linddun} />}
+        {state.status === "done" && <InstantReport report={state.report} strideResult={stride} linddunResult={linddun} />}
       </main>
 
       {/* Escondido no ecrã e mostrado só na impressão (classes Tailwind dentro do próprio componente) */}
-      {state.status === "done" && <InstantReportDocument report={state.report} linddunReport={linddun.report} />}
+      {state.status === "done" && <InstantReportDocument report={state.report} strideReport={stride.report} linddunReport={linddun.report} />}
     </>
   );
 }

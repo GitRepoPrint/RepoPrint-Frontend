@@ -4,9 +4,13 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
-import { REASON_MAX_LENGTH } from "@/linddun/false-positives/api";
+/** O mesmo no backend, para o LINDDUN e para o STRIDE. */
+export const REASON_MAX_LENGTH = 2000;
 
 type Props = {
+  /** Título do diálogo. */
+  title?: string;
+  /** A ameaça que se está a marcar. */
   label: string;
   initialReason: string;
   saving: boolean;
@@ -17,7 +21,7 @@ type Props = {
 
 const MIN_REASON_LENGTH = 12;
 
-export function FalsePositiveModal({ label, initialReason, saving, error, onClose, onSave }: Props) {
+export function FalsePositiveModal({ title = "Mark as False Positive", label, initialReason, saving, error, onClose, onSave }: Props) {
   const [reason, setReason] = useState(initialReason);
 
   function handleSubmit(event: FormEvent) {
@@ -33,7 +37,7 @@ export function FalsePositiveModal({ label, initialReason, saving, error, onClos
         <form onSubmit={handleSubmit}>
           <span className="modal-icon"><Icon name="warning" size={23} /></span>
           <span className="section-kicker">FINDING TRIAGE</span>
-          <DialogTitle>Mark as False Positive</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="false-positive-finding-name">{label}</DialogDescription>
           <label htmlFor="false-positive-reason">TECHNICAL JUSTIFICATION</label>
           <textarea

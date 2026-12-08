@@ -6,27 +6,57 @@ import type { NodeRisk } from "@/lib/findings";
 import { LinddunResults } from "@/linddun/components/linddun-results";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import type { LinddunReport, LinddunThreat } from "@/linddun/engine/types";
+import { StrideResults } from "@/stride/components/stride-results";
+import type { StrideFalsePositive } from "@/stride/false-positives/api";
+import type { StrideReport, StrideThreat } from "@/stride/engine/types";
 
 export type ThreatsTabProps = {
   analysis: RepositoryAnalysis;
+  strideReport?: StrideReport | null;
   linddunReport?: LinddunReport | null;
   risks?: NodeRisk[];
   nodeId?: string;
   falsePositives?: ReadonlyMap<string, LinddunFalsePositive>;
   onTriage?: (threat: LinddunThreat) => void;
   onUndoTriage?: (falsePositive: LinddunFalsePositive) => void;
+  strideFalsePositives?: ReadonlyMap<string, StrideFalsePositive>;
+  onTriageStride?: (threat: StrideThreat) => void;
+  onUndoStrideTriage?: (falsePositive: StrideFalsePositive) => void;
   onSelectNode?: (id: string) => void;
   onShowInDiagram?: (id: string) => void;
 };
 
 export function ThreatsTab({
   analysis,
+  strideReport,
   linddunReport,
   falsePositives,
   onTriage,
   onUndoTriage,
+  strideFalsePositives,
+  onTriageStride,
+  onUndoStrideTriage,
 }: ThreatsTabProps) {
   const { findings } = analysis;
+
+  // Repositórios de demonstração: não têm relatório, só as ameaças de demonstração
+  const strideRows = useMemo(() => {
+    return findings
+      .filter((f) => f.framework === "STRIDE")
+      .map((f, idx) => ({
+        id: f.id || `stride-${idx}`,
+        threatId: f.ref || "",
+        category: f.category,
+        title: f.title,
+        severity: f.severity === "high" ? "High" : f.severity === "low" ? "Low" : "Medium",
+        severityClass: f.severity,
+        file: f.file !== "system" ? f.file : f.location,
+        component: f.component,
+        description: f.impactDetail || f.impact || f.title,
+        mitigation: f.mitigation || "",
+        references: f.regulatoryTags || [],
+      }));
+  }, [findings]);
 
   // Repositórios de demonstração: não têm relatório, só as ameaças de demonstração
   const linddunRows = useMemo(() => {
@@ -84,33 +114,96 @@ export function ThreatsTab({
         </div>
       </section>
 
-      {/* 02 Threat Modeling Findings (STRIDE) (sem dados mock) */}
+      {/* 02 Threat Modeling Findings (STRIDE) */}
       <section className="formal-report-section">
         <div className="formal-section-title">
           <span>02</span>
           <h2>Threat Modeling Findings (STRIDE)</h2>
         </div>
-        <div className="threat-report-table-wrap">
-          <table className="formal-table">
-            <thead>
-              <tr>
-                <th>Threat</th>
-                <th>Affected file / flow</th>
-                <th className="threat-report-severity-cell">Severity</th>
-                <th>Impact</th>
-                <th>Regulatory controls</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={6} style={{ textAlign: "center", padding: "32px 16px", color: "var(--c-text-2, #71717a)" }}>
-                  No STRIDE threat modeling findings available.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        {strideReport ? (
+          <StrideResults report={strideReport} falsePositives={strideFalsePositives} onTriage={onTriageStride} onUndo={onUndoStrideTriage} />
+        ) : (
+          <div className="threat-report-table-wrap">
+            <table className="formal-table formal-table-stride">
+              <thead>
+                <tr>
+                  <th className="col-threat">Threat</th>
+                  <th className="col-component">Affected file / flow</th>
+                  <th className="threat-report-severity-cell">Severity</th>
+                  <th className="col-desc">Impact &amp; Mitigation</th>
+                  <th className="col-controls">Regulatory controls</th>
+                  <th className="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {strideRows.length > 0 ? (
+                  strideRows.map((finding) => (
+                    <tr key={finding.id}>
+                      <td>
+                        <strong>{finding.category}</strong>
+                        {finding.title && finding.title !== finding.category && (
+                          <div className="threat-report-context">
+                            {finding.threatId ? `[${finding.threatId}] ` : ""}
+                            {finding.title}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {finding.file ? <code>{finding.file}</code> : null}
+                        {finding.file && finding.component ? " " : null}
+                        {finding.component && (
+                          <span className="threat-report-context">
+                            {finding.file ? `(${finding.component})` : finding.component}
+                          </span>
+                        )}
+                      </td>
+                      <td className="threat-report-severity-cell">
+                        <span className={`threat-report-severity ${finding.severityClass}`}>
+                          {finding.severity}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="threat-report-desc">
+                          {finding.description}
+                        </div>
+                        {finding.mitigation && (
+                          <div className="threat-report-context" style={{ marginTop: "4px" }}>
+                            {finding.mitigation}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <div className="threat-report-tags">
+                          {finding.references.map((ref) => (
+                            <span className="threat-report-tag" key={ref}>
+                              {ref}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="threat-report-action-cell">
+                        <button
+                          type="button"
+                          className="threat-report-action disabled"
+                          disabled
+                          title="Available only with a STRIDE report"
+                        >
+                          Mark as False Positive
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: "center", padding: "32px 16px", color: "var(--c-text-2, #71717a)" }}>
+                      STRIDE threat analysis is not available for this repository.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* 03 Privacy Risk Assessment (LINDDUN GO) */}

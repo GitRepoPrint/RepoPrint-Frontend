@@ -43,7 +43,8 @@ export function risksByNode(model: DfdModel, findings: Finding[]): NodeRisk[] {
         claimed.add(f.id);
         continue;
       }
-      if (f.framework === "LINDDUN") continue; // já vem com os nós certos: pelo nome podia ir parar a outro
+      // os dos motores no navegador já vêm com os nós certos: pelo nome podiam ir parar a outro
+      if (f.framework === "LINDDUN" || f.id.startsWith("stride-")) continue;
       const compLower = (f.component || "").toLowerCase();
       if (compLower && (compLower === nodeIdLower || compLower === nodeTitleLower)) {
         matched.push(f);

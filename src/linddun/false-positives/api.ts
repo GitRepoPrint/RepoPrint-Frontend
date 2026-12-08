@@ -11,8 +11,6 @@ export interface LinddunFalsePositive {
   reason: string | null;
 }
 
-export const REASON_MAX_LENGTH = 2000;
-
 const URL_PATH = "/api/backend/linddun/false-positives"; // pelo proxy de sessão: o browser nunca vê o token
 const UNREACHABLE = "Could not reach RepoPrint. Check your connection and try again.";
 const SERVER_ERROR = "RepoPrint had a problem with the false positives. Try again later.";

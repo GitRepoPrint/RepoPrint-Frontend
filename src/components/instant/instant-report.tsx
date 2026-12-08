@@ -3,27 +3,105 @@
 import { useRouter } from "next/navigation";
 import { RequestLog } from "@/components/dev/request-log";
 import { Icon } from "@/components/ui/icon";
+import type { IconName } from "@/components/ui/icon";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import type { InstantReport as Report } from "@/lib/api/types";
 import { LinddunResults } from "@/linddun/components/linddun-results";
 import type { UseLinddunResult } from "@/linddun";
+import { StrideResults } from "@/stride/components/stride-results";
+import type { UseStrideResult } from "@/stride";
 import { ActivityCard } from "./activity-card";
 import { UnavailableFrameworkCard, UnavailablePanel } from "./unavailable-card";
 
+type FrameworkCardProps = {
+  label: string;
+  icon: IconName;
+  tone: "red" | "orange";
+  bar: "stride" | "linddun";
+  status: UseLinddunResult["status"];
+  summary: { total_findings: number; by_category: Record<string, number> } | null;
+  analyzing: string;
+};
+
+/** O resumo de uma análise (STRIDE ou LINDDUN): total, as categorias com mais ameaças e o gráfico por categoria. */
+function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing }: FrameworkCardProps) {
+  if (!summary) {
+    if (status !== "loading") return <UnavailableFrameworkCard label={label} icon={icon} iconTone={tone} />;
+    return (
+      <section className="report-panel framework-card">
+        <div className="report-kpi-label">
+          <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span> {label}
+        </div>
+        <div className="report-kpi-value">... <small>Findings</small></div>
+        <div className="report-kpi-foot">{analyzing}</div>
+      </section>
+    );
+  }
+  const max = Math.max(1, ...Object.values(summary.by_category));
+  return (
+    <section className="report-panel framework-card">
+      <div className="report-kpi-label">
+        <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span> {label}
+      </div>
+      <div className="report-kpi-value">{summary.total_findings} <small>Findings</small></div>
+      <div className="report-kpi-foot">
+        {Object.entries(summary.by_category)
+          .filter(([, count]) => count > 0)
+          .slice(0, 3)
+          .map(([cat, count]) => (
+            <span key={cat} className="framework-card-tag">
+              <span className="framework-card-sep">·</span>
+              <span>{count} {cat}</span>
+            </span>
+          ))}
+      </div>
+
+      <details className="framework-card-more">
+        <summary aria-label={`${label}: show breakdown by category`}>
+          <span className="report-kpi-detail">Breakdown by category</span>
+          <span className="disclosure-pill"><span className="disclosure-icon"><Icon name="chevron" size={16} /></span></span>
+        </summary>
+        <ul className="category-chart-list">
+          {Object.entries(summary.by_category).map(([cat, count]) => (
+            <li key={cat} className={count === 0 ? "is-empty" : undefined}>
+              <span className="category-chart-label">{cat}</span>
+              <span className="category-chart-track" aria-hidden="true">
+                <span className={`category-chart-bar ${bar}`} style={{ width: `${(count / max) * 100}%` }} />
+              </span>
+              <span className="category-chart-count">{count}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
 export function InstantReport({
   report,
+  strideResult,
   linddunResult,
 }: {
   report: Report;
+  strideResult?: UseStrideResult;
   linddunResult?: UseLinddunResult;
 }) {
   const router = useRouter();
   const { authenticated } = useAuth();
 
+  const strideReport = strideResult?.report ?? null;
   const linddunReport = linddunResult?.report ?? null;
   const linddunStatus = linddunResult?.status ?? "idle";
+  // Os dois motores analisam o mesmo DFD (loadDfd): carregam e falham juntos
+  const status = strideReport || linddunReport ? "ready" : strideResult?.status === "loading" || linddunStatus === "loading" ? "loading" : strideResult?.status === "error" || linddunStatus === "error" ? "error" : "idle";
+  const error = strideResult?.error ?? linddunResult?.error;
+  const total = strideReport || linddunReport ? (strideReport?.summary.total_findings ?? 0) + (linddunReport?.summary.total_findings ?? 0) : null;
+  const retry = () => {
+    strideResult?.refetch();
+    linddunResult?.refetch();
+  };
 
   return (
     <section className="fingerprint-report" aria-labelledby="fingerprint-title">
@@ -45,57 +123,24 @@ export function InstantReport({
       </div>
 
       <div className="framework-cards">
-        <UnavailableFrameworkCard label="THREAT MODELING · STRIDE" icon="warning" iconTone="red" />
-        {linddunReport ? (
-          <section className="report-panel framework-card">
-            <div className="report-kpi-label">
-              <span className="report-kpi-icon orange"><Icon name="lock" size={17} /></span> PRIVACY · LINDDUN / GDPR
-            </div>
-            <div className="report-kpi-value">{linddunReport.summary.total_findings} <small>Findings</small></div>
-            <div className="report-kpi-foot">
-              {Object.entries(linddunReport.summary.by_category)
-                .filter(([, count]) => count > 0)
-                .slice(0, 3)
-                .map(([cat, count]) => (
-                  <span key={cat} className="framework-card-tag">
-                    <span className="framework-card-sep">·</span>
-                    <span>{count} {cat}</span>
-                  </span>
-                ))}
-            </div>
-
-            <details className="framework-card-more">
-              <summary aria-label="PRIVACY · LINDDUN / GDPR: show breakdown by category">
-                <span className="report-kpi-detail">Breakdown by category</span>
-                <span className="disclosure-pill"><span className="disclosure-icon"><Icon name="chevron" size={16} /></span></span>
-              </summary>
-              <ul className="category-chart-list">
-                {Object.entries(linddunReport.summary.by_category).map(([cat, count]) => {
-                  const max = Math.max(1, ...Object.values(linddunReport.summary.by_category));
-                  return (
-                    <li key={cat} className={count === 0 ? "is-empty" : undefined}>
-                      <span className="category-chart-label">{cat}</span>
-                      <span className="category-chart-track" aria-hidden="true">
-                        <span className="category-chart-bar linddun" style={{ width: `${(count / max) * 100}%` }} />
-                      </span>
-                      <span className="category-chart-count">{count}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          </section>
-        ) : linddunStatus === "loading" ? (
-          <section className="report-panel framework-card">
-            <div className="report-kpi-label">
-              <span className="report-kpi-icon orange"><Icon name="lock" size={17} /></span> PRIVACY · LINDDUN / GDPR
-            </div>
-            <div className="report-kpi-value">... <small>Findings</small></div>
-            <div className="report-kpi-foot">Analyzing privacy threats…</div>
-          </section>
-        ) : (
-          <UnavailableFrameworkCard label="PRIVACY · LINDDUN / GDPR" icon="lock" iconTone="orange" />
-        )}
+        <FrameworkCard
+          label="THREAT MODELING · STRIDE"
+          icon="warning"
+          tone="red"
+          bar="stride"
+          status={strideResult?.status ?? "idle"}
+          summary={strideReport?.summary ?? null}
+          analyzing="Analyzing security threats…"
+        />
+        <FrameworkCard
+          label="PRIVACY · LINDDUN / GDPR"
+          icon="lock"
+          tone="orange"
+          bar="linddun"
+          status={linddunStatus}
+          summary={linddunReport?.summary ?? null}
+          analyzing="Analyzing privacy threats…"
+        />
 
         <ActivityCard activity={report.activity} />
       </div>
@@ -118,23 +163,36 @@ export function InstantReport({
             <h3>Findings</h3>
           </div>
           <span className="findings-count">
-            {linddunReport ? `${String(linddunReport.summary.total_findings).padStart(2, "0")} FINDINGS` : "N/A FINDINGS"}
+            {total !== null ? `${String(total).padStart(2, "0")} FINDINGS` : "N/A FINDINGS"}
           </span>
         </div>
 
-        {linddunReport ? (
-          <LinddunResults report={linddunReport} />
-        ) : linddunStatus === "loading" ? (
+        {status === "ready" ? (
+          <>
+            {strideReport && (
+              <>
+                <span className="section-kicker">SECURITY · STRIDE</span>
+                <StrideResults report={strideReport} />
+              </>
+            )}
+            {linddunReport && (
+              <>
+                <span className="section-kicker">PRIVACY · LINDDUN GO</span>
+                <LinddunResults report={linddunReport} />
+              </>
+            )}
+          </>
+        ) : status === "loading" ? (
           <div className="repo-empty">
             <span className="analysis-spinner large" style={{ margin: "0 auto 12px" }} />
-            <strong>Analyzing privacy threats</strong>
-            <p>Evaluating LINDDUN GO rules for {report.repository}…</p>
+            <strong>Analyzing security and privacy threats</strong>
+            <p>Evaluating STRIDE and LINDDUN GO rules for {report.repository}…</p>
           </div>
-        ) : linddunStatus === "error" ? (
+        ) : status === "error" ? (
           <div className="repo-empty">
             <strong>Threat analysis unavailable</strong>
-            <p>{linddunResult?.error}</p>
-            <button type="button" className="button button-outline" style={{ marginTop: "12px" }} onClick={linddunResult?.refetch}>
+            <p>{error}</p>
+            <button type="button" className="button button-outline" style={{ marginTop: "12px" }} onClick={retry}>
               Retry analysis
             </button>
           </div>
