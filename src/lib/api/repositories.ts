@@ -137,6 +137,20 @@ export async function associateRepository(name: string, fetcher: Fetcher= fetch)
   return toSavedRepository(body);
 }
 
+export type StrideLinddunOutcome= "completed" | "failed";
+
+const REPORT_FAILED= "Could not save the progress of the threat analysis.";
+
+/** Avisa o backend de que o STRIDE e o LINDDUN correram (ou falharam) sobre o DFD atual. Devolve o progresso já atualizado. */
+export async function reportStrideLinddun(name: string, status: StrideLinddunOutcome, fetcher: Fetcher= fetch): Promise<AnalysisProgress> {
+  const init= { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repository: name, status }) };
+  const response= await request("/api/backend/repositories/analysis/stride_linddun", init, fetcher);
+  if (!response.ok) throw new ApiError(response.status === 401 ? SESSION_EXPIRED : REPORT_FAILED, response.status);
+  const body: unknown= await response.json().catch(() => null);
+  if (typeof body !== "object" || body === null || typeof (body as BackendAnalysis).stages !== "object") throw new ApiError(REPORT_FAILED, 502);
+  return toAnalysis(body as BackendAnalysis);
+}
+
 export function forgetLegacyRepositories() {
   try {
     localStorage.removeItem(LEGACY_STORAGE_KEY);
