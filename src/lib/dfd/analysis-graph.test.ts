@@ -29,10 +29,10 @@ describe("loadCodeDfd", () => {
   const detailGraph = { ...graph([process("src/api")], []), level: "detail" as const };
   const overview = vi.fn(async (): Promise<OverviewData> => ({ graph: overviewGraph, partial: false, fetchedAt: "", refreshAvailableAt: "", cached: true }));
 
-  it("junta o DFD da configuração com o do código, pedido ao endereço dado", async () => {
+  it("junta o DFD da configuração com o do código, pedido pela sessão", async () => {
     const detail = vi.fn(async () => detailGraph);
 
-    const result = await loadCodeDfd("octo/repo", "/api/backend", { overview, detail });
+    const result = await loadCodeDfd("octo/repo", { overview, detail });
 
     expect(overview).toHaveBeenCalledWith("octo", "repo");
     expect(detail).toHaveBeenCalledWith("octo", "repo", { backendUrl: "/api/backend" });
@@ -46,6 +46,6 @@ describe("loadCodeDfd", () => {
       throw new Error("needs the app");
     });
 
-    await expect(loadCodeDfd("octo/repo", "/api/backend", { overview, detail })).rejects.toThrow("needs the app");
+    await expect(loadCodeDfd("octo/repo", { overview, detail })).rejects.toThrow("needs the app");
   });
 });

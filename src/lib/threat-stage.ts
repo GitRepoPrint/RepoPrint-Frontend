@@ -7,9 +7,6 @@ import { reportStrideLinddun, type StrideLinddunOutcome } from "@/lib/api/reposi
 import type { AnalysisProgress, SavedRepository } from "@/lib/api/types";
 import { analyzeStride } from "@/stride/engine/engine";
 
-/** Pela sessão: o backend precisa dela para ler o código dos repositórios privados (token da App). */
-export const SESSION_BACKEND = "/api/backend";
-
 export type ThreatStageDeps = {
   load?: (repository: string) => Promise<DfdGraph>;
   stride?: (graph: DfdGraph) => unknown;
@@ -22,7 +19,7 @@ export type ThreatStageDeps = {
  * (a etapa fica "pending" até haver).
  */
 export async function runThreatStage(repository: string, deps: ThreatStageDeps = {}): Promise<StrideLinddunOutcome | null> {
-  const load = deps.load ?? ((name: string) => loadCodeDfd(name, SESSION_BACKEND));
+  const load = deps.load ?? loadCodeDfd;
   let graph: DfdGraph;
   try {
     graph = analyzable(await load(repository));
