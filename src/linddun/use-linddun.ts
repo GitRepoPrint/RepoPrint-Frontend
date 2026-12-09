@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorMessage } from "@/lib/api/errors";
+import { useOptionalAuth } from "@/lib/auth/auth-provider";
 import type { DfdGraph } from "@/lib/dfd/schema";
 import { analyzeLinddun } from "./engine/engine";
 import { analyzable, loadDfd } from "@/lib/dfd/analysis-graph";
@@ -24,20 +25,23 @@ export function useLinddun(repository: string, options: { code?: boolean; graph?
   const { code = false, graph: given } = options;
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const loads = repository !== "" && given === undefined;
-  const key = `${repository}|${code}|${attempt}`;
+  // Com sessão, os pedidos passam pelo proxy (repositórios privados); espera-se por ela para não os fazer sem
+  const auth = useOptionalAuth();
+  const signedIn = auth?.authenticated ?? false;
+  const loads = repository !== "" && given === undefined && (auth?.ready ?? true);
+  const key = `${repository}|${code}|${signedIn}|${attempt}`;
 
   useEffect(() => {
     if (!loads) return;
     let cancelled = false;
-    loadDfd(repository, code).then(
+    loadDfd(repository, code, signedIn).then(
       (graph) => !cancelled && setLoaded({ key, graph }),
       (error: unknown) => !cancelled && setLoaded({ key, error: errorMessage(error, "The privacy analysis failed. Please try again.") }),
     );
     return () => {
       cancelled = true;
     };
-  }, [loads, repository, code, key]);
+  }, [loads, repository, code, signedIn, key]);
 
   const current = loaded?.key === key ? loaded : null; // o de outro repositório não conta
   const graph = given === undefined ? current?.graph : given;

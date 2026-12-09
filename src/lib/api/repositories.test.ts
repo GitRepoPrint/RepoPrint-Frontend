@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./errors";
-import { associateErrorMessage, associateRepository, formatAdded, listRepositories, parseGithubRepository, repoFromSlug, repoSlug } from "./repositories";
+import { associateErrorMessage, associateRepository, formatAdded, listRepositories, parseGithubRepository, repoFromSlug, repoSlug, reportStrideLinddun } from "./repositories";
 
 const row= { id: "r1", name: "Octo/Repo", url: "https://github.com/octo/repo", provider: "github", is_private: true, default_branch: "main", created_at: "2026-11-15T10:30:00Z" };
 
@@ -117,6 +117,55 @@ describe("associateRepository", () => {
     const down= vi.fn(async () => { throw new TypeError("fetch failed"); });
 
     await expect(associateRepository("o/r", down)).rejects.toThrow("Could not reach RepoPrint");
+  });
+});
+
+describe("reportStrideLinddun", () => {
+  const done= { stages: { git: "completed", dfd: "completed", stride_linddun: "completed" }, last_analysis_at: "2026-12-08T10:00:00Z" };
+
+  it("puts the outcome through the session proxy and maps the new progress", async () => {
+    const fetcher= answer(200, done);
+
+    const result= await reportStrideLinddun("octo/repo", "completed", fetcher);
+
+    expect(fetcher).toHaveBeenCalledWith("/api/backend/repositories/analysis/stride_linddun", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repository: "octo/repo", status: "completed" }),
+    });
+    expect(result).toEqual({ stages: { git: "completed", dfd: "completed", stride_linddun: "completed" }, lastAnalysisAt: "2026-12-08T10:00:00Z" });
+  });
+
+  it("sends a failure too", async () => {
+    const fetcher= answer(200, { ...done, stages: { ...done.stages, stride_linddun: "failed" } });
+
+    const result= await reportStrideLinddun("octo/repo", "failed", fetcher);
+
+    const [, init]= fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ repository: "octo/repo", status: "failed" });
+    expect(result.stages.stride_linddun).toBe("failed");
+  });
+
+  it.each([
+    [404, "Could not save the progress of the threat analysis."],
+    [401, "Your session expired. Sign in again."],
+    [500, "Could not save the progress of the threat analysis."],
+  ])("rejects a %i answer", async (status, message) => {
+    const error= await reportStrideLinddun("octo/repo", "completed", answer(status, { detail: "x" })).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).message).toBe(message);
+    expect((error as ApiError).status).toBe(status);
+  });
+
+  it("rejects a success answer with the wrong shape", async () => {
+    await expect(reportStrideLinddun("octo/repo", "completed", answer(200, [1, 2]))).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("explains a network failure", async () => {
+    const fetcher= vi.fn(async () => { throw new TypeError("network"); });
+
+    await expect(reportStrideLinddun("octo/repo", "completed", fetcher)).rejects.toThrow("Could not reach RepoPrint");
   });
 });
 

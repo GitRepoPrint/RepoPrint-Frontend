@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, errorMessage } from "@/lib/api/errors";
+import { errorMessage } from "@/lib/api/errors";
 import type { SavedDfd } from "@/lib/api/history";
 import type { DfdModel } from "@/lib/api/types";
 import { useOptionalAuth } from "@/lib/auth/auth-provider";
 import { BACKEND_URL } from "@/lib/config";
 import { getDetail, peekDetail } from "@/lib/dfd/detail-cache";
-import { backendSource } from "@/lib/dfd/overview/backend-source";
-import { getOverview } from "@/lib/dfd/overview/get-overview";
+import { SESSION_BACKEND, overviewFor } from "@/lib/dfd/overview/session-overview";
 import { overviewView } from "@/lib/dfd/project";
 import type { DfdGraph } from "@/lib/dfd/schema";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
@@ -27,18 +26,11 @@ export type DetailState =
   | { status: "error"; message: string }
   | { status: "ready"; graph: DfdGraph };
 
-const overviewFor= (owner: string, repo: string, signedIn: boolean) =>
-  getOverview(owner, repo).catch((error: unknown) =>
-    signedIn && error instanceof ApiError && error.status === 404
-      ? getOverview(owner, repo, { backend: backendSource("/api/backend"), storage: null })
-      : Promise.reject(error),
-  );
-
 function useLiveRepositoryDfd(repository: string, enabled: boolean) {
   const auth= useOptionalAuth();
   const ready= auth?.ready ?? true;
   const signedIn= auth?.authenticated ?? false;
-  const detailBase= auth?.authenticated ? "/api/backend" : BACKEND_URL;
+  const detailBase= auth?.authenticated ? SESSION_BACKEND : BACKEND_URL;
   const [dfd, setDfd] = useState<RepositoryDfd>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [detail, setDetail] = useState<DetailState>(() => {
