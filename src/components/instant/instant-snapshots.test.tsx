@@ -48,7 +48,9 @@ describe("instant analysis markup", () => {
     expect(page).toContain("N/A FINDINGS");
     expect(page).not.toContain("Code Owners");
     expect(page).not.toContain("Grade");
-    expect(page.match(/Not available/g)?.length).toBe(2);
+    expect(page.match(/Not available/g)?.length).toBe(1);
+    expect(page).toContain("Inferring the architecture");
+    expect(page).not.toContain("there is no diagram to show");
   });
 
   it("shows the activity status, the commit count and the repository facts", () => {
