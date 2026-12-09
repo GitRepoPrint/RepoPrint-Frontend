@@ -32,7 +32,7 @@ function ProcessLabel({ node }: { node: DfdNodeData }) {
 /** Um título mais largo do que a forma é espremido até caber (um endereço como "maxcdn.bootstrapcdn.com" não se parte bem). */
 const fitTo = (title: string, width: number) => (title.length * 7.4 > width ? { textLength: width, lengthAdjust: "spacingAndGlyphs" as const } : {});
 
-function NodeShape({ node }: { node: DfdNodeData }) {
+export function NodeShape({ node }: { node: DfdNodeData }) {
   const { x, y } = node;
   if (node.kind === "external") {
     return (

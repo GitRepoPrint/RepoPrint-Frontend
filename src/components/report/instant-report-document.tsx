@@ -1,28 +1,39 @@
-import { formatHours, formatReportDate } from "@/lib/format";
+import { activityStatus } from "@/lib/activity-status";
+import { formatHours, formatReportDate, formatShortDate } from "@/lib/format";
 import { hygieneGradeWithoutOwners } from "@/lib/score";
 import type { InstantReport } from "@/lib/api/types";
-import { evidenceText } from "@/linddun/findings";
 import type { LinddunReport } from "@/linddun/engine/types";
-import { evidenceText as strideEvidenceText } from "@/stride/findings";
+import { repositoryLinddunFindings } from "@/linddun/findings";
 import type { StrideReport } from "@/stride/engine/types";
+import { repositoryStrideFindings } from "@/stride/findings";
+import { ReportDfdSection } from "./report-dfd";
+import type { ReportDfd } from "./report-dfd";
 import { ReportFooter, ReportHeader, ReportSection } from "./report-parts";
+import { LinddunReviewTable, LinddunThreatTable, StrideMitigations, StrideThreatTable } from "./report-tables";
 
 const NA = "Not available";
 
-/** Relatório formal da análise instantânea: integra dados de Git, STRIDE e LINDDUN GO. */
+/** Relatório formal da análise instantânea: integra dados de Git, DFD, STRIDE e LINDDUN GO. */
 export function InstantReportDocument({
   report,
   strideReport,
   linddunReport,
+  dfd,
 }: {
   report: InstantReport;
   strideReport?: StrideReport | null;
   linddunReport?: LinddunReport | null;
+  /** O DFD que os motores analisaram; sem ele a secção diz que não está disponível. */
+  dfd?: ReportDfd;
 }) {
   const date = formatReportDate(report.analyzedAt);
   const grade = hygieneGradeWithoutOwners({ prMergeHours: report.prMergeHours, commitsPerMonth: report.commitsPerMonth });
   const threats = linddunReport?.threats ?? [];
   const security = strideReport?.threats ?? [];
+  const findings = [...repositoryStrideFindings(strideReport), ...repositoryLinddunFindings(linddunReport)];
+  const { activity } = report;
+  // o mesmo que o cartão de atividade mostra (archived vem já no estado: não se pode perder)
+  const status = activity.status === "archived" ? "Archived" : activityStatus(false, activity.commitsLast90d).label;
 
   return (
     <main className="report-document hidden! print:block!" aria-labelledby="formal-report-title">
@@ -49,6 +60,10 @@ export function InstantReportDocument({
               <td>{linddunReport ? `${linddunReport.summary.total_findings} privacy threats detected (LINDDUN GO)` : NA}</td>
             </tr>
             <tr>
+              <th>Architecture (DFD)</th>
+              <td>{dfd?.status === "ready" ? `${dfd.total} components inferred` : NA}</td>
+            </tr>
+            <tr>
               <th>Git intelligence &amp; hygiene</th>
               <td>Grade {grade.total} · median PR merge time {formatHours(report.prMergeHours)} · {report.commitsPerMonth} commits / month</td>
             </tr>
@@ -56,69 +71,38 @@ export function InstantReportDocument({
         </table>
       </ReportSection>
 
-      <ReportSection number="02" title="Threat Modeling Findings (STRIDE)">
-        {security.length > 0 ? (
-          <table className="formal-table">
-            <thead>
-              <tr>
-                <th>Threat</th>
-                <th>Affected Component</th>
-                <th>Severity</th>
-                <th>Description &amp; Mitigation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {security.map((t, i) => (
-                <tr key={i}>
-                  <td><strong>[{t.threat_id}] {t.title}</strong></td>
-                  <td>{t.component_name}</td>
-                  <td>
-                    {t.severity} (likelihood {t.likelihood}, impact {t.impact}, {t.rating_source.id})
-                    {t.verification === "unverified" && " · control not verified"}
-                  </td>
-                  <td>{t.description} {t.evidence.slice(0, 5).map(strideEvidenceText).join("; ")} {t.mitigation}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p>{strideReport ? "No security threats detected automatically." : NA}</p>
+      <ReportSection number="02" title="Threat Modeling Findings (STRIDE)" className="formal-long">
+        {security.length > 0 ? <StrideThreatTable threats={security} /> : <p>{strideReport ? "No security threats detected automatically." : NA}</p>}
+      </ReportSection>
+
+      <ReportSection number="03" title="Privacy Risk Assessment (LINDDUN)" className="formal-long">
+        {threats.length > 0 ? <LinddunThreatTable threats={threats} /> : <p>{linddunReport ? "No privacy threats detected automatically." : NA}</p>}
+        {linddunReport && linddunReport.review.length > 0 && (
+          <>
+            <h3 className="formal-subheading">LINDDUN GO cards to review ({linddunReport.review.length})</h3>
+            <LinddunReviewTable review={linddunReport.review} />
+          </>
         )}
       </ReportSection>
 
-      <ReportSection number="03" title="Privacy Risk Assessment (LINDDUN)">
-        {threats.length > 0 ? (
-          <table className="formal-table">
-            <thead>
-              <tr>
-                <th>Threat / Card</th>
-                <th>Affected Component</th>
-                <th>Hotspot</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {threats.map((f, i) => (
-                <tr key={i}>
-                  <td><strong>[{f.threat_id}] {f.title}</strong></td>
-                  <td>{f.component_name}</td>
-                  <td>{f.hotspot}</td>
-                  <td>{f.description} {f.evidence.slice(0, 5).map(evidenceText).join("; ")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p>{linddunReport ? "No privacy threats detected automatically." : NA}</p>
-        )}
+      <ReportSection number="04" title="Inferred Architecture & Data Flow Diagram (DFD)" className="formal-dfd-section formal-long">
+        <ReportDfdSection dfd={dfd} findings={findings} />
       </ReportSection>
 
-      <ReportSection number="04" title="Inferred Architecture & Data Flow Diagram (DFD)" className="formal-dfd-section">
-        <p>{NA}</p>
+      <ReportSection number="05" title="Repository Activity (Git)">
+        <table className="formal-table">
+          <tbody>
+            <tr><th>Activity</th><td>{status} · {activity.commitsLast90d} commits in the last 90 days · {report.commitsPerMonth} commits / month</td></tr>
+            <tr><th>Last commit</th><td>{activity.lastCommitAt ? formatShortDate(activity.lastCommitAt) : NA}</td></tr>
+            <tr><th>Pull requests</th><td>Median merge time {formatHours(report.prMergeHours)} · {activity.facts.openIssuesAndPrs} open issues and pull requests</td></tr>
+            <tr><th>Repository</th><td>{activity.facts.stars} stars · {activity.facts.forks} forks · created {formatShortDate(activity.facts.createdAt)}</td></tr>
+            <tr><th>License</th><td>{activity.facts.license ?? NA}</td></tr>
+          </tbody>
+        </table>
       </ReportSection>
 
-      <ReportSection number="05" title="Recommended Mitigations" className="formal-mitigations">
-        <p>{NA}</p>
+      <ReportSection number="06" title="Recommended Mitigations" className="formal-mitigations formal-long">
+        {strideReport ? <StrideMitigations threats={security} /> : <p>{NA}</p>}
       </ReportSection>
 
       <ReportFooter date={date} />

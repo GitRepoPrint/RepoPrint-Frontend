@@ -95,7 +95,7 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean) {
   return { dfd, retry, detail, loadDetail, detailAvailable: detailBase !== null };
 }
 
-type RepositoryDfdHook= ReturnType<typeof useLiveRepositoryDfd>;
+export type RepositoryDfdHook= ReturnType<typeof useLiveRepositoryDfd>;
 
 /**
  * O que a página do repositório lê quando o diagrama é o de uma análise guardada: o overview, o código (se houve) e se a leitura ficou
@@ -122,11 +122,13 @@ export function frozenRepositoryDfd(saved: SavedDfd | null): RepositoryDfdHook {
  *
  * Se o backend de análise de código estiver configurado (NEXT_PUBLIC_BACKEND_URL), `loadDetail` pede-lhe o grafo ao nível
  * do código, para juntar ao anterior (ver combineGraphs).
+ * `enabled: false` não pede nada (um repositório de demonstração não está no GitHub).
  */
-export function useRepositoryDfd(repository: string): RepositoryDfdHook {
+export function useRepositoryDfd(repository: string, options: { enabled?: boolean } = {}): RepositoryDfdHook {
+  const { enabled = true } = options;
   const saved = useSavedAnalysis();
-  // O hook "vivo" corre sempre (as regras dos hooks), mas dentro de uma análise guardada não faz nenhum pedido
-  const live = useLiveRepositoryDfd(repository, saved === null);
+  // O hook "vivo" corre sempre (as regras dos hooks), mas dentro de uma análise guardada (ou com `enabled` a false) não faz nenhum pedido
+  const live = useLiveRepositoryDfd(repository, saved === null && enabled);
   const frozen = useMemo(() => (saved ? frozenRepositoryDfd(saved.dfd) : null), [saved]);
   return frozen ?? live;
 }

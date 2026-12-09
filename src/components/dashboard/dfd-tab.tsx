@@ -6,14 +6,10 @@ import { InstallAppButton } from "@/components/dfd/install-app-button";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { ProgressRing } from "@/components/ui/progress-ring";
-import { useRepositoryDfd } from "@/hooks/use-repository-dfd";
-import type { DetailState } from "@/hooks/use-repository-dfd";
+import type { DetailState, RepositoryDfdHook } from "@/hooks/use-repository-dfd";
 import { codeReadSummary } from "@/lib/dfd/code-read";
 import type { CodeStats } from "@/lib/dfd/code-read";
-import { combineGraphs } from "@/lib/dfd/combine";
-import { applyOverview, withoutAuxiliary } from "@/lib/dfd/focus";
-import { project } from "@/lib/dfd/project";
-import { graphToDfdModel } from "@/lib/dfd/to-model";
+import { initiallyOpen as openAtStart, previewGraph, previewModel } from "@/lib/dfd/preview";
 import { describeProgress } from "@/lib/progress";
 import { isDemoRepository } from "@/lib/api/repositories";
 import { risksByNode, SEVERITY_LABEL } from "@/lib/findings";
@@ -27,6 +23,8 @@ type DfdTabProps = {
   repository: string;
   /** O diagrama de demonstração: é o que se mostra nos repositórios de demonstração. */
   demoModel: DfdModel;
+  /** O DFD do repositório real (useRepositoryDfd). Quem mostra o dashboard carrega-o, porque o relatório em PDF também o usa. */
+  liveDfd?: RepositoryDfdHook;
   findings: Finding[];
   strideReport?: StrideReport | null;
   linddunReport?: LinddunReport | null;
@@ -36,31 +34,30 @@ type DfdTabProps = {
   onEdit: () => void;
 };
 
-export function DfdTab({ repository, demoModel, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit }: DfdTabProps) {
-  if (isDemoRepository(repository)) {
+export function DfdTab({ repository, demoModel, liveDfd, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit }: DfdTabProps) {
+  if (isDemoRepository(repository) || !liveDfd) {
     return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
   }
-  return <LiveDfdTab repository={repository} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
+  return <LiveDfdTab repository={repository} liveDfd={liveDfd} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
 }
 
-function LiveDfdTab({ repository, findings, strideReport, linddunReport, onOpenThreats, onEdit }: Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit">) {
-  const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(repository);
+type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit"> & { liveDfd: RepositoryDfdHook };
+
+function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onOpenThreats, onEdit }: LiveDfdTabProps) {
+  const { dfd, retry, detail, loadDetail, detailAvailable } = liveDfd;
   const [selected, setSelected] = useState<string | null>(null);
   // null = ainda não mexeu: aberto por defeito fica o "Application" (quando é só ele), para se ver o que tem dentro
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
 
   // Com a análise do código junta-se ao overview; sem ela, o overview é o que há. O que está aberto decide o que se vê.
   const overview = dfd.status === "ready" ? dfd.graph : null;
-  const initiallyOpen = useMemo<ReadonlySet<string>>(() => new Set(overview?.meta.fallback === "application" ? ["process:application"] : []), [overview]);
+  const initiallyOpen = useMemo<ReadonlySet<string>>(() => (overview ? openAtStart(overview) : new Set()), [overview]);
   const expanded = chosen ?? initiallyOpen;
   // A prévia é um resumo: sem testes, documentação nem exemplos (num repositório grande são a maior parte das pastas)
-  const graph = useMemo(() => (overview ? withoutAuxiliary(detail.status === "ready" ? combineGraphs(overview, detail.graph) : overview) : null), [overview, detail]);
-  const view = useMemo(() => (graph ? project(graph, { expanded }) : null), [graph, expanded]);
-  // A prévia mostra no máximo 10 componentes: o fluxo principal, ou menos se houver menos. As partes de um componente aberto têm
-  // prioridade, para abrir um componente mostrar o que tem dentro. Selecionar um componente não muda a prévia. Ver lib/dfd/focus.ts.
-  const boost = useMemo<ReadonlySet<string>>(() => new Set((graph?.nodes ?? []).filter((n) => n.parent && expanded.has(n.parent)).map((n) => n.id)), [graph, expanded]);
-  const focused = useMemo(() => (view ? applyOverview(view, { boost }) : null), [view, boost]);
-  const rawModel = useMemo(() => (focused ? graphToDfdModel(focused.view) : null), [focused]);
+  const graph = useMemo(() => (overview ? previewGraph(overview, detail.status === "ready" ? detail.graph : null) : null), [overview, detail]);
+  // Selecionar um componente não muda a prévia; abrir um muda (ver lib/dfd/preview.ts)
+  const focused = useMemo(() => (graph ? previewModel(graph, expanded) : null), [graph, expanded]);
+  const rawModel = focused?.model ?? null;
   const model = useMemo(() => {
     if (!rawModel) return null;
     const withStride = attachStrideFindingsToDfdModel(rawModel, strideReport, findings.filter((f) => f.framework === "STRIDE"));
@@ -83,7 +80,7 @@ function LiveDfdTab({ repository, findings, strideReport, linddunReport, onOpenT
     );
   }
 
-  if (!graph || !view || !model) return null;
+  if (!graph || !model) return null;
 
   // Sem compose nem Dockerfiles o overview é um só componente: enquanto se lê o código não há nada de útil para mostrar,
   // por isso mostra-se o avanço (e não um desenho de um nó que depois muda)
