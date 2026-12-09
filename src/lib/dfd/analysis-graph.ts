@@ -1,13 +1,21 @@
 // O DFD que os motores de ameaças (STRIDE e LINDDUN) analisam. Os dois pedem-no aqui, por isso no mesmo ecrã só se carrega uma vez.
 import { BACKEND_URL } from "@/lib/config";
 import { combineGraphs } from "./combine";
-import { getDetail } from "./detail-cache";
+import { forgetDetail, getDetail } from "./detail-cache";
 import { withoutAuxiliary } from "./focus";
+import { forgetOverview } from "./overview/get-overview";
 import type { OverviewData } from "./overview/get-overview";
 import { SESSION_BACKEND, overviewFor } from "./overview/session-overview";
 import type { DfdGraph } from "./schema";
 
 const pending = new Map<string, Promise<DfdGraph>>();
+
+/** Esquece o DFD guardado deste repositório (configuração e código), para a próxima leitura ir buscá-lo outra vez. */
+export function forgetDfd(repository: string): void {
+  const [owner, repo]= repository.split("/");
+  forgetOverview(owner, repo);
+  forgetDetail(owner, repo);
+}
 
 async function load(owner: string, repo: string, code: boolean, signedIn: boolean): Promise<DfdGraph> {
   const { graph } = await overviewFor(owner, repo, signedIn);

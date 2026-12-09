@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import type { KeyValueStorage } from "@/lib/github/activity-cache";
 import { OVERVIEW_TTL_MS, readOverviewCache } from "./cache";
-import { getOverview } from "./get-overview";
+import { forgetOverview, getOverview } from "./get-overview";
 
 const COMPOSE = "services:\n  api:\n    build: ./api\n  db:\n    image: postgres:16\n";
 
@@ -90,5 +90,21 @@ describe("the cache", () => {
   it("survives a storage that throws", () => {
     const hostile: KeyValueStorage = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); }, removeItem: () => { throw new Error("denied"); } };
     expect(readOverviewCache(hostile, "a", "b", 1)).toBeNull();
+  });
+});
+
+describe("forgetOverview", () => {
+  it("makes the next read fetch again", async () => {
+    const { fetcher, urls } = fakeGithub();
+    const storage= memoryStorage();
+    await getOverview("Acme", "Shop", { fetcher, storage, clock: () => 1000 });
+    const first= urls.length;
+
+    await getOverview("Acme", "Shop", { fetcher, storage, clock: () => 2000 });
+    expect(urls).toHaveLength(first);
+
+    forgetOverview("Acme", "Shop", storage);
+    await getOverview("Acme", "Shop", { fetcher, storage, clock: () => 3000 });
+    expect(urls.length).toBeGreaterThan(first);
   });
 });

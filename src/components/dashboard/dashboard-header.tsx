@@ -16,6 +16,8 @@ type DashboardHeaderProps = {
   onBack: () => void;
   /** Sem isto não há "Scan Now": uma análise guardada não tem nada para analisar outra vez. */
   onScan?: () => void;
+  /** Há uma análise a correr: o botão fica desligado até acabar. */
+  scanning?: boolean;
   /** O que diz o botão de voltar (onde vai depende de quem mostra o dashboard). */
   backLabel?: string;
   onExport: () => void;
@@ -34,7 +36,7 @@ export function DashboardHeader(p: DashboardHeaderProps) {
         <div className="dashboard-heading-actions">
           <div className="dashboard-action-buttons">
             <div className="scan-action">
-              {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan}><Icon name="spark" size={16} /> Scan Now</button>}
+              {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan} disabled={p.scanning} aria-busy={p.scanning || undefined}><Icon name="bolt" size={16} /> Scan Now</button>}
               <span className="scan-time">Last scanned {p.lastScanned}</span>
             </div>
             <button type="button" className="button button-outline export-report" onClick={p.onExport}>

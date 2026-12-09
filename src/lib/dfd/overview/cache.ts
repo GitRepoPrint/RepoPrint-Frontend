@@ -36,6 +36,14 @@ export function readOverviewCache(storage: KeyValueStorage, owner: string, repo:
   }
 }
 
+export function removeOverviewCache(storage: KeyValueStorage, owner: string, repo: string): void {
+  try {
+    storage.removeItem(keyFor(owner, repo));
+  } catch {
+    return;
+  }
+}
+
 export function writeOverviewCache(storage: KeyValueStorage, owner: string, repo: string, graph: DfdGraph, now: number): void {
   const entry: Entry = { version: VERSION, fetchedAt: now, graph };
   try {

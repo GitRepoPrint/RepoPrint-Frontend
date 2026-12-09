@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { AnalysisRecorder } from "@/components/history/analysis-recorder";
 import { SavedBanner } from "@/components/history/saved-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
@@ -14,6 +14,7 @@ import type { LinddunThreat } from "@/linddun";
 import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-false-positives";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { repoSlug } from "@/lib/api/repositories";
+import { forgetDfd } from "@/lib/dfd/analysis-graph";
 import { risksByNode } from "@/lib/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
@@ -101,6 +102,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const [savingTriage, setSavingTriage] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
   const [nodeId, setNodeId] = useState("");
+  const [scan, setScan]= useState(0);
+  const [refreshing, startRefresh]= useTransition();
 
   const closeTriage = useCallback(() => {
     setTriaged(null);
@@ -110,6 +113,21 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
 
   const base = saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`;
   const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}`;
+
+  const scanning= !isDemo && (refreshing || stride.status === "loading" || status === "loading");
+
+  function scanNow() {
+    if (isDemo) {
+      notify("This is a demo repository, so there is nothing to scan.");
+      return;
+    }
+    forgetDfd(analysis.repository);
+    stride.refetch();
+    refetch();
+    setScan((n) => n + 1);
+    startRefresh(() => router.refresh());
+    notify("Scanning the repository again.");
+  }
 
   function selectTab(next: Tab) {
     router.replace(`${pathname}?tab=${next}`, { scroll: false });
@@ -166,7 +184,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           historyHref={saved ? saved.historyHref : analysis.source === "git" ? `${base}/history` : undefined}
           onBack={() => router.push(saved ? saved.historyHref : "/repositories")}
           backLabel={saved ? "Back to the history" : undefined}
-          onScan={saved ? undefined : () => router.push(canvasUrl)}
+          onScan={saved ? undefined : scanNow}
+          scanning={scanning}
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
         />
 
@@ -259,6 +278,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                 <NotAvailableCard title="Inferred Architecture and Data Flow Diagram" reason="The diagram could not be built when this analysis was saved, so only the Git statistics were kept." />
               ) : (
                 <DfdTab
+                  key={scan}
                   repository={analysis.repository}
                   demoModel={effectiveAnalysis.dfd}
                   findings={effectiveFindings}

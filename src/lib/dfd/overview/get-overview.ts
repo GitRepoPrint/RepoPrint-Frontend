@@ -2,7 +2,7 @@ import type { Fetcher } from "@/lib/github/activity";
 import type { KeyValueStorage } from "@/lib/github/activity-cache";
 import type { DfdGraph } from "../schema";
 import type { OverviewBackend } from "./fetch";
-import { OVERVIEW_TTL_MS, readOverviewCache, writeOverviewCache } from "./cache";
+import { OVERVIEW_TTL_MS, readOverviewCache, removeOverviewCache, writeOverviewCache } from "./cache";
 import { analyzeOverview } from "./index";
 
 export interface OverviewData {
@@ -22,6 +22,10 @@ function browserStorage(): KeyValueStorage | null {
   } catch {
     return null;
   }
+}
+
+export function forgetOverview(owner: string, repo: string, storage: KeyValueStorage | null= browserStorage()): void {
+  if (storage) removeOverviewCache(storage, owner, repo);
 }
 
 const result = (graph: DfdGraph, partial: boolean, fetchedAt: number, cached: boolean): OverviewData => ({

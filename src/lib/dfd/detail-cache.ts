@@ -25,6 +25,10 @@ export function peekDetail(owner: string, repo: string, now = Date.now()): DfdGr
   return entry.graph;
 }
 
+export function forgetDetail(owner: string, repo: string) {
+  memory.delete(keyOf(owner, repo));
+}
+
 export function clearDetailCache() {
   memory.clear();
 }
