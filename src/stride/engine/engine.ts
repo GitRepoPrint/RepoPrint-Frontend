@@ -1,13 +1,28 @@
-// Motor STRIDE: avalia as regras do catálogo sobre um DFD, com um modelo defensivo (um controlo de segurança que não se
-// sabe se existe conta como ausente) e risco contextual (matriz OWASP: impacto da regra x exposição do componente).
+// Motor STRIDE: avalia as regras do catálogo sobre um DFD.
 //
-// É uma passagem função a função do motor Python que o backend tinha (app/engines/stride/defensive_stride_engine.py). Para
-// dar exatamente as mesmas respostas (ver golden.test.ts) imita a semântica do Python onde ela difere da de JavaScript: o
-// que é "verdadeiro" (uma lista vazia não é), `dict.get(chave, omissão)` (a omissão só conta se a chave não existir) e
-// `str(None)`. Os nomes das funções são os do Python em camelCase.
+// - Uma regra pergunta por um controlo que falta. Se o DFD diz que falta (ou o esquema de um URL o prova), a ameaça é
+//   "confirmed"; se o DFD não diz nada, a ameaça é a que o STRIDE-per-element manda considerar e fica "unverified".
+// - A severidade é a matriz da OWASP Risk Rating Methodology (likelihood x impacto), com os valores publicados da CAPEC do
+//   MITRE ou do OWASP API Security Top 10 que cada regra cita. Nada é medido aqui.
+//
+// Começou como uma passagem do motor Python do backend (app/engines/stride/defensive_stride_engine.py) e guarda a sua
+// semântica onde ela difere da de JavaScript: o que é "verdadeiro" (uma lista vazia não é), `dict.get(chave, omissão)` (a
+// omissão só conta se a chave não existir) e `str(None)`.
 import type { DfdGraph } from "@/lib/dfd/schema";
 import catalogData from "./catalog.json";
-import type { FindingType, Grade, Level, StrideCategory, StrideEvidence, StrideReport, StrideRule, StrideThreat, TargetType } from "./types";
+import type {
+  FindingType,
+  Grade,
+  Level,
+  RatingSource,
+  StrideCategory,
+  StrideEvidence,
+  StrideReport,
+  StrideRule,
+  StrideThreat,
+  TargetType,
+  Verification,
+} from "./types";
 
 export const catalog = catalogData as unknown as {
   version: string;
@@ -80,27 +95,71 @@ const dictOf = (v: unknown): Rec => (isDict(v) ? v : {});
 
 // --- o motor -----------------------------------------------------------------------------------------------------------
 
-const RISK_MATRIX: Record<string, Level> = {
-  "Critical|High": "Critical",
-  "Critical|Medium": "Critical",
-  "Critical|Low": "High",
-  "High|High": "High",
-  "High|Medium": "High",
-  "High|Low": "Medium",
-  "Medium|High": "High",
-  "Medium|Medium": "Medium",
-  "Medium|Low": "Low",
-  "Low|High": "Medium",
-  "Low|Medium": "Low",
+/**
+ * A matriz "Overall Risk Severity" da OWASP Risk Rating Methodology, chave `likelihood|impacto`. O "Note" (Low x Low) conta
+ * como Low: https://owasp.org/www-community/OWASP_Risk_Rating_Methodology
+ */
+const OWASP_RISK_MATRIX: Record<`${Grade}|${Grade}`, Level> = {
   "Low|Low": "Low",
+  "Medium|Low": "Low",
+  "High|Low": "Medium",
+  "Low|Medium": "Low",
+  "Medium|Medium": "Medium",
+  "High|Medium": "High",
+  "Low|High": "Medium",
+  "Medium|High": "High",
+  "High|High": "Critical",
 };
 
-const WEB_API_RULES = new Set(["STRIDE-S-01", "STRIDE-S-03", "STRIDE-S-05", "STRIDE-S-06", "STRIDE-D-01", "STRIDE-E-04", "STRIDE-E-05"]);
-const DAEMON_PROCESS_RULES = new Set(["STRIDE-E-01", "STRIDE-R-01", "STRIDE-D-01"]);
-const REMOTE_CLUSTER_DATASTORE_RULES = new Set(["STRIDE-D-04", "STRIDE-D-03"]);
-const NETWORK_RULES = new Set(["STRIDE-S-02", "STRIDE-T-01", "STRIDE-T-05", "STRIDE-I-01", "STRIDE-I-03", "STRIDE-D-02"]);
+export const owaspSeverity = (likelihood: Grade, impact: Grade): Level => OWASP_RISK_MATRIX[`${likelihood}|${impact}`];
+
+/** CAPEC Typical Severity (5 níveis) para o impacto da OWASP (3 níveis). */
+const CAPEC_IMPACT: Record<string, Grade> = { "Very High": "High", High: "High", Medium: "Medium", Low: "Low", "Very Low": "Low" };
+/** Os valores do OWASP API Top 10: Easy/Widespread/Severe = 3, Average/Common/Moderate = 2, Difficult/Minor = 1. */
+const API_SCORE: Record<string, number> = { Easy: 3, Widespread: 3, Severe: 3, Average: 2, Common: 2, Moderate: 2, Difficult: 1, Minor: 1 };
+/** Uma média na escala 1-3 para o nível mais próximo. */
+const gradeOf = (score: number): Grade => (score >= 2.5 ? "High" : score >= 1.5 ? "Medium" : "Low");
+
+/** A likelihood e o impacto dos valores publicados que a regra cita. */
+export function ratingOf(source: RatingSource): { likelihood: Grade; impact: Grade; text: string } {
+  if (source.kind === "capec") {
+    const likelihood = source.likelihood_of_attack;
+    const impact = CAPEC_IMPACT[source.typical_severity];
+    return {
+      likelihood,
+      impact,
+      text: `${source.id} (CAPEC ${source.version}): Likelihood Of Attack ${likelihood}, Typical Severity ${source.typical_severity} -> impact ${impact}`,
+    };
+  }
+  const likelihood = gradeOf((API_SCORE[source.exploitability] + API_SCORE[source.prevalence] + API_SCORE[source.detectability]) / 3);
+  const impact = gradeOf(API_SCORE[source.technical_impact]);
+  return {
+    likelihood,
+    impact,
+    text:
+      `OWASP ${source.id}: Exploitability ${source.exploitability}, Prevalence ${source.prevalence}, Detectability ${source.detectability}` +
+      ` -> likelihood ${likelihood}; Technical Impact ${source.technical_impact} -> impact ${impact}`,
+  };
+}
+
+/** Esquemas de URL que dizem, por si, se o canal é cifrado. Os outros (postgres, mysql...) não dizem: fica desconhecido. */
+const CLEARTEXT_SCHEMES = new Set(["http", "ws", "ftp", "telnet", "redis", "amqp"]);
+const ENCRYPTED_SCHEMES = new Set(["https", "wss", "ftps", "rediss", "amqps"]);
+
+const WEB_API_RULES = new Set(["STRIDE-S-01", "STRIDE-S-03", "STRIDE-D-01", "STRIDE-E-04", "STRIDE-E-05"]);
+/**
+ * As regras de injeção e de acesso indevido a recursos (injeção SQL/comandos/templates, SSRF, path traversal, execução de comandos):
+ * só há por onde um atacante lhes chegar se o processo recebe pedidos, por isso valem as mesmas condições das regras de API.
+ */
+const INPUT_RULES = new Set(["STRIDE-T-02", "STRIDE-I-07", "STRIDE-I-08", "STRIDE-E-03"]);
+/** Linguagens que descrevem configuração, não código: um processo feito só disto (nginx, supervisor, Dockerfile...) não corre lógica. */
+const CONFIG_LANGUAGES = new Set(["nginx", "dockerfile", "ini", "toml", "yaml", "json", "properties", "hcl", "make", "cmake"]);
+/** Pastas de migrações: correm uma vez, à mão, ao implantar; não são superfície de ataque em execução. */
+const MIGRATION_DIRS = new Set(["migrations", "alembic"]);
+/** Linguagens em que o programador gere a memória: só nestas faz sentido o buffer overflow da STRIDE-T-03. */
+const MEMORY_UNSAFE_LANGUAGES = new Set(["c", "cpp", "objc", "cuda", "asm", "zig"]);
+const NETWORK_RULES = new Set(["STRIDE-T-01", "STRIDE-I-01", "STRIDE-I-03"]);
 const TEST_INDICATORS = new Set(["tests", "__tests__", "test_apps", "type_check", ".devcontainer", "fixtures", "mock", "mocks"]);
-const AUTH_KEYWORDS = ["login", "authenticate", "require_login", "load_logged_in_user", "verify_password", "check_password", "jwt", "session_token"];
 /** As evidências que o backend aceita guardar com um falso positivo. */
 const MAX_EVIDENCE = 500;
 
@@ -136,14 +195,22 @@ function graphContext(elements: Rec[], flows: Rec[]): Context {
   return { elemById, inbound, outbound };
 }
 
-/** Testes, ambientes de desenvolvimento e ferramentas auxiliares. */
+/** As linguagens (em minúsculas) dos ficheiros que o processo contém, quando o DFD as diz (os nós lidos do código dizem). */
+function languagesOf(comp: Rec): string[] {
+  return Object.keys(dictOf(get(dictOf(get(comp, "extra", {})), "languages", {}))).map((l) => l.toLowerCase());
+}
+
+/** Testes, ambientes de desenvolvimento, migrações, configuração pura e ferramentas auxiliares. */
 function isAuxiliaryOrTest(comp: Rec): boolean {
   const path = str(or(get(comp, "path"), get(comp, "file_path"), "")).toLowerCase();
   const cid = str(or(get(comp, "id"), "")).toLowerCase();
   const name = str(or(get(comp, "name"), "")).toLowerCase();
+  // Um processo cujos ficheiros são todos configuração (nginx, supervisor, Dockerfile) não é código que corra: não tem ameaças próprias
+  const languages = languagesOf(comp);
+  if (languages.length > 0 && languages.every((l) => CONFIG_LANGUAGES.has(l))) return true;
   // Um id de arquitetura sem caminho (proc_1, proc_auth) fica
   if (!path) return cid.startsWith("test_") || name.startsWith("test ");
-  return pathParts(path).some((part) => TEST_INDICATORS.has(part));
+  return pathParts(path).some((part) => TEST_INDICATORS.has(part) || MIGRATION_DIRS.has(part));
 }
 
 function flowTouchesAuxiliary(flow: Rec, context: Context): boolean {
@@ -154,10 +221,13 @@ function flowTouchesAuxiliary(flow: Rec, context: Context): boolean {
 
 /** Há uma condição da regra que o elemento declara (com um valor): então avalia-se sempre. */
 function hasExplicitProp(conditions: Rec, props: Rec): boolean {
-  return Object.keys(conditions).some((k) => k !== "protocol" && k !== "trust_zone" && has(props, k) && !isNone(props[k]));
+  return Object.keys(conditions).some((k) => k !== "protocol" && has(props, k) && !isNone(props[k]));
 }
 
-/** As regras que fazem sentido para o papel e a superfície de ataque do elemento. */
+/**
+ * As regras que fazem sentido para o papel e a superfície de ataque do elemento. Só se usa o que o DFD traz (rotas,
+ * tráfego que entra, nome, caminho, tecnologia): sem pistas da superfície, a regra não se aplica.
+ */
 function appliesToElement(rule: StrideRule, elem: Rec, props: Rec, context: Context): boolean {
   const rid = rule.id ?? "";
   if (hasExplicitProp(conditionsOf(rule), props)) return true;
@@ -171,7 +241,7 @@ function appliesToElement(rule: StrideRule, elem: Rec, props: Rec, context: Cont
   const routeCount = get(extra, "route_count", routes.length);
   if (isTemplate && eq(routeCount, 0)) return false;
 
-  // O processo tem uma superfície web / API?
+  // O processo tem uma superfície web / API? Só contam as rotas lidas do código e o tráfego que entra de fora.
   const id = str(get(elem, "id", "")).toLowerCase();
   const name = str(get(elem, "name", "")).toLowerCase();
   const inbound = context.inbound.get(get(elem, "id")) ?? [];
@@ -181,18 +251,22 @@ function appliesToElement(rule: StrideRule, elem: Rec, props: Rec, context: Cont
       str(get(f, "label", "")).toLowerCase().includes("http") ||
       str(get(f, "label", "")).toLowerCase().includes("form"),
   );
-  const architectural = !has(extra, "files") && !path; // um DFD de arquitetura, sem ficheiros lidos
-  const hasApiSurface =
-    (typeof routeCount === "number" && routeCount > 0) || receivesExternalTraffic || id.includes("api") || name.includes("api") || name.includes("gateway") || architectural;
-  if (WEB_API_RULES.has(rid) && !hasApiSurface) return false;
+  const hasApiSurface = (typeof routeCount === "number" && routeCount > 0) || receivesExternalTraffic;
+  if ((WEB_API_RULES.has(rid) || INPUT_RULES.has(rid)) && !hasApiSurface) return false;
+
+  // O buffer overflow é de quem gere a memória à mão. Se o DFD diz as linguagens e nenhuma é dessas, a regra não se aplica
+  if (rid === "STRIDE-T-03") {
+    const languages = languagesOf(elem);
+    if (languages.length > 0 && !languages.some((l) => MEMORY_UNSAFE_LANGUAGES.has(l))) return false;
+  }
 
   const routeMentions = (word: string) => routes.some((r) => str(get(dictOf(r), "path", "")).toLowerCase().includes(word));
   if (rid === "STRIDE-T-07") {
-    const isWebhook = id.includes("webhook") || name.includes("webhook") || path.includes("webhook") || routeMentions("webhook") || architectural;
+    const isWebhook = id.includes("webhook") || name.includes("webhook") || path.includes("webhook") || routeMentions("webhook");
     if (!isWebhook) return false;
   }
   if (rid === "STRIDE-E-06") {
-    const isUpload = id.includes("upload") || name.includes("upload") || path.includes("upload") || routeMentions("upload") || architectural;
+    const isUpload = id.includes("upload") || name.includes("upload") || path.includes("upload") || routeMentions("upload");
     if (!isUpload) return false;
   }
   if (rid === "STRIDE-T-06") {
@@ -202,28 +276,9 @@ function appliesToElement(rule: StrideRule, elem: Rec, props: Rec, context: Cont
     const usesSerialization =
       ["celery", "redis", "pickle", "yaml", "serialize", "queue", "kafka", "rabbit"].some((k) => tech.includes(k)) ||
       ["queue", "celery", "worker", "serialization"].some((k) => tags.includes(k)) ||
-      ["celery", "pickle", "yaml", "serialize"].some((k) => via.some((v) => v.includes(k))) ||
-      architectural;
+      ["celery", "pickle", "yaml", "serialize"].some((k) => via.some((v) => v.includes(k)));
     if (!usesSerialization) return false;
   }
-
-  // Código de biblioteca ou framework (não um processo que corre sozinho)
-  const definitions = list(get(extra, "definitions", []));
-  const isLibrary =
-    (has(extra, "files") || path.startsWith("src/") || path.startsWith("lib/")) &&
-    eq(routeCount, 0) &&
-    !receivesExternalTraffic &&
-    !definitions.some((d) => str(d).toLowerCase().includes("main"));
-  if (isLibrary && DAEMON_PROCESS_RULES.has(rid)) return false;
-
-  // Base de dados local (num ficheiro) e não um cluster remoto
-  const tech = str(or(get(elem, "technology"), "")).toLowerCase();
-  const isEmbeddedDatastore =
-    ["sqlite", "file-storage", "local_file", "disk"].some((t) => tech.includes(t)) ||
-    [".db", ".sqlite", ".sqlite3"].some((ext) => path.endsWith(ext)) ||
-    id.includes("sqlite") ||
-    id.includes("file-storage");
-  if (isEmbeddedDatastore && REMOTE_CLUSTER_DATASTORE_RULES.has(rid)) return false;
 
   return true;
 }
@@ -264,35 +319,20 @@ function appliesToFlow(rule: StrideRule, flow: Rec, props: Rec, context: Context
     }
   }
 
-  // URLs em comentários e docstrings de uma biblioteca passiva
+  // URLs em comentários e docstrings de código lido (ficheiros sem rotas, sem clientes, sem main) e sem protocolo
   const srcExtra = dictOf(get(srcElem, "extra", {}));
-  const srcPath = str(or(get(srcElem, "file_path"), get(srcElem, "path"), srcId));
   const srcRouteCount = get(srcElem, "route_count", list(get(srcExtra, "routes", [])).length);
   const srcIsLibrary =
-    (has(srcExtra, "files") || srcPath.startsWith("src/") || srcPath.startsWith("lib/")) &&
+    has(srcExtra, "files") &&
     eq(srcRouteCount, 0) &&
     !(context.inbound.get(srcId) ?? []).some((f) => String(get(f, "source", "")).startsWith("external_entity:client")) &&
     !list(get(srcExtra, "definitions", [])).some((d) => str(d).toLowerCase().includes("main"));
   if (srcIsLibrary && tgtId.startsWith("external_entity:") && !truthy(protocol)) return false;
 
-  // mTLS: nem o navegador anónimo nem as CDN públicas
-  if (rid === "STRIDE-S-02") {
-    if (srcId === "external_entity:client" && ["submits form", "http requests"].includes(label)) return false;
-    const tgtName = str(or(get(tgtElem, "name"), tgtId)).toLowerCase();
-    const tgtTags = list(get(tgtElem, "tags", []));
-    const isPublicCdn =
-      ["unpkg", "jquery", "cdnjs", "jsdelivr", "googleapis", "gstatic", "cloudflare", "bootstrapcdn", "cdn."].some((cdn) => tgtName.includes(cdn)) ||
-      ["loads script", "loads stylesheet", "static_asset", "public_asset"].some((kw) => label.includes(kw)) ||
-      ["cdn", "public_asset", "static_resource"].some((t) => tgtTags.includes(t));
-    if (isPublicCdn) return false;
-  }
-
   if (hasExplicitProp(conditionsOf(rule), props)) return true;
 
   const isNetwork =
     !isNone(protocol) ||
-    get(flow, "is_network") === true ||
-    get(flow, "crosses_trust_boundary") === true ||
     srcId.startsWith("external_entity") ||
     tgtId.startsWith("external_entity") ||
     srcId.startsWith("data_store") ||
@@ -304,92 +344,59 @@ function appliesToFlow(rule: StrideRule, flow: Rec, props: Rec, context: Context
   return true;
 }
 
-/** As propriedades de um componente: `extra`, depois `properties`, depois os campos de topo; com a autenticação inferida do código. */
+/**
+ * As propriedades de um componente: `extra`, depois `properties`, depois os campos de topo. A única que se deduz é
+ * `is_encrypted`, do esquema do protocolo (http não é cifrado, https é); nada se deduz de nomes de funções ou ficheiros.
+ */
 function propertiesOf(component: Rec): Rec {
   const props: Rec = {};
   if (isDict(component.extra)) Object.assign(props, component.extra);
   if (isDict(component.properties)) Object.assign(props, component.properties);
   for (const [k, v] of Object.entries(component)) if (k !== "properties" && k !== "extra" && k !== "provenance") props[k] = v;
 
-  if (isNone(props.provides_authentication)) {
-    const defs = list(get(props, "definitions", [])).map((d) => str(d).toLowerCase());
-    const files = list(get(props, "files", [])).map((f) => str(f).toLowerCase());
-    const routePaths = list(get(props, "routes", [])).filter(isDict).map((r) => str(get(r, "path", "")).toLowerCase());
-    const hasAuthLogic =
-      defs.some((d) => AUTH_KEYWORDS.some((kw) => d.includes(kw))) ||
-      files.some((f) => ["/auth.", "/security.", "auth.py", "security.py"].some((kw) => f.includes(kw))) ||
-      routePaths.some((p) => ["/login", "/auth", "/register"].some((kw) => p.includes(kw)));
-    if (hasAuthLogic) props.provides_authentication = true;
+  if (isNone(props.is_encrypted) && typeof props.protocol === "string") {
+    const scheme = props.protocol.toLowerCase();
+    if (CLEARTEXT_SCHEMES.has(scheme)) props.is_encrypted = false;
+    else if (ENCRYPTED_SCHEMES.has(scheme)) props.is_encrypted = true;
   }
   return props;
 }
 
-/** As condições, num modelo defensivo: um controlo que não se sabe se existe (None) conta como ausente. */
-function matches(conditions: Rec, properties: Rec): boolean {
+/**
+ * As condições, num modelo defensivo: um controlo que não se sabe se existe (None) conta como ausente, mas a ameaça fica
+ * "unverified". Só é "confirmed" quando todas as condições batem com valores que o componente tem de facto.
+ */
+function matches(conditions: Rec, properties: Rec): Verification | null {
+  let verification: Verification = "confirmed";
   for (const [key, expected] of Object.entries(conditions)) {
     let actual = get(properties, key);
     if (isNone(actual)) {
-      if (expected === false) actual = false;
-      else if (expected === true) return false;
-      else if (Array.isArray(expected)) return false;
+      if (expected === false) {
+        actual = false;
+        verification = "unverified";
+      } else if (expected === true) return null;
+      else if (Array.isArray(expected)) return null;
     }
     if (Array.isArray(expected)) {
       if (typeof actual === "string") {
-        if (!expected.map((x) => str(x).toUpperCase()).includes(actual.toUpperCase())) return false;
+        if (!expected.map((x) => str(x).toUpperCase()).includes(actual.toUpperCase())) return null;
       } else if (Array.isArray(actual)) {
-        if (!expected.some((item) => actual.some((a) => eq(a, item)))) return false;
+        if (!expected.some((item) => actual.some((a) => eq(a, item)))) return null;
       } else if (!expected.some((item) => eq(actual, item))) {
-        return false;
+        return null;
       }
     } else if (!eq(actual, expected)) {
-      return false;
+      return null;
     }
   }
-  return true;
+  return verification;
 }
 
-/** A exposição (probabilidade) de um componente, pela topologia do DFD. */
-function exposureOf(component: Rec, isFlow: boolean, context: Context): [Grade, string] {
-  const hasFlows = [...context.inbound.values(), ...context.outbound.values()].some((flows) => flows.length > 0);
-  const isExternalEntity = (nodeId: unknown) => {
-    const nid = str(or(nodeId, ""));
-    if (nid.startsWith("external_entity")) return true;
-    return get(context.elemById.get(nid) ?? {}, "type") === "external_entity";
-  };
-  const touchesPerimeter = (flow: Rec) =>
-    propertiesOf(flow).crosses_trust_boundary === true || isExternalEntity(get(flow, "source")) || isExternalEntity(get(flow, "target"));
-
-  if (isFlow) {
-    if (touchesPerimeter(component)) return ["High", "Data flow crosses trust boundary or connects to an external entity"];
-    if (hasFlows) {
-      const props = propertiesOf(component);
-      if (props.is_network === true || truthy(props.protocol)) return ["Medium", "Internal network data flow without direct external boundary crossing"];
-      return ["Low", "Internal non-perimeter data flow without external entity exposure"];
-    }
-    return ["Medium", "Default exposure (no surrounding graph context)"];
-  }
-
-  const elemId = str(or(get(component, "id"), ""));
-  if (get(component, "type") === "external_entity" || elemId.startsWith("external_entity")) return ["High", "External entity sits on the untrusted perimeter"];
-
-  const around = [...(context.inbound.get(elemId) ?? []), ...(context.outbound.get(elemId) ?? [])];
-  if (around.some(touchesPerimeter)) return ["High", "Component directly exchanges data across a trust boundary or with an external entity"];
-
-  const props = propertiesOf(component);
-  if (["is_public", "exposes_api", "handles_http", "routes"].some((k) => truthy(get(props, k)))) return ["High", "Component exposes public/HTTP entrypoints"];
-
-  if (hasFlows) return ["Low", "Internal component with no direct external entity or trust boundary exposure"];
-  return ["Medium", "Isolated component without flow topology (baseline exposure)"];
-}
-
-/** O risco contextual, pela matriz OWASP: [final, base, exposição, justificação]. */
-function contextualRisk(rule: StrideRule, component: Rec, isFlow: boolean, context: Context): [Level, Level, Grade, string] {
-  const base = (rule.severity ?? "Medium") as Level;
-  const [exposure, reason] = exposureOf(component, isFlow, context);
-  const final = RISK_MATRIX[`${base}|${exposure}`] ?? base;
-  const refs = rule.references ?? [];
-  const refLabel = refs.length ? refs.slice(0, 2).join(", ") : rule.id;
-  return [final, base, exposure, `Base: ${base} (${refLabel}) | Exposure: ${exposure} (${reason}) -> ${final}`];
+/** O risco da regra, pela OWASP Risk Rating Methodology: likelihood x impacto, com os valores publicados que a regra cita. */
+function riskOf(rule: StrideRule): { severity: Level; likelihood: Grade; impact: Grade; rationale: string } {
+  const { likelihood, impact, text } = ratingOf(rule.rating_source);
+  const severity = owaspSeverity(likelihood, impact);
+  return { severity, likelihood, impact, rationale: `${text} | OWASP risk matrix: likelihood ${likelihood} x impact ${impact} -> ${severity}` };
 }
 
 /** As regras que dependem das rotas do processo: as rotas são a prova. */
@@ -425,8 +432,8 @@ function evidenceFor(rule: StrideRule, component: Rec): StrideEvidence[] {
   return distinct.slice(0, MAX_EVIDENCE);
 }
 
-function toThreat(rule: StrideRule, component: Rec, isFlow: boolean, context: Context): StrideThreat {
-  const [severity, baseSeverity, exposure, rationale] = contextualRisk(rule, component, isFlow, context);
+function toThreat(rule: StrideRule, component: Rec, isFlow: boolean, verification: Verification): StrideThreat {
+  const { severity, likelihood, impact, rationale } = riskOf(rule);
   const id = get(component, "id") as string;
   const name = get(component, "name", get(component, "id"));
   const filePath = truthy(get(component, "file_path")) ? get(component, "file_path") : truthy(get(component, "path")) ? get(component, "path") : null;
@@ -437,12 +444,14 @@ function toThreat(rule: StrideRule, component: Rec, isFlow: boolean, context: Co
     category: rule.category,
     stride_letter: rule.stride_letter ?? "",
     severity,
-    base_severity: baseSeverity,
-    exposure_level: exposure,
+    likelihood,
+    impact,
+    rating_source: rule.rating_source,
     risk_rationale: rationale,
+    verification,
     target_type: rule.applies_to,
     finding_type: (rule.finding_type ?? "vulnerability") as FindingType,
-    confidence: (rule.default_confidence ?? "High") as Grade,
+    confidence: verification === "confirmed" ? "High" : "Low",
     component_id: id,
     component_name: isNone(name) ? (id ?? "") : String(name),
     node_ids: [...new Set((isFlow ? [source, target] : [id]).filter((n): n is string => typeof n === "string" && n.length > 0))],
@@ -470,7 +479,7 @@ const count = <K extends string>(keys: readonly K[], threats: StrideThreat[], of
 
 /**
  * Análise STRIDE de um DFD: cada regra do catálogo sobre cada elemento (processo, depósito, entidade externa) e cada
- * ligação do seu tipo, com a severidade ajustada à exposição. Função pura: o mesmo DFD dá sempre o mesmo resultado.
+ * ligação do seu tipo, com a severidade da OWASP e a prova que o DFD dá. Função pura: o mesmo DFD dá sempre o mesmo resultado.
  */
 export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): StrideReport {
   const { filterAuxiliary = true, includeRecommendations = true, now = new Date() } = options;
@@ -484,7 +493,8 @@ export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): Str
     for (const rule of catalog.rules) {
       if (rule.applies_to !== get(elem, "type")) continue;
       if (!appliesToElement(rule, elem, props, context)) continue;
-      if (matches(conditionsOf(rule), props)) threats.push(toThreat(rule, elem, false, context));
+      const verification = matches(conditionsOf(rule), props);
+      if (verification) threats.push(toThreat(rule, elem, false, verification));
     }
   }
 
@@ -495,7 +505,8 @@ export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): Str
     for (const rule of catalog.rules) {
       if (rule.applies_to !== "data_flow") continue;
       if (!appliesToFlow(rule, flow, props, context)) continue;
-      if (matches(conditionsOf(rule), props)) threats.push(toThreat(rule, flow, true, context));
+      const verification = matches(conditionsOf(rule), props);
+      if (verification) threats.push(toThreat(rule, flow, true, verification));
     }
   }
 
@@ -519,6 +530,7 @@ export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): Str
       by_severity: count(["Critical", "High", "Medium", "Low"] as const, threats, (t) => t.severity),
       by_type: count(["vulnerability", "architectural_hardening"] as const, threats, (t) => t.finding_type),
       by_confidence: count(["High", "Medium", "Low"] as const, threats, (t) => t.confidence),
+      by_verification: count(["confirmed", "unverified"] as const, threats, (t) => t.verification),
     },
     threats: active,
     stride_matrix: matrix,

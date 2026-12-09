@@ -5,7 +5,7 @@ import type { StrideFalsePositive } from "@/stride/false-positives/api";
 import { catalog } from "@/stride/engine/engine";
 import { evidenceText, threatKey } from "@/stride/findings";
 import { STRIDE_CATEGORIES } from "@/stride/engine/types";
-import type { Level, StrideReport, StrideThreat } from "@/stride/engine/types";
+import type { Level, StrideReport, StrideThreat, Verification } from "@/stride/engine/types";
 
 type Props = {
   report: StrideReport;
@@ -17,10 +17,13 @@ type Props = {
 
 const muted = { color: "var(--c-text-2, #71717a)" };
 const LEVELS: Level[] = ["Critical", "High", "Medium", "Low"];
+const VERIFICATIONS: Verification[] = ["confirmed", "unverified"];
 
-/** Por categoria, pela ordem STRIDE; dentro de cada uma, as mais graves primeiro. */
-const byCategoryThenSeverity = (a: StrideThreat, b: StrideThreat) =>
-  STRIDE_CATEGORIES.indexOf(a.category) - STRIDE_CATEGORIES.indexOf(b.category) || LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity);
+/** As confirmadas primeiro; depois por categoria, pela ordem STRIDE; dentro de cada uma, as mais graves primeiro. */
+const byVerificationCategoryAndSeverity = (a: StrideThreat, b: StrideThreat) =>
+  VERIFICATIONS.indexOf(a.verification) - VERIFICATIONS.indexOf(b.verification) ||
+  STRIDE_CATEGORIES.indexOf(a.category) - STRIDE_CATEGORIES.indexOf(b.category) ||
+  LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity);
 
 const where = (t: StrideThreat) => t.file_path ?? (t.source && t.target ? `${t.source} → ${t.target}${t.protocol ? ` (${t.protocol})` : ""}` : null);
 
@@ -32,7 +35,8 @@ const searchText = (t: StrideThreat) =>
 
 /** Resultado da análise STRIDE: as ameaças detetadas, com o risco no contexto, mitigação e provas. */
 export function StrideResults({ report, falsePositives = new Map(), onTriage, onUndo }: Props) {
-  const active = report.threats.filter((t) => !falsePositives.has(threatKey(t))).sort(byCategoryThenSeverity);
+  const active = report.threats.filter((t) => !falsePositives.has(threatKey(t))).sort(byVerificationCategoryAndSeverity);
+  const unverified = active.filter((t) => t.verification === "unverified").length;
   const dismissed = report.threats.filter((t) => falsePositives.has(threatKey(t)));
   const search = useThreatSearch(active, searchText);
   const bySeverity = LEVELS.map((level) => [level, active.filter((t) => t.severity === level).length] as const).filter(([, n]) => n > 0);
@@ -57,7 +61,7 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
               <th className="col-component">Affected file / flow</th>
               <th className="threat-report-severity-cell">Severity</th>
               <th className="col-desc">Impact, Evidence &amp; Mitigation</th>
-              <th className="col-controls">Regulatory controls</th>
+              <th className="col-controls">References</th>
               {onTriage && <th className="col-actions">Actions</th>}
             </tr>
           </thead>
@@ -91,11 +95,15 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
                   </td>
                   <td className="threat-report-severity-cell">
                     <span className={`threat-report-severity ${t.severity.toLowerCase()}`}>{t.severity}</span>
-                    <div className="threat-report-context">{t.exposure_level} exposure</div>
+                    <div className="threat-report-context">Likelihood {t.likelihood} · Impact {t.impact}</div>
+                    {t.verification === "unverified" && <div className="threat-report-context"><strong>Control not verified</strong></div>}
                   </td>
                   <td>
                     <div className="threat-report-desc">{t.description}</div>
-                    <div className="threat-report-context" style={{ marginTop: "4px" }}>{t.risk_rationale}</div>
+                    <div className="threat-report-context" style={{ marginTop: "4px" }}>
+                      {t.risk_rationale}{" "}
+                      <a href={t.rating_source.url} target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>Source</a>
+                    </div>
                     {t.evidence.length > 0 && (
                       <ul style={{ margin: "4px 0 0", paddingLeft: "16px" }}>
                         {t.evidence.slice(0, 5).map((e) => <li key={evidenceText(e)}><code>{evidenceText(e)}</code></li>)}
@@ -141,7 +149,10 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
       )}
 
       <p style={{ ...muted, fontSize: "12px", marginTop: "16px" }}>
-        Rules: RepoPrint STRIDE catalog ({catalog.version}). Severity follows the OWASP risk matrix: the rule&apos;s severity weighed by how exposed the component is.
+        Rules: RepoPrint STRIDE catalog ({catalog.version}). Severity follows the OWASP Risk Rating Methodology (likelihood × impact), with the
+        values published by MITRE CAPEC or the OWASP API Security Top 10 for each rule. &quot;Control not verified&quot;: STRIDE asks to consider
+        this threat for this kind of component, but the diagram does not say whether the control exists; the severity is the one it would have
+        if confirmed.
       </p>
     </div>
   );
