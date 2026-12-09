@@ -147,6 +147,17 @@ const CLEARTEXT_SCHEMES = new Set(["http", "ws", "ftp", "telnet", "redis", "amqp
 const ENCRYPTED_SCHEMES = new Set(["https", "wss", "ftps", "rediss", "amqps"]);
 
 const WEB_API_RULES = new Set(["STRIDE-S-01", "STRIDE-S-03", "STRIDE-D-01", "STRIDE-E-04", "STRIDE-E-05"]);
+/**
+ * As regras de injeção e de acesso indevido a recursos (injeção SQL/comandos/templates, SSRF, path traversal, execução de comandos):
+ * só há por onde um atacante lhes chegar se o processo recebe pedidos, por isso valem as mesmas condições das regras de API.
+ */
+const INPUT_RULES = new Set(["STRIDE-T-02", "STRIDE-I-07", "STRIDE-I-08", "STRIDE-E-03"]);
+/** Linguagens que descrevem configuração, não código: um processo feito só disto (nginx, supervisor, Dockerfile...) não corre lógica. */
+const CONFIG_LANGUAGES = new Set(["nginx", "dockerfile", "ini", "toml", "yaml", "json", "properties", "hcl", "make", "cmake"]);
+/** Pastas de migrações: correm uma vez, à mão, ao implantar; não são superfície de ataque em execução. */
+const MIGRATION_DIRS = new Set(["migrations", "alembic"]);
+/** Linguagens em que o programador gere a memória: só nestas faz sentido o buffer overflow da STRIDE-T-03. */
+const MEMORY_UNSAFE_LANGUAGES = new Set(["c", "cpp", "objc", "cuda", "asm", "zig"]);
 const NETWORK_RULES = new Set(["STRIDE-T-01", "STRIDE-I-01", "STRIDE-I-03"]);
 const TEST_INDICATORS = new Set(["tests", "__tests__", "test_apps", "type_check", ".devcontainer", "fixtures", "mock", "mocks"]);
 /** As evidências que o backend aceita guardar com um falso positivo. */
@@ -184,14 +195,22 @@ function graphContext(elements: Rec[], flows: Rec[]): Context {
   return { elemById, inbound, outbound };
 }
 
-/** Testes, ambientes de desenvolvimento e ferramentas auxiliares. */
+/** As linguagens (em minúsculas) dos ficheiros que o processo contém, quando o DFD as diz (os nós lidos do código dizem). */
+function languagesOf(comp: Rec): string[] {
+  return Object.keys(dictOf(get(dictOf(get(comp, "extra", {})), "languages", {}))).map((l) => l.toLowerCase());
+}
+
+/** Testes, ambientes de desenvolvimento, migrações, configuração pura e ferramentas auxiliares. */
 function isAuxiliaryOrTest(comp: Rec): boolean {
   const path = str(or(get(comp, "path"), get(comp, "file_path"), "")).toLowerCase();
   const cid = str(or(get(comp, "id"), "")).toLowerCase();
   const name = str(or(get(comp, "name"), "")).toLowerCase();
+  // Um processo cujos ficheiros são todos configuração (nginx, supervisor, Dockerfile) não é código que corra: não tem ameaças próprias
+  const languages = languagesOf(comp);
+  if (languages.length > 0 && languages.every((l) => CONFIG_LANGUAGES.has(l))) return true;
   // Um id de arquitetura sem caminho (proc_1, proc_auth) fica
   if (!path) return cid.startsWith("test_") || name.startsWith("test ");
-  return pathParts(path).some((part) => TEST_INDICATORS.has(part));
+  return pathParts(path).some((part) => TEST_INDICATORS.has(part) || MIGRATION_DIRS.has(part));
 }
 
 function flowTouchesAuxiliary(flow: Rec, context: Context): boolean {
@@ -233,7 +252,13 @@ function appliesToElement(rule: StrideRule, elem: Rec, props: Rec, context: Cont
       str(get(f, "label", "")).toLowerCase().includes("form"),
   );
   const hasApiSurface = (typeof routeCount === "number" && routeCount > 0) || receivesExternalTraffic;
-  if (WEB_API_RULES.has(rid) && !hasApiSurface) return false;
+  if ((WEB_API_RULES.has(rid) || INPUT_RULES.has(rid)) && !hasApiSurface) return false;
+
+  // O buffer overflow é de quem gere a memória à mão. Se o DFD diz as linguagens e nenhuma é dessas, a regra não se aplica
+  if (rid === "STRIDE-T-03") {
+    const languages = languagesOf(elem);
+    if (languages.length > 0 && !languages.some((l) => MEMORY_UNSAFE_LANGUAGES.has(l))) return false;
+  }
 
   const routeMentions = (word: string) => routes.some((r) => str(get(dictOf(r), "path", "")).toLowerCase().includes(word));
   if (rid === "STRIDE-T-07") {

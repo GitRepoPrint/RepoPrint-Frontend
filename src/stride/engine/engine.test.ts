@@ -197,7 +197,35 @@ describe("o que o DFD não diz não se supõe", () => {
     const r = analyze({ nodes: [{ id: "process:api-gateway", kind: "process", name: "API Gateway", path: "gateway" }] });
     const ids = idsOf(r.threats, "process:api-gateway");
     for (const id of ["STRIDE-S-01", "STRIDE-S-03", "STRIDE-D-01", "STRIDE-E-04", "STRIDE-E-05"]) expect(ids).not.toContain(id);
-    expect(ids).toContain("STRIDE-T-02");
+    // Sem entrada de fora também não há por onde a injeção chegar (ver o teste das regras de injeção); o que não depende disso fica
+    expect(ids).toContain("STRIDE-I-05");
+  });
+
+  const INJECTION_RULES = ["STRIDE-T-02", "STRIDE-I-07", "STRIDE-I-08", "STRIDE-E-03"];
+
+  it("as regras de injeção precisam de uma entrada: um processo que não recebe pedidos não as tem", () => {
+    const quiet = analyze({ nodes: [{ id: "process:worker", kind: "process", name: "Worker", path: "worker", extra: { files: ["worker/run.py"] } }] });
+    for (const id of INJECTION_RULES) expect(idsOf(quiet.threats, "process:worker")).not.toContain(id);
+  });
+
+  it("com rotas, ou com tráfego a entrar de fora, as regras de injeção valem", () => {
+    const withRoutes = analyze({ nodes: [{ id: "process:app", kind: "process", name: "App", path: "app", extra: { route_count: 3 } }] });
+    expect(idsOf(withRoutes.threats, "process:app")).toEqual(expect.arrayContaining(INJECTION_RULES));
+    expect(idsOf(analyze(httpFlow(null)).threats, "process:web")).toEqual(expect.arrayContaining(INJECTION_RULES));
+  });
+
+  it("o que o próprio processo declara avalia-se mesmo sem entrada: um controlo em falta confirma a regra", () => {
+    const r = analyze({ nodes: [{ id: "process:job", kind: "process", name: "Job", extra: { sanitizes_input: false } }] });
+    expect(find(r.threats, "process:job", "STRIDE-T-02").verification).toBe("confirmed");
+  });
+
+  it("o buffer overflow (T-03) só vale em linguagens de memória manual quando o DFD diz as linguagens", () => {
+    const node = (id: string, languages: Rec | undefined) => ({ id, kind: "process", name: id, extra: { route_count: 1, ...(languages ? { languages } : {}) } });
+    const r = analyze({ nodes: [node("process:py", { python: 4 }), node("process:c", { c: 2, python: 1 }), node("process:cpp", { cpp: 3 }), node("process:unknown", undefined)] });
+    expect(idsOf(r.threats, "process:py")).not.toContain("STRIDE-T-03");
+    expect(idsOf(r.threats, "process:c")).toContain("STRIDE-T-03"); // basta uma linguagem de memória manual
+    expect(idsOf(r.threats, "process:cpp")).toContain("STRIDE-T-03");
+    expect(idsOf(r.threats, "process:unknown")).toContain("STRIDE-T-03"); // sem linguagens, não se supõe: fica como estava
   });
 
   it("o tráfego HTTP de uma entidade externa conta como superfície de API", () => {
@@ -289,6 +317,40 @@ describe("contexto do DFD", () => {
     });
     expect(r.stride_matrix).not.toHaveProperty("process:tests/test_api");
     expect(r.stride_matrix).toHaveProperty("process:src/api");
+  });
+
+  it("um processo que só tem configuração (nginx, supervisor, Dockerfile) não corre código e não tem ameaças", () => {
+    const r = analyze({
+      nodes: [
+        { id: "process:deployment/supervisor", kind: "process", name: "supervisor", path: "deployment/supervisor", extra: { languages: { nginx: 2 } } },
+        { id: "process:.", kind: "process", name: "app", path: ".", extra: { languages: { bash: 1, python: 3 }, route_count: 1 } },
+      ],
+    });
+    expect(r.stride_matrix).not.toHaveProperty("process:deployment/supervisor");
+    expect(r.stride_matrix).toHaveProperty("process:."); // um processo com configuração e código fica
+  });
+
+  it("as migrações ficam de fora, e as ligações delas também", () => {
+    const r = analyze({
+      nodes: [
+        { id: "process:migrations/versions", kind: "process", name: "versions", path: "migrations/versions", extra: { languages: { python: 9 } } },
+        { id: "process:app", kind: "process", name: "App", path: "app", extra: { route_count: 2 } },
+        { id: "data_store:sql-database", kind: "data_store", name: "SQL database" },
+      ],
+      edges: [
+        { id: "m", source: "process:migrations/versions", target: "data_store:sql-database", label: "reads/writes" },
+        { id: "a", source: "process:app", target: "data_store:sql-database", label: "reads/writes" },
+      ],
+    });
+    expect(r.stride_matrix).not.toHaveProperty("process:migrations/versions");
+    expect(r.threats.some((t) => t.component_id === "m")).toBe(false);
+    expect(r.threats.some((t) => t.component_id === "a")).toBe(true);
+  });
+
+  it("com filterAuxiliary desligado, a configuração e as migrações voltam a analisar-se", () => {
+    const nodes = [{ id: "process:migrations", kind: "process", name: "migrations", path: "migrations", extra: { languages: { python: 1 } } }];
+    expect(analyze({ nodes }).stride_matrix).not.toHaveProperty("process:migrations");
+    expect(analyze({ nodes }, { filterAuxiliary: false }).stride_matrix).toHaveProperty("process:migrations");
   });
 
   it("o acesso a um SQLite local não é tráfego de rede, mas o SQLite tem a da cifra em repouso", () => {
