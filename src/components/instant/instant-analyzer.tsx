@@ -1,16 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { InstantReportDocument } from "@/components/report/instant-report-document";
+import { reportDfdFromGraph } from "@/components/report/report-dfd";
+import type { ReportDfd } from "@/components/report/report-dfd";
 import { useToast } from "@/components/ui/toast";
+import { useAnalysisDfd } from "@/hooks/use-analysis-dfd";
 import { cachedMessage } from "@/lib/activity-notes";
 import { errorMessage } from "@/lib/api/errors";
 import { analyzeInstant } from "@/lib/api/instant";
 import { parseGithubRepository } from "@/lib/api/repositories";
 import type { InstantReport as Report } from "@/lib/api/types";
-import { useLinddun } from "@/linddun";
-import { useStride } from "@/stride";
+import { repositoryLinddunFindings, useLinddun } from "@/linddun";
+import { repositoryStrideFindings, useStride } from "@/stride";
 import { InstantForm } from "./instant-form";
 import { InstantReport } from "./instant-report";
 
@@ -26,6 +29,15 @@ export function InstantAnalyzer({ children }: { children: ReactNode }) {
   // sobre o DFD do code-to-dfd, como com login
   const stride = useStride(state.status === "done" ? state.report.repository : "", { code: true });
   const linddun = useLinddun(state.status === "done" ? state.report.repository : "", { code: true });
+  // O mesmo DFD que os motores analisaram (loadDfd partilha os pedidos), para o relatório em PDF
+  const analysisDfd = useAnalysisDfd(state.status === "done" ? state.report.repository : "");
+  const reportDfd = useMemo<ReportDfd | undefined>(() => {
+    if (analysisDfd.status === "idle") return undefined;
+    if (analysisDfd.status === "loading") return { status: "loading" };
+    if (analysisDfd.status === "error" || !analysisDfd.graph) return { status: "error", message: analysisDfd.error ?? "The diagram could not be inferred." };
+    const findings = [...repositoryStrideFindings(stride.report), ...repositoryLinddunFindings(linddun.report)];
+    return reportDfdFromGraph(analysisDfd.graph, { strideReport: stride.report, linddunReport: linddun.report, findings });
+  }, [analysisDfd.status, analysisDfd.graph, analysisDfd.error, stride.report, linddun.report]);
 
   async function run(input: string) {
     const trimmed = input.trim();
@@ -73,7 +85,7 @@ export function InstantAnalyzer({ children }: { children: ReactNode }) {
       </main>
 
       {/* Escondido no ecrã e mostrado só na impressão (classes Tailwind dentro do próprio componente) */}
-      {state.status === "done" && <InstantReportDocument report={state.report} strideReport={stride.report} linddunReport={linddun.report} />}
+      {state.status === "done" && <InstantReportDocument report={state.report} strideReport={stride.report} linddunReport={linddun.report} dfd={reportDfd} />}
     </>
   );
 }

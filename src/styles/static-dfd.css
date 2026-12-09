@@ -122,3 +122,78 @@
   border-right: 1px solid #52525b;
   transform: rotate(45deg);
 }
+
+/* DFD inferido de um repositório real, no relatório formal: o desenho do dashboard, a preto e branco, com a severidade no contorno */
+.formal-live-dfd {
+  width: 100%;
+  padding: 12px 4px 4px;
+  border: 1px solid #e4e4e7;
+  background: #fff;
+  margin-bottom: 14px;
+}
+
+.formal-live-dfd svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 150mm;
+  overflow: visible;
+}
+
+.report-document .formal-live-dfd .dfd-node {
+  cursor: default;
+}
+
+.report-document .formal-live-dfd g.dfd-node > :is(rect, circle, path, ellipse) {
+  fill: #fafafa;
+  stroke: #52525b;
+  stroke-width: 1.5;
+}
+
+.report-document .formal-live-dfd g.dfd-node-process > circle {
+  fill: #fff;
+}
+
+.report-document .formal-live-dfd .dfd-node.risk-high > :is(rect, circle, path, ellipse) {
+  stroke: #b91c1c;
+  stroke-width: 2.5;
+}
+
+.report-document .formal-live-dfd .dfd-node.risk-medium > :is(rect, circle, path, ellipse) {
+  stroke: #a16207;
+  stroke-width: 2.5;
+}
+
+.report-document .formal-live-dfd .dfd-node.risk-low > :is(rect, circle, path, ellipse) {
+  stroke: #15803d;
+  stroke-width: 2;
+}
+
+.report-document .formal-live-dfd .dfd-node-title {
+  fill: #18181b;
+}
+
+.report-document .formal-live-dfd .dfd-node-type {
+  fill: #71717a;
+}
+
+.report-document .formal-live-dfd .dfd-flow-link,
+.report-document .formal-live-dfd .dfd-contain-link {
+  stroke: #52525b;
+}
+
+.report-document .formal-live-dfd .formal-dfd-badge circle {
+  fill: #18181b;
+  stroke: none;
+}
+
+.report-document .formal-live-dfd .formal-dfd-badge text {
+  fill: #fff;
+  font:
+    700 10px "DM Sans",
+    sans-serif;
+}
+
+.formal-dfd-legend .legend-risk {
+  border: 2px solid #b91c1c;
+}
