@@ -45,7 +45,8 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
     <div className="threat-report-view">
       <div className="threat-report-toolbar">
         <p style={{ ...muted, margin: 0 }}>
-          {active.length} detected{bySeverity.length > 0 && ` (${bySeverity.map(([level, n]) => `${n} ${level.toLowerCase()}`).join(", ")})`}.{" "}
+          {active.length} detected{bySeverity.length > 0 && ` (${bySeverity.map(([level, n]) => `${n} ${level.toLowerCase()}`).join(", ")})`}
+          {unverified > 0 && `, ${active.length - unverified} confirmed and ${unverified} with the control not verified`}.{" "}
           {report.scope === "code"
             ? "Based on the source code and configuration."
             : "Configuration only: quick analysis based on configuration files, threats that only show in the code are not detected."}

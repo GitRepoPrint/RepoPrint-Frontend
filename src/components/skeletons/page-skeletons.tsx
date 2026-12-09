@@ -98,7 +98,7 @@ export function RepositoriesSkeleton() {
 // Dashboard de um repositório (components/dashboard/*)
 
 const TABS = [
-  { id: "threats", label: "Threat Modeling & Architectural Posture" },
+  { id: "threats", label: "Threat Modeling" },
   { id: "dfd", label: "Inferred Architecture & Data Flow Diagram" },
   { id: "team", label: "Team Dynamics & Repository Hygiene" },
 ] as const;

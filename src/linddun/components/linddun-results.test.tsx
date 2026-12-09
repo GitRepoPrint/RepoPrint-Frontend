@@ -26,10 +26,19 @@ describe("LINDDUN de um repositório real", () => {
     expect(render(null)).toContain("LINDDUN privacy analysis is not available");
   });
 
-  it("sem ameaças diz que nada foi detetado, e mostra as cartas para rever", () => {
+  it("sem ameaças nem pistas diz que nada foi detetado, e não lista as cartas sem pistas", () => {
     const html = render(analyzeLinddun(webApp("GET /")));
     expect(html).toContain("No privacy threats detected automatically");
-    expect(html).toContain("Cards to review (33)");
+    expect(html).not.toContain("[L2]");
+    expect(html).not.toContain("Needs review</span>");
+  });
+
+  it("as cartas com pistas entram na tabela, ao lado das ameaças, marcadas para rever", () => {
+    const html = renderToStaticMarkup(<LinddunResults report={analyzeLinddun(webApp("POST /users"))} onTriage={noop} />);
+    expect(html).not.toContain("need review (evidence found)");
+    expect(html.match(/threat-report-status detected/g)).toHaveLength(3);
+    expect(html.match(/threat-report-status review/g)).toHaveLength(2); // 5 por página: as 3 detetadas vêm primeiro
+    expect(html).toContain("Signals found in the repository");
   });
 
   it("mostra as ameaças com as provas e a atribuição das cartas", () => {
@@ -44,7 +53,7 @@ describe("LINDDUN de um repositório real", () => {
     const [t] = report.threats;
     const mark = { id: "1", threat_id: t.threat_id, component_id: t.component_id, reason: "only public data" };
     const html = renderToStaticMarkup(<LinddunResults report={report} falsePositives={new Map([[threatKey(t), mark]])} onTriage={noop} onUndo={noop} />);
-    expect(html).toContain("0 detected");
+    expect(html).not.toContain("threat-report-status detected");
     expect(html).toContain("Marked as false positive (1)");
     expect(html).toContain("only public data");
   });

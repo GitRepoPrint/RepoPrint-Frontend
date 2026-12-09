@@ -8,6 +8,7 @@ import { getDetail, peekDetail } from "@/lib/dfd/detail-cache";
 import { SESSION_BACKEND, overviewFor } from "@/lib/dfd/overview/session-overview";
 import { overviewView } from "@/lib/dfd/project";
 import type { DfdGraph } from "@/lib/dfd/schema";
+import { scopeSuffix } from "@/lib/dfd/scope";
 import type { DfdScope } from "@/lib/dfd/scope";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { overallFraction, rising } from "@/lib/progress";
@@ -41,6 +42,14 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean, scope?: DfdS
   });
   const alive = useRef(true);
 
+  const scopeKey = `${repository}${scopeSuffix(scope)}`;
+  const [seenScope, setSeenScope] = useState(scopeKey);
+  if (seenScope !== scopeKey) {
+    setSeenScope(scopeKey);
+    setDfd({ status: "loading" });
+    setDetail({ status: "idle" });
+  }
+
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -71,7 +80,9 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean, scope?: DfdS
         setDfd({ status: "ready", model: graphToDfdModel(overviewView(data.graph)), graph: data.graph, partial: data.partial, cached: data.cached, fetchedAt: data.fetchedAt });
         // Sem compose, Dockerfiles nem manifestos de serviços a configuração quase nada diz (um só componente): o que
         // mostra a arquitetura é o código, por isso pede-se já, em vez de esperar que o utilizador carregue no botão.
-        if (data.graph.meta.fallback === "application" && !peekDetail(owner, repo, Date.now(), scope)) startDetail(owner, repo);
+        const hit = peekDetail(owner, repo, Date.now(), scope);
+        if (hit) setDetail((current) => (current.status === "idle" ? { status: "ready", graph: hit } : current));
+        else if (data.graph.meta.fallback === "application") startDetail(owner, repo);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -85,6 +96,7 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean, scope?: DfdS
 
   const retry = useCallback(() => {
     setDfd({ status: "loading" });
+    setDetail({ status: "idle" });
     setAttempt((n) => n + 1);
   }, []);
 
@@ -96,7 +108,7 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean, scope?: DfdS
   return { dfd, retry, detail, loadDetail, detailAvailable: detailBase !== null };
 }
 
-type RepositoryDfdHook= ReturnType<typeof useLiveRepositoryDfd>;
+export type RepositoryDfdHook= ReturnType<typeof useLiveRepositoryDfd>;
 
 /**
  * O que a página do repositório lê quando o diagrama é o de uma análise guardada: o overview, o código (se houve) e se a leitura ficou
@@ -123,11 +135,13 @@ export function frozenRepositoryDfd(saved: SavedDfd | null): RepositoryDfdHook {
  *
  * Se o backend de análise de código estiver configurado (NEXT_PUBLIC_BACKEND_URL), `loadDetail` pede-lhe o grafo ao nível
  * do código, para juntar ao anterior (ver combineGraphs).
+ * `enabled: false` não pede nada (um repositório de demonstração não está no GitHub).
  */
-export function useRepositoryDfd(repository: string, scope?: DfdScope): RepositoryDfdHook {
+export function useRepositoryDfd(repository: string, options: { enabled?: boolean; scope?: DfdScope } = {}): RepositoryDfdHook {
+  const { enabled = true, scope } = options;
   const saved = useSavedAnalysis();
-  // O hook "vivo" corre sempre (as regras dos hooks), mas dentro de uma análise guardada não faz nenhum pedido
-  const live = useLiveRepositoryDfd(repository, saved === null, scope);
+  // O hook "vivo" corre sempre (as regras dos hooks), mas dentro de uma análise guardada (ou com `enabled` a false) não faz nenhum pedido
+  const live = useLiveRepositoryDfd(repository, saved === null && enabled, scope);
   const frozen = useMemo(() => (saved ? frozenRepositoryDfd(saved.dfd) : null), [saved]);
   return frozen ?? live;
 }

@@ -116,21 +116,6 @@
   line-height: 1.35;
 }
 
-.threat-report-summary {
-  margin: 0 0 20px;
-  padding: 16px;
-  border: 1px solid #e4e4e7a6;
-  border-radius: 8px;
-  background: #fafafa;
-}
-
-.threat-report-summary p {
-  margin: 0;
-  color: #3f3f46;
-  font-size: 14px;
-  line-height: 1.65;
-}
-
 .threat-report-score {
   display: inline-flex;
   align-items: center;
@@ -566,7 +551,130 @@
   cursor: not-allowed;
 }
 
-.theme-dark .threat-report-search {
+.threat-report-toolbar-controls {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.threat-report-toolbar-controls .threat-report-search {
+  flex: 0 0 auto;
+  width: 260px;
+}
+
+@media (max-width: 720px) {
+  .threat-report-toolbar-controls {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+
+  .threat-report-toolbar-controls .threat-report-search {
+    width: 100%;
+  }
+}
+
+.threat-report-filter {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.threat-report-filter button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #71717a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.threat-report-filter button span {
+  margin-left: 3px;
+  opacity: 0.7;
+}
+
+.threat-report-filter button.active {
+  background: #fff;
+  color: #18181b;
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.08);
+}
+
+.threat-report-status {
+  display: block;
+  width: fit-content;
+  margin-bottom: 5px;
+  padding: 1px 7px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.threat-report-status.detected {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.threat-report-status.review {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.threat-report-questions {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.threat-report-questions summary {
+  color: #6d28d9;
+  cursor: pointer;
+}
+
+.threat-report-questions ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+
+.theme-dark .threat-report-filter {
+  border-color: #3f3f46;
+  background: #18181b;
+}
+
+.theme-dark .threat-report-filter button {
+  color: #a1a1aa;
+}
+
+.theme-dark .threat-report-filter button.active {
+  background: #3f3f46;
+  color: #fff;
+}
+
+.theme-dark .threat-report-status.detected {
+  border-color: #9f1239;
+  background: #4c0519;
+  color: #fda4af;
+}
+
+.theme-dark .threat-report-status.review {
+  border-color: #92400e;
+  background: #451a03;
+  color: #fcd34d;
+}
+
+.theme-dark .threat-report-questions summary,
+.theme-dark .theme-dark .theme-dark .threat-report-search {
   border-color: #3f3f46;
   background: #18181b;
   color: #a1a1aa;
@@ -608,15 +716,6 @@
 
 .theme-dark .threat-report-view .formal-section-title h2 {
   color: #f4f4f5;
-}
-
-.theme-dark .threat-report-summary {
-  border-color: #3f3f46;
-  background: #18181b;
-}
-
-.theme-dark .threat-report-summary p {
-  color: #d4d4d8;
 }
 
 .theme-dark .threat-report-score {

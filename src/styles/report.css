@@ -300,3 +300,31 @@
     text-decoration: none;
   }
 }
+
+.formal-subheading {
+  margin: 18px 0 8px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 13px;
+  color: #18181b;
+}
+
+.formal-long > p {
+  margin: 0 0 10px;
+  color: #3f3f46;
+}
+
+@media print {
+  /* uma tabela de ameaças passa de uma página: deixa-se partir, em vez de empurrar a secção toda para a página seguinte */
+  .formal-report-section.formal-long {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  .formal-subheading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .formal-live-dfd {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

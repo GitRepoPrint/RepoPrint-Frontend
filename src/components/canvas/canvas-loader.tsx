@@ -40,7 +40,7 @@ export function CanvasLoader({ submodules, ...props }: CanvasLoaderProps) {
 /** Para um repositório real, o diagrama é o inferido dele (configuração e, com o serviço de análise, código). */
 function LiveCanvas({ analysis, branch, submodules }: CanvasLoaderProps) {
   const scope= useMemo(() => scopeOf(branch, analysis.defaultBranch, submodules ?? false), [branch, analysis.defaultBranch, submodules]);
-  const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(analysis.repository, scope);
+  const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(analysis.repository, { scope });
 
   // Com o serviço de análise de código configurado, a vista completa usa o detalhe: o overview com tudo aberto.
   // Sem ele (ou se falhar) fica o overview, que é o que a configuração mostra.

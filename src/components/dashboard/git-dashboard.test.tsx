@@ -184,7 +184,7 @@ describe("header and report with GitHub data", () => {
     const report= renderToStaticMarkup(<DashboardReportDocument analysis={analysis} branch="main" />);
 
     expect(report).toContain("a3f89c1");
-    expect(report.match(/<p[^>]*>Not available<\/p>/g)?.length).toBe(5);
+    expect(report.match(/<p[^>]*>Not available<\/p>/g)?.length).toBe(4);
     expect(report).toContain("47 commits in the last 30 days");
     expect(report).toContain("Contributor 1 (40 commits), Contributor 2 (12 commits). Names are withheld in exported reports.");
     expect(report).not.toContain("ana-dev");

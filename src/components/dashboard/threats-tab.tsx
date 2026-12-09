@@ -82,43 +82,11 @@ export function ThreatsTab({
 
   return (
     <div className="threat-report-view">
-      {/* 01 Executive Summary & Risk Overview (sem dados mock) */}
+      {/* 01 STRIDE Findings */}
       <section className="formal-report-section">
         <div className="formal-section-title">
           <span>01</span>
-          <h2>Executive Summary &amp; Risk Overview</h2>
-        </div>
-        <div className="threat-report-summary">
-          <p style={{ color: "var(--c-text-2, #71717a)" }}>
-            No executive summary available.
-          </p>
-        </div>
-        <div className="threat-report-table-wrap">
-          <table className="formal-table">
-            <thead>
-              <tr>
-                <th>Component / File</th>
-                <th>Risk</th>
-                <th>Impact</th>
-                <th>Probability</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={4} style={{ textAlign: "center", padding: "28px 16px", color: "var(--c-text-2, #71717a)" }}>
-                  No risk overview data available.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* 02 Threat Modeling Findings (STRIDE) */}
-      <section className="formal-report-section">
-        <div className="formal-section-title">
-          <span>02</span>
-          <h2>Threat Modeling Findings (STRIDE)</h2>
+          <h2>STRIDE Findings</h2>
         </div>
         {strideReport ? (
           <StrideResults report={strideReport} falsePositives={strideFalsePositives} onTriage={onTriageStride} onUndo={onUndoStrideTriage} />
@@ -206,11 +174,11 @@ export function ThreatsTab({
         )}
       </section>
 
-      {/* 03 Privacy Risk Assessment (LINDDUN GO) */}
+      {/* 02 LINDDUN Findings */}
       <section className="formal-report-section">
         <div className="formal-section-title">
-          <span>03</span>
-          <h2>Privacy Threat Modeling (LINDDUN GO)</h2>
+          <span>02</span>
+          <h2>LINDDUN Findings</h2>
         </div>
         {linddunReport ? (
           <LinddunResults report={linddunReport} falsePositives={falsePositives} onTriage={onTriage} onUndo={onUndoTriage} />
@@ -291,17 +259,6 @@ export function ThreatsTab({
             </table>
           </div>
         )}
-      </section>
-
-      {/* 06 AI-Assisted Mitigations (SLM Recommendations) */}
-      <section className="formal-report-section">
-        <div className="formal-section-title">
-          <span>06</span>
-          <h2>AI-Assisted Mitigations (SLM Recommendations)</h2>
-        </div>
-        <div className="threat-report-summary" style={{ margin: 0 }}>
-          <p style={{ color: "var(--c-text-2, #71717a)" }}>Not available</p>
-        </div>
       </section>
     </div>
   );

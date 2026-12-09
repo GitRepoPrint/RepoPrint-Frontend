@@ -5,12 +5,15 @@ import { useCallback, useMemo, useState, useTransition } from "react";
 import { AnalysisRecorder } from "@/components/history/analysis-recorder";
 import { SavedBanner } from "@/components/history/saved-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
+import { reportDfdFromHook } from "@/components/report/report-dfd";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
+import { useRepositoryDfd } from "@/hooks/use-repository-dfd";
 import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings, useLinddun } from "@/linddun";
-import type { LinddunThreat } from "@/linddun";
+import type { LinddunReport, LinddunThreat } from "@/linddun";
+import { threatKey as linddunThreatKey } from "@/linddun/findings";
 import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-false-positives";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { repoSlug } from "@/lib/api/repositories";
@@ -23,7 +26,8 @@ import { printReport } from "@/lib/print";
 import { useSavedAnalysis } from "@/lib/saved-analysis";
 import type { RepositoryAnalysis } from "@/lib/api/types";
 import { attachStrideFindingsToDfdModel, repositoryStrideFindings, useStride } from "@/stride";
-import type { StrideThreat } from "@/stride";
+import type { StrideReport, StrideThreat } from "@/stride";
+import { threatKey as strideThreatKey } from "@/stride/findings";
 import { useStrideFalsePositives } from "@/stride/false-positives/use-stride-false-positives";
 import type { StrideFalsePositive } from "@/stride/false-positives/api";
 import { DashboardHeader } from "./dashboard-header";
@@ -39,7 +43,7 @@ type Tab = "threats" | "dfd" | "team";
 type Triaged = { framework: "STRIDE"; threat: StrideThreat } | { framework: "LINDDUN"; threat: LinddunThreat };
 
 export const TABS: { id: Tab; label: string }[] = [
-  { id: "threats", label: "Threat Modeling & Architectural Posture" },
+  { id: "threats", label: "Threat Modeling" },
   { id: "dfd", label: "Inferred Architecture & Data Flow Diagram" },
   { id: "team", label: "Team Dynamics & Repository Hygiene" },
 ];
@@ -68,6 +72,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const { report, status, error, refetch } = useLinddun(isDemo ? "" : analysis.repository, { code: true, scope });
   const falsePositives = useLinddunFalsePositives(isDemo ? "" : analysis.repository);
   const dismissed = useMemo(() => new Set(falsePositives.byThreat.keys()), [falsePositives.byThreat]);
+  // O DFD carrega-se aqui (e não só no separador do diagrama): o relatório em PDF também o usa
+  const liveDfd = useRepositoryDfd(analysis.repository, { enabled: !isDemo, scope });
 
   const strideFindings = useMemo(() => {
     if (isDemo) return analysis.findings.filter((f) => f.framework === "STRIDE");
@@ -90,6 +96,21 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   }, [strideFindings, linddunFindings]);
 
   const risks = useMemo(() => risksByNode(effectiveDfd, effectiveFindings), [effectiveDfd, effectiveFindings]);
+
+  // O relatório em PDF: o que os separadores mostram, sem os falsos positivos
+  const reportStride = useMemo<StrideReport | null>(
+    () => stride.report && { ...stride.report, threats: stride.report.threats.filter((t) => !strideDismissed.has(strideThreatKey(t))) },
+    [stride.report, strideDismissed],
+  );
+  const reportLinddun = useMemo<LinddunReport | null>(
+    () => report && { ...report, threats: report.threats.filter((t) => !dismissed.has(linddunThreatKey(t))) },
+    [report, dismissed],
+  );
+  const { dfd: liveDfdState, detail: liveDetail } = liveDfd;
+  const reportDfd = useMemo(
+    () => (isDemo ? undefined : reportDfdFromHook({ dfd: liveDfdState, detail: liveDetail }, { strideReport: stride.report, linddunReport: report, findings: effectiveFindings })),
+    [isDemo, liveDfdState, liveDetail, stride.report, report, effectiveFindings],
+  );
 
   const effectiveAnalysis = useMemo<RepositoryAnalysis>(
     () => ({
@@ -131,6 +152,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
       return;
     }
     forgetDfd(analysis.repository, scope);
+    liveDfd.retry();
     stride.refetch();
     refetch();
     setScan((n) => n + 1);
@@ -231,7 +253,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   />
                 ) : status === "loading" && !report ? (
                   <div className="threat-report-view">
-                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                    <section className="formal-report-section" aria-label="Threat Modeling">
                       <div style={{ padding: "48px 24px", textAlign: "center" }}>
                         <p style={{ fontWeight: 600, marginBottom: "8px" }}>Analyzing privacy and architectural threats…</p>
                         <p style={{ fontSize: "14px", opacity: 0.7 }}>Running LINDDUN privacy analysis on {analysis.repository}…</p>
@@ -240,7 +262,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   </div>
                 ) : status === "error" && !report ? (
                   <div className="threat-report-view">
-                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                    <section className="formal-report-section" aria-label="Threat Modeling">
                       <div style={{ padding: "48px 24px", textAlign: "center" }}>
                         <p style={{ fontWeight: 600, color: "#be123c", marginBottom: "8px" }}>
                           {error}
@@ -289,9 +311,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               ) : (
                 <DfdTab
                   key={`${scan}${scopeSuffix(scope)}`}
-                  scope={scope}
                   repository={analysis.repository}
                   demoModel={effectiveAnalysis.dfd}
+                  liveDfd={isDemo ? undefined : liveDfd}
                   findings={effectiveFindings}
                   strideReport={stride.report}
                   linddunReport={report}
@@ -320,7 +342,14 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
         />
       )}
 
-      <DashboardReportDocument analysis={effectiveAnalysis} branch={branch} />
+      <DashboardReportDocument
+        analysis={effectiveAnalysis}
+        branch={branch}
+        stride={isDemo ? undefined : { status: stride.status, report: reportStride, error: stride.error }}
+        linddun={isDemo ? undefined : { status, report: reportLinddun, error }}
+        dfd={reportDfd}
+        dismissed={{ stride: (stride.report?.threats.length ?? 0) - (reportStride?.threats.length ?? 0), linddun: (report?.threats.length ?? 0) - (reportLinddun?.threats.length ?? 0) }}
+      />
       {/* Guarda a análise no histórico (só repositórios reais; não desenha nada) */}
       {analysis.source === "git" && !saved && !scope && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
     </>
