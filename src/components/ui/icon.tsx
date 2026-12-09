@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
-export type IconName = "arrow" | "arrowRight" | "branch" | "check" | "chevron" | "clock" | "close" | "code" | "database" | "download" | "external" | "file" | "flow" | "github" | "grid" | "info" | "layers" | "lock" | "message" | "minus" | "moon" | "more" | "plus" | "save" | "search" | "send" | "shield" | "spark" | "sun" | "trend" | "warning";
+export type IconName = "arrow" | "arrowRight" | "bolt" | "branch" | "check" | "chevron" | "clock" | "close" | "code" | "database" | "download" | "external" | "file" | "flow" | "github" | "grid" | "info" | "layers" | "lock" | "message" | "minus" | "moon" | "more" | "plus" | "save" | "search" | "send" | "shield" | "sun" | "trend" | "warning";
 
 export function Icon({ name, size = 18, className = "" }: { name: IconName; size?: number; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
     arrow: <path d="m12 19-7-7 7-7M5 12h14" />,
     arrowRight: <path d="M5 12h14m-7-7 7 7-7 7" />,
+    bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />,
     branch: <><circle cx="6" cy="3" r="2" /><circle cx="6" cy="21" r="2" /><circle cx="18" cy="6" r="2" /><path d="M6 5v14m12-11a6 6 0 0 1-6 6H6" /></>,
     check: <path d="m5 12 4 4L19 6" />,
     chevron: <path d="m6 9 6 6 6-6" />,
@@ -31,7 +32,6 @@ export function Icon({ name, size = 18, className = "" }: { name: IconName; size
     search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" /></>,
     send: <><path d="m22 2-7 20-4-9-9-4 20-7Zm0 0L11 13" /></>,
     shield: <><path d="m12 2 9 4v6c0 5.5-3.5 8.5-9 10-5.5-1.5-9-4.5-9-10V6l9-4Z" /><path d="m9 12 2 2 4-4" /></>,
-    spark: <path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Zm7 14 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
     trend: <><path d="m3 17 6-6 4 4 8-8m-6 0h6v6" /></>,
     warning: <><path d="M10.3 3.6 2.4 18a2 2 0 0 0 1.8 3h15.6a2 2 0 0 0 1.8-3L13.7 3.6a2 2 0 0 0-3.4 0Z" /><path d="M12 9v5m0 3h.01" /></>,

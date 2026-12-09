@@ -18,13 +18,14 @@ export interface TreeResponse {
 }
 
 export interface OverviewBackend {
-  read(owner: string, repo: string): Promise<TreeResponse & { files: Record<string, string> }>;
+  read(owner: string, repo: string, ref?: string | null): Promise<TreeResponse & { files: Record<string, string> }>;
 }
 
 export interface FetchOptions {
   fetcher?: Fetcher;
   maxFileBytes?: number;
   backend?: OverviewBackend;
+  ref?: string | null;
 }
 
 export interface FetchedRepo {
@@ -44,7 +45,7 @@ export async function fetchOverviewFiles(owner: string, repo: string, options: F
   const blobsOf = (listing: TreeResponse) => (listing.tree ?? []).filter((e) => e.type === "blob" && (e.size ?? 0) <= maxBytes).map((e) => e.path);
 
   if (options.backend) {
-    const source = await options.backend.read(owner, repo);
+    const source = await options.backend.read(owner, repo, options.ref);
     const chosen = selectConfigFiles(blobsOf(source));
     return {
       files: chosen.filter((path) => path in source.files).map((path) => ({ path, text: source.files[path] })),
@@ -53,7 +54,7 @@ export async function fetchOverviewFiles(owner: string, repo: string, options: F
     };
   }
 
-  const response = await fetcher(`${API}/repos/${owner}/${repo}/git/trees/HEAD?recursive=1`, {
+  const response = await fetcher(`${API}/repos/${owner}/${repo}/git/trees/${options.ref ? encodeURIComponent(options.ref) : "HEAD"}?recursive=1`, {
     headers: { Accept: "application/vnd.github+json" },
   });
   if (!response.ok) throw errorFor(response);
@@ -68,7 +69,7 @@ export async function fetchOverviewFiles(owner: string, repo: string, options: F
     while (next < wanted.length) {
       const path = wanted[next++];
       try {
-        const raw = await fetcher(`${RAW}/${owner}/${repo}/HEAD/${encodePath(path)}`);
+        const raw = await fetcher(`${RAW}/${owner}/${repo}/${options.ref ? encodePath(options.ref) : "HEAD"}/${encodePath(path)}`);
         if (raw.ok) files.push({ path, text: await raw.text() });
         else skipped.push(path);
       } catch {

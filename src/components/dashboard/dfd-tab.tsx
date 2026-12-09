@@ -131,8 +131,9 @@ type DetailControls = {
   onLoad: () => void;
 };
 
-type PanelProps = Omit<DfdTabProps, "demoModel" | "strideReport" | "linddunReport"> & {
+type PanelProps = Omit<DfdTabProps, "demoModel" | "strideReport" | "linddunReport" | "onEdit"> & {
   model: DfdModel;
+  onEdit?: () => void;
   inferred?: { partial: boolean; files: number; fallback?: string; codeRead?: string };
   detail?: DetailControls;
   onToggleExpand?: (id: string) => void;
@@ -193,16 +194,18 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
 
   return (
     <div className="dfd-tab">
-      <div className="dfd-tab-header">
-        {detail?.available && <DetailBar detail={detail} />}
-        <button type="button" className="button dfd-edit-button" onClick={onEdit}><Icon name="external" size={16} /> Edit DFD in Full Canvas</button>
-      </div>
+      {(detail?.available || onEdit) && (
+        <div className="dfd-tab-header">
+          {detail?.available && <DetailBar detail={detail} />}
+          {onEdit && <button type="button" className="button dfd-edit-button" onClick={onEdit}><Icon name="external" size={16} /> Edit DFD in Full Canvas</button>}
+        </div>
+      )}
       {inferred && (
         <p className="dfd-notice" role="note">
           <Icon name="info" size={16} />
           <span>
             {inferred.fallback === "application"
-              ? `No compose files or Dockerfiles were found, so the configuration shows one application with what its dependencies reveal.${detail?.available ? "" : " Connect the code analysis service (NEXT_PUBLIC_BACKEND_URL) to see what the code does."}`
+              ? `No compose files or Dockerfiles were found, so the configuration shows one application with what its dependencies reveal.${detail && !detail.available ? " Connect the code analysis service (NEXT_PUBLIC_BACKEND_URL) to see what the code does." : ""}`
               : `Inferred from ${inferred.files} configuration file${inferred.files === 1 ? "" : "s"} (compose, Dockerfiles, manifests).`}{" "}
             {inferred.codeRead === undefined
               ? "Source code is not read here."

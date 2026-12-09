@@ -406,20 +406,6 @@
   font-size: 13px;
 }
 
-.repository-bottom button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.repository-bottom button {
-  border: 0;
-  background: none;
-  color: #b39ef3;
-  font-size: 13px;
-  font-weight: 700;
-}
-
 .associate-modal label {
   display: block;
   margin: 23px 0 9px;
@@ -544,10 +530,6 @@
 
 .theme-light .analysis-labels span {
   color: #6b7280;
-}
-
-.theme-light .repository-bottom button {
-  color: #6c50ba;
 }
 
 .theme-light .repository-bottom {

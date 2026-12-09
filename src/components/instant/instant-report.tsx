@@ -13,6 +13,7 @@ import type { UseLinddunResult } from "@/linddun";
 import { StrideResults } from "@/stride/components/stride-results";
 import type { UseStrideResult } from "@/stride";
 import { ActivityCard } from "./activity-card";
+import { InstantDfd } from "./instant-dfd";
 import { UnavailableFrameworkCard, UnavailablePanel } from "./unavailable-card";
 
 type FrameworkCardProps = {
@@ -153,7 +154,7 @@ export function InstantReport({
           </div>
           <span className="schema-preview">DFD · PREVIEW</span>
         </div>
-        <UnavailablePanel message="The code of this repository has not been analyzed, so there is no diagram to show." />
+        <InstantDfd key={report.repository} repository={report.repository} />
       </section>
 
       <section className="report-panel threats-panel findings-area">

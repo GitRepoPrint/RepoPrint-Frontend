@@ -73,9 +73,7 @@ export function RepositoriesBodySkeleton({ rows = 3 }: { rows?: number }) {
           </div>
         ))}
         <div className="repository-bottom">
-          <span><Skeleton inline width={150} height={14} /></span>
-          <button type="button" disabled tabIndex={-1}>Add another repository <Icon name="plus" size={14} /></button>
-        </div>
+          <span><Skeleton inline width={150} height={14} /></span>        </div>
       </div>
     </div>
   );
@@ -292,7 +290,7 @@ export function DashboardSkeleton() {
           <div className="dashboard-heading-actions">
             <div className="dashboard-action-buttons">
               <div className="scan-action">
-                <button type="button" className="button button-primary scan-now" disabled tabIndex={-1}><Icon name="spark" size={16} /> Scan Now</button>
+                <button type="button" className="button button-primary scan-now" disabled tabIndex={-1}><Icon name="bolt" size={16} /> Scan Now</button>
                 <span className="scan-time"><Skeleton inline width={120} height={12} /></span>
               </div>
               <button type="button" className="button button-outline export-report" disabled tabIndex={-1}>

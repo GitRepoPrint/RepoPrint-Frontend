@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
+import { reasonText } from "@/lib/dfd/scope";
+import type { SubmoduleInfo } from "@/lib/dfd/scope";
 
 type DashboardHeaderProps = {
   repository: string;
@@ -16,6 +19,10 @@ type DashboardHeaderProps = {
   onBack: () => void;
   /** Sem isto não há "Scan Now": uma análise guardada não tem nada para analisar outra vez. */
   onScan?: () => void;
+  /** Há uma análise a correr: o botão fica desligado até acabar. */
+  scanning?: boolean;
+  /** Os submódulos do repositório e se a análise os inclui. Sem submódulos não há interruptor. */
+  submodules?: { items: SubmoduleInfo[]; enabled: boolean; onChange: (enabled: boolean) => void };
   /** O que diz o botão de voltar (onde vai depende de quem mostra o dashboard). */
   backLabel?: string;
   onExport: () => void;
@@ -34,7 +41,7 @@ export function DashboardHeader(p: DashboardHeaderProps) {
         <div className="dashboard-heading-actions">
           <div className="dashboard-action-buttons">
             <div className="scan-action">
-              {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan}><Icon name="spark" size={16} /> Scan Now</button>}
+              {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan} disabled={p.scanning} aria-busy={p.scanning || undefined}><Icon name="bolt" size={16} /> Scan Now</button>}
               <span className="scan-time">Last scanned {p.lastScanned}</span>
             </div>
             <button type="button" className="button button-outline export-report" onClick={p.onExport}>
@@ -58,6 +65,7 @@ export function DashboardHeader(p: DashboardHeaderProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {p.submodules && p.submodules.items.length > 0 && <SubmoduleToggle {...p.submodules} />}
         {p.historyHref && (
           <Button asChild variant="outline">
             <Link href={p.historyHref}><Icon name="clock" size={16} /> Analysis history</Link>
@@ -65,5 +73,18 @@ export function DashboardHeader(p: DashboardHeaderProps) {
         )}
       </div>
     </div>
+  );
+}
+
+function SubmoduleToggle({ items, enabled, onChange }: NonNullable<DashboardHeaderProps["submodules"]>) {
+  const skipped= items.filter((item) => !item.analyzed && item.reason);
+  const read= items.filter((item) => item.analyzed).length;
+  const detail= skipped.map((item) => `${item.path}: ${reasonText(item.reason)}`).join("\n");
+  return (
+    <label className="submodule-toggle" title={enabled ? detail : undefined}>
+      <Checkbox checked={enabled} onCheckedChange={(value) => onChange(value === true)} />
+      <span>Analyze submodules</span>
+      <span className="submodule-count">{enabled ? `${read} of ${items.length} read` : String(items.length)}</span>
+    </label>
   );
 }
