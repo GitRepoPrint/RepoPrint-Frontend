@@ -73,9 +73,7 @@ export function RepositoriesBodySkeleton({ rows = 3 }: { rows?: number }) {
           </div>
         ))}
         <div className="repository-bottom">
-          <span><Skeleton inline width={150} height={14} /></span>
-          <button type="button" disabled tabIndex={-1}>Add another repository <Icon name="plus" size={14} /></button>
-        </div>
+          <span><Skeleton inline width={150} height={14} /></span>        </div>
       </div>
     </div>
   );

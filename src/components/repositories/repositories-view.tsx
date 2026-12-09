@@ -176,9 +176,7 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
                 ? filtered.map((item) => <RepositoryRow key={item.id} item={item} onOpen={open} />)
                 : <div className="repo-empty">No repositories match your search.</div>}
               <div className="repository-bottom">
-                <span>Showing {filtered.length} of {repositories.length} {repositories.length === 1 ? "repository" : "repositories"}</span>
-                <button type="button" onClick={() => setModalOpen(true)}>Add another repository <Icon name="plus" size={14} /></button>
-              </div>
+                <span>Showing {filtered.length} of {repositories.length} {repositories.length === 1 ? "repository" : "repositories"}</span>              </div>
             </div>
           </>
         )}
