@@ -15,6 +15,8 @@ import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { repoSlug } from "@/lib/api/repositories";
 import { forgetDfd } from "@/lib/dfd/analysis-graph";
+import { scopeOf, scopeSuffix, submodulesOf } from "@/lib/dfd/scope";
+import type { SubmoduleInfo } from "@/lib/dfd/scope";
 import { risksByNode } from "@/lib/findings";
 import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
@@ -56,10 +58,14 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const isDemo = analysis.source === "demo";
   const tab: Tab = isTab(rawTab) ? rawTab : "threats";
 
-  const stride = useStride(isDemo ? "" : analysis.repository, { code: true });
+  const [branch, setBranch] = useState(analysis.defaultBranch);
+  const [submodules, setSubmodules] = useState(false);
+  const scope = useMemo(() => (isDemo || saved ? undefined : scopeOf(branch, analysis.defaultBranch, submodules)), [isDemo, saved, branch, analysis.defaultBranch, submodules]);
+
+  const stride = useStride(isDemo ? "" : analysis.repository, { code: true, scope });
   const strideFalsePositives = useStrideFalsePositives(isDemo ? "" : analysis.repository);
   const strideDismissed = useMemo(() => new Set(strideFalsePositives.byThreat.keys()), [strideFalsePositives.byThreat]);
-  const { report, status, error, refetch } = useLinddun(isDemo ? "" : analysis.repository, { code: true });
+  const { report, status, error, refetch } = useLinddun(isDemo ? "" : analysis.repository, { code: true, scope });
   const falsePositives = useLinddunFalsePositives(isDemo ? "" : analysis.repository);
   const dismissed = useMemo(() => new Set(falsePositives.byThreat.keys()), [falsePositives.byThreat]);
 
@@ -97,7 +103,10 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
     [analysis, effectiveFindings, effectiveDfd, risks],
   );
 
-  const [branch, setBranch] = useState(analysis.defaultBranch);
+  const foundSubmodules = useMemo(() => submodulesOf(stride.graph), [stride.graph]);
+  const [submoduleItems, setSubmoduleItems] = useState<SubmoduleInfo[]>([]);
+  if (foundSubmodules.length > 0 && foundSubmodules !== submoduleItems) setSubmoduleItems(foundSubmodules);
+  if (stride.graph && foundSubmodules.length === 0 && submoduleItems.length > 0) setSubmoduleItems([]);
   const [triaged, setTriaged] = useState<Triaged | null>(null);
   const [savingTriage, setSavingTriage] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
@@ -112,7 +121,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const activeNodeId = risks.some((r) => r.node.id === nodeId) ? nodeId : (risks[0]?.node.id ?? "");
 
   const base = saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`;
-  const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}`;
+  const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}${submodules ? "&submodules=1" : ""}`;
 
   const scanning= !isDemo && (refreshing || stride.status === "loading" || status === "loading");
 
@@ -121,7 +130,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
       notify("This is a demo repository, so there is nothing to scan.");
       return;
     }
-    forgetDfd(analysis.repository);
+    forgetDfd(analysis.repository, scope);
     stride.refetch();
     refetch();
     setScan((n) => n + 1);
@@ -181,6 +190,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           branches={analysis.branches}
           branch={branch}
           onBranchChange={setBranch}
+          submodules={isDemo || saved ? undefined : { items: submoduleItems, enabled: submodules, onChange: setSubmodules }}
           historyHref={saved ? saved.historyHref : analysis.source === "git" ? `${base}/history` : undefined}
           onBack={() => router.push(saved ? saved.historyHref : "/repositories")}
           backLabel={saved ? "Back to the history" : undefined}
@@ -278,7 +288,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                 <NotAvailableCard title="Inferred Architecture and Data Flow Diagram" reason="The diagram could not be built when this analysis was saved, so only the Git statistics were kept." />
               ) : (
                 <DfdTab
-                  key={scan}
+                  key={`${scan}${scopeSuffix(scope)}`}
+                  scope={scope}
                   repository={analysis.repository}
                   demoModel={effectiveAnalysis.dfd}
                   findings={effectiveFindings}
@@ -311,7 +322,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
 
       <DashboardReportDocument analysis={effectiveAnalysis} branch={branch} />
       {/* Guarda a análise no histórico (só repositórios reais; não desenha nada) */}
-      {analysis.source === "git" && !saved && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
+      {analysis.source === "git" && !saved && !scope && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
     </>
   );
 }

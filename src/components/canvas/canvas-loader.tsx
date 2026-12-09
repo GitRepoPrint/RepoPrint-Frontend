@@ -14,6 +14,7 @@ import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings, useLinddun 
 import { attachStrideFindingsToDfdModel, repositoryStrideFindings, useStride } from "@/stride";
 import { useStrideFalsePositives } from "@/stride/false-positives/use-stride-false-positives";
 import { combineGraphs } from "@/lib/dfd/combine";
+import { scopeOf } from "@/lib/dfd/scope";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { describeProgress } from "@/lib/progress";
 import type { CanvasView as CanvasViewType } from "./canvas-view";
@@ -28,17 +29,18 @@ const CanvasView = dynamic(() => import("./canvas-view").then((m) => m.CanvasVie
   loading: () => <div className="canvas-app h-[calc(100vh-var(--nav-h))]!" aria-busy="true" />,
 });
 
-type CanvasLoaderProps = Omit<ComponentProps<typeof CanvasViewType>, "live" | "strideReport" | "linddunReport">;
+type CanvasLoaderProps = Omit<ComponentProps<typeof CanvasViewType>, "live" | "strideReport" | "linddunReport"> & { submodules?: boolean };
 
-export function CanvasLoader(props: CanvasLoaderProps) {
+export function CanvasLoader({ submodules, ...props }: CanvasLoaderProps) {
   // Os repositórios de demonstração não existem no GitHub: mantêm o diagrama de demonstração.
   if (isDemoRepository(props.analysis.repository)) return <CanvasView {...props} live={false} />;
-  return <LiveCanvas {...props} />;
+  return <LiveCanvas {...props} submodules={submodules} />;
 }
 
 /** Para um repositório real, o diagrama é o inferido dele (configuração e, com o serviço de análise, código). */
-function LiveCanvas({ analysis, branch }: CanvasLoaderProps) {
-  const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(analysis.repository);
+function LiveCanvas({ analysis, branch, submodules }: CanvasLoaderProps) {
+  const scope= useMemo(() => scopeOf(branch, analysis.defaultBranch, submodules ?? false), [branch, analysis.defaultBranch, submodules]);
+  const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(analysis.repository, scope);
 
   // Com o serviço de análise de código configurado, a vista completa usa o detalhe: o overview com tudo aberto.
   // Sem ele (ou se falhar) fica o overview, que é o que a configuração mostra.

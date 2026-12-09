@@ -37,7 +37,7 @@ describe.each([
     const { result } = renderHook(() => useEngine("octo/repo", { code: true }));
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(mocks.load).toHaveBeenCalledWith("octo/repo", true, true);
+    expect(mocks.load).toHaveBeenCalledWith("octo/repo", true, true, undefined);
   });
 
   it("sem sessão (ou fora do AuthProvider) pede como antes", async () => {
@@ -47,7 +47,7 @@ describe.each([
     const { result } = renderHook(() => useEngine("octo/repo", { code: true }));
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(mocks.load).toHaveBeenCalledWith("octo/repo", true, false);
+    expect(mocks.load).toHaveBeenCalledWith("octo/repo", true, false, undefined);
   });
 
   it("quando a sessão fica pronta, pede nessa altura", async () => {
@@ -59,6 +59,6 @@ describe.each([
     rerender();
 
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(mocks.load.mock.calls).toEqual([["octo/repo", true, true]]);
+    expect(mocks.load.mock.calls).toEqual([["octo/repo", true, true, undefined]]);
   });
 });

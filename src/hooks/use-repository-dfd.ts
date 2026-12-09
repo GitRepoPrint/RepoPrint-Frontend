@@ -8,6 +8,7 @@ import { getDetail, peekDetail } from "@/lib/dfd/detail-cache";
 import { SESSION_BACKEND, overviewFor } from "@/lib/dfd/overview/session-overview";
 import { overviewView } from "@/lib/dfd/project";
 import type { DfdGraph } from "@/lib/dfd/schema";
+import type { DfdScope } from "@/lib/dfd/scope";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { overallFraction, rising } from "@/lib/progress";
 import { useSavedAnalysis } from "@/lib/saved-analysis";
@@ -26,7 +27,7 @@ export type DetailState =
   | { status: "error"; message: string }
   | { status: "ready"; graph: DfdGraph };
 
-function useLiveRepositoryDfd(repository: string, enabled: boolean) {
+function useLiveRepositoryDfd(repository: string, enabled: boolean, scope?: DfdScope) {
   const auth= useOptionalAuth();
   const ready= auth?.ready ?? true;
   const signedIn= auth?.authenticated ?? false;
@@ -35,7 +36,7 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean) {
   const [attempt, setAttempt] = useState(0);
   const [detail, setDetail] = useState<DetailState>(() => {
     const [owner, repo] = repository.split("/");
-    const cached = enabled ? peekDetail(owner, repo) : null;
+    const cached = enabled ? peekDetail(owner, repo, Date.now(), scope) : null;
     return cached ? { status: "ready", graph: cached } : { status: "idle" };
   });
   const alive = useRef(true);
@@ -52,25 +53,25 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean) {
     setDetail({ status: "loading", fraction: 0 });
     const onProgress = (progress: LoadProgress) =>
       alive.current && setDetail((current) => (current.status === "loading" ? { status: "loading", progress, fraction: rising(current.fraction, overallFraction(progress)) } : current));
-    getDetail(owner, repo, { backendUrl: detailBase, onProgress })
+    getDetail(owner, repo, { backendUrl: detailBase, onProgress, ...(scope?.ref ? { ref: scope.ref } : {}), ...(scope?.submodules ? { submodules: true } : {}) })
       .then((graph) => alive.current && setDetail({ status: "ready", graph }))
       .catch((error: unknown) => {
         console.error("Code analysis failed", error);
         if (alive.current) setDetail({ status: "error", message: errorMessage(error, "The code analysis failed. Please try again.") });
       });
-  }, [detailBase]);
+  }, [detailBase, scope]);
 
   useEffect(() => {
     if (!ready || !enabled) return;
     let cancelled = false;
     const [owner, repo] = repository.split("/");
-    overviewFor(owner, repo, signedIn)
+    (scope?.ref ? overviewFor(owner, repo, signedIn, undefined, scope.ref) : overviewFor(owner, repo, signedIn))
       .then((data) => {
         if (cancelled) return;
         setDfd({ status: "ready", model: graphToDfdModel(overviewView(data.graph)), graph: data.graph, partial: data.partial, cached: data.cached, fetchedAt: data.fetchedAt });
         // Sem compose, Dockerfiles nem manifestos de serviços a configuração quase nada diz (um só componente): o que
         // mostra a arquitetura é o código, por isso pede-se já, em vez de esperar que o utilizador carregue no botão.
-        if (data.graph.meta.fallback === "application" && !peekDetail(owner, repo)) startDetail(owner, repo);
+        if (data.graph.meta.fallback === "application" && !peekDetail(owner, repo, Date.now(), scope)) startDetail(owner, repo);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -80,7 +81,7 @@ function useLiveRepositoryDfd(repository: string, enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [repository, attempt, startDetail, ready, signedIn, enabled]);
+  }, [repository, attempt, startDetail, ready, signedIn, enabled, scope]);
 
   const retry = useCallback(() => {
     setDfd({ status: "loading" });
@@ -123,10 +124,10 @@ export function frozenRepositoryDfd(saved: SavedDfd | null): RepositoryDfdHook {
  * Se o backend de análise de código estiver configurado (NEXT_PUBLIC_BACKEND_URL), `loadDetail` pede-lhe o grafo ao nível
  * do código, para juntar ao anterior (ver combineGraphs).
  */
-export function useRepositoryDfd(repository: string): RepositoryDfdHook {
+export function useRepositoryDfd(repository: string, scope?: DfdScope): RepositoryDfdHook {
   const saved = useSavedAnalysis();
   // O hook "vivo" corre sempre (as regras dos hooks), mas dentro de uma análise guardada não faz nenhum pedido
-  const live = useLiveRepositoryDfd(repository, saved === null);
+  const live = useLiveRepositoryDfd(repository, saved === null, scope);
   const frozen = useMemo(() => (saved ? frozenRepositoryDfd(saved.dfd) : null), [saved]);
   return frozen ?? live;
 }

@@ -13,6 +13,7 @@ import type { CodeStats } from "@/lib/dfd/code-read";
 import { combineGraphs } from "@/lib/dfd/combine";
 import { applyOverview, withoutAuxiliary } from "@/lib/dfd/focus";
 import { project } from "@/lib/dfd/project";
+import type { DfdScope } from "@/lib/dfd/scope";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { describeProgress } from "@/lib/progress";
 import { isDemoRepository } from "@/lib/api/repositories";
@@ -34,17 +35,18 @@ type DfdTabProps = {
   onSelectNode: (id: string) => void;
   onOpenThreats: (id: string) => void;
   onEdit: () => void;
+  scope?: DfdScope;
 };
 
-export function DfdTab({ repository, demoModel, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit }: DfdTabProps) {
+export function DfdTab({ repository, demoModel, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit, scope }: DfdTabProps) {
   if (isDemoRepository(repository)) {
     return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
   }
-  return <LiveDfdTab repository={repository} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
+  return <LiveDfdTab repository={repository} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} scope={scope} />;
 }
 
-function LiveDfdTab({ repository, findings, strideReport, linddunReport, onOpenThreats, onEdit }: Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit">) {
-  const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(repository);
+function LiveDfdTab({ repository, findings, strideReport, linddunReport, onOpenThreats, onEdit, scope }: Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit" | "scope">) {
+  const { dfd, retry, detail, loadDetail, detailAvailable } = useRepositoryDfd(repository, scope);
   const [selected, setSelected] = useState<string | null>(null);
   // null = ainda não mexeu: aberto por defeito fica o "Application" (quando é só ele), para se ver o que tem dentro
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);

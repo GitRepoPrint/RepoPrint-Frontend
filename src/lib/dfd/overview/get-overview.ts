@@ -14,7 +14,7 @@ export interface OverviewData {
   cached: boolean;
 }
 
-type Options = { fetcher?: Fetcher; storage?: KeyValueStorage | null; clock?: () => number; backend?: OverviewBackend };
+type Options = { fetcher?: Fetcher; storage?: KeyValueStorage | null; clock?: () => number; backend?: OverviewBackend; ref?: string | null };
 
 function browserStorage(): KeyValueStorage | null {
   try {
@@ -24,8 +24,8 @@ function browserStorage(): KeyValueStorage | null {
   }
 }
 
-export function forgetOverview(owner: string, repo: string, storage: KeyValueStorage | null= browserStorage()): void {
-  if (storage) removeOverviewCache(storage, owner, repo);
+export function forgetOverview(owner: string, repo: string, storage: KeyValueStorage | null= browserStorage(), ref?: string | null): void {
+  if (storage) removeOverviewCache(storage, owner, repo, ref);
 }
 
 const result = (graph: DfdGraph, partial: boolean, fetchedAt: number, cached: boolean): OverviewData => ({
@@ -41,11 +41,11 @@ export async function getOverview(owner: string, repo: string, options: Options 
   const storage = options.storage === undefined ? browserStorage() : options.storage;
   const now = (options.clock ?? Date.now)();
 
-  const hit = storage ? readOverviewCache(storage, owner, repo, now) : null;
+  const hit = storage ? readOverviewCache(storage, owner, repo, now, options.ref) : null;
   if (hit) return result(hit.graph, false, hit.fetchedAt, true);
 
-  const { graph, partial } = await analyzeOverview(owner, repo, { fetcher: options.fetcher, backend: options.backend });
+  const { graph, partial } = await analyzeOverview(owner, repo, { fetcher: options.fetcher, backend: options.backend, ref: options.ref });
   // Um resultado incompleto não se guarda: voltar a pedir pode ir buscar o que faltou
-  if (storage && !partial) writeOverviewCache(storage, owner, repo, graph, now);
+  if (storage && !partial) writeOverviewCache(storage, owner, repo, graph, now, options.ref);
   return result(graph, partial, now, false);
 }

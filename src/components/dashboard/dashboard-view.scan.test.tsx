@@ -50,7 +50,7 @@ describe("Scan Now", () => {
     render(<ToastProvider><DashboardView analysis={analysis} /></ToastProvider>);
     fireEvent.click(screen.getByRole("button", { name: /Scan Now/ }));
 
-    expect(mocks.forget).toHaveBeenCalledWith("o/r");
+    expect(mocks.forget).toHaveBeenCalledWith("o/r", undefined);
     expect(mocks.strideRefetch).toHaveBeenCalledTimes(1);
     expect(mocks.linddunRefetch).toHaveBeenCalledTimes(1);
     expect(mocks.refresh).toHaveBeenCalledTimes(1);

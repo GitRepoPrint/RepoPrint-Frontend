@@ -25,8 +25,9 @@ async function failureOf(response: Response): Promise<ApiError> {
 
 export function backendSource(base: string, fetcher: Fetcher= (input, init) => fetch(input, init)): OverviewBackend {
   return {
-    async read(owner, repo) {
+    async read(owner, repo, ref) {
       const query= new URLSearchParams({ url: `https://github.com/${owner}/${repo}` });
+      if (ref) query.set("ref", ref);
       const response= await fetcher(`${base}/dfd/source?${query}`, { headers: { Accept: "application/json" } });
       if (!response.ok) throw await failureOf(response);
       const body= (await response.json()) as { tree?: { path: string; type: string; size?: number }[]; truncated?: boolean; files?: Record<string, string> };

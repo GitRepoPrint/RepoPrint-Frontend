@@ -18,6 +18,8 @@ export interface DetailOptions {
   fetcher?: Fetcher;
   /** "directory" (por defeito) agrupa por pasta; "file" por ficheiro. */
   groupBy?: "directory" | "file";
+  ref?: string | null;
+  submodules?: boolean;
   timeoutMs?: number;
   /** Se existir, a análise vem em fluxo (GET /dfd/stream) e isto é chamado a cada passo: para mostrar o progresso a sério. */
   onProgress?: (progress: LoadProgress) => void;
@@ -50,6 +52,13 @@ async function failureOf(response: Response): Promise<ApiError> {
   return errorForStatus(response.status);
 }
 
+function detailQuery(owner: string, repo: string, options: DetailOptions): URLSearchParams {
+  const query= new URLSearchParams({ url: `https://github.com/${owner}/${repo}`, group_by: options.groupBy ?? "directory" });
+  if (options.ref) query.set("ref", options.ref);
+  if (options.submodules) query.set("submodules", "true");
+  return query;
+}
+
 const UNEXPECTED = "The code analysis returned something unexpected.";
 const UNREACHABLE = "The code analysis service could not be reached.";
 const TOO_LONG = "The code analysis took too long. The repository may be very large.";
@@ -79,7 +88,7 @@ function parseEvent(line: string): { progress: LoadProgress } | { graph: DfdGrap
 
 async function fetchDetailStream(owner: string, repo: string, options: DetailOptions): Promise<DfdGraph> {
   const fetcher: Fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const query = new URLSearchParams({ url: `https://github.com/${owner}/${repo}`, group_by: options.groupBy ?? "directory" });
+  const query = detailQuery(owner, repo, options);
   const idleMs = options.idleTimeoutMs ?? DETAIL_IDLE_TIMEOUT_MS;
 
   const controller = new AbortController();
@@ -145,7 +154,7 @@ async function fetchDetailStream(owner: string, repo: string, options: DetailOpt
 export async function fetchDetailGraph(owner: string, repo: string, options: DetailOptions): Promise<DfdGraph> {
   if (options.onProgress) return fetchDetailStream(owner, repo, options);
   const fetcher: Fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
-  const query = new URLSearchParams({ url: `https://github.com/${owner}/${repo}`, group_by: options.groupBy ?? "directory" });
+  const query = detailQuery(owner, repo, options);
 
   let response: Response;
   try {

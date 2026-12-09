@@ -4,6 +4,8 @@ import { combineGraphs } from "./combine";
 import { forgetDetail, getDetail } from "./detail-cache";
 import { withoutAuxiliary } from "./focus";
 import { forgetOverview } from "./overview/get-overview";
+import { scopeSuffix } from "./scope";
+import type { DfdScope } from "./scope";
 import type { OverviewData } from "./overview/get-overview";
 import { SESSION_BACKEND, overviewFor } from "./overview/session-overview";
 import type { DfdGraph } from "./schema";
@@ -11,19 +13,19 @@ import type { DfdGraph } from "./schema";
 const pending = new Map<string, Promise<DfdGraph>>();
 
 /** Esquece o DFD guardado deste repositório (configuração e código), para a próxima leitura ir buscá-lo outra vez. */
-export function forgetDfd(repository: string): void {
+export function forgetDfd(repository: string, scope?: DfdScope): void {
   const [owner, repo]= repository.split("/");
-  forgetOverview(owner, repo);
-  forgetDetail(owner, repo);
+  forgetOverview(owner, repo, undefined, scope?.ref);
+  forgetDetail(owner, repo, scope);
 }
 
-async function load(owner: string, repo: string, code: boolean, signedIn: boolean): Promise<DfdGraph> {
-  const { graph } = await overviewFor(owner, repo, signedIn);
+async function load(owner: string, repo: string, code: boolean, signedIn: boolean, scope?: DfdScope): Promise<DfdGraph> {
+  const { graph } = await (scope?.ref ? overviewFor(owner, repo, signedIn, undefined, scope.ref) : overviewFor(owner, repo, signedIn));
   // Com sessão, pelo proxy: só assim o backend lê o código de um repositório privado (token da App)
   const backendUrl = signedIn ? SESSION_BACKEND : BACKEND_URL;
   if (!code || !backendUrl) return graph;
   try {
-    return combineGraphs(graph, await getDetail(owner, repo, { backendUrl }));
+    return combineGraphs(graph, await getDetail(owner, repo, { backendUrl, ...(scope?.ref ? { ref: scope.ref } : {}), ...(scope?.submodules ? { submodules: true } : {}) }));
   } catch (error) {
     // Sem o DFD do código analisa-se o da configuração; o relatório diz qual foi (`scope`).
     console.warn("Threat analysis: code-level DFD unavailable", error);
@@ -35,12 +37,12 @@ async function load(owner: string, repo: string, code: boolean, signedIn: boolea
  * O DFD de um repositório: da configuração, no navegador, ou (`code`) juntando o do código, se houver serviço que o dê.
  * `signedIn`: os pedidos que precisam passam pela sessão, e então também os repositórios privados se leem.
  */
-export function loadDfd(repository: string, code: boolean, signedIn = false): Promise<DfdGraph> {
+export function loadDfd(repository: string, code: boolean, signedIn = false, scope?: DfdScope): Promise<DfdGraph> {
   const [owner, repo] = repository.split("/");
-  const key = `${repository.toLowerCase()}|${code}|${signedIn}`;
+  const key = `${repository.toLowerCase()}|${code}|${signedIn}${scopeSuffix(scope)}`;
   const current = pending.get(key);
   if (current) return current;
-  const promise = load(owner, repo, code, signedIn).finally(() => pending.delete(key));
+  const promise = load(owner, repo, code, signedIn, scope).finally(() => pending.delete(key));
   pending.set(key, promise);
   return promise;
 }
