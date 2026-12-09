@@ -14,8 +14,8 @@ export function mapSeverity(severity: Level): Severity {
   return severity === "Low" ? "low" : "medium";
 }
 
-export function mapConfidence(confidence: Grade): Severity {
-  return confidence === "High" ? "high" : confidence === "Low" ? "low" : "medium";
+export function mapGrade(grade: Grade): Severity {
+  return grade === "High" ? "high" : grade === "Low" ? "low" : "medium";
 }
 
 export function mapEffort(findingType: FindingType, severity: Level): { level: Severity; estimate: string } {
@@ -40,7 +40,8 @@ function toFinding(t: StrideThreat): Finding {
     title: t.title,
     impact: t.title,
     impactDetail: t.description,
-    exposure: { impact: severity, impactLabel: t.category.toLowerCase(), probability: mapConfidence(t.confidence) },
+    // "exposure" é o par impacto / probabilidade da interface: o impacto e a likelihood da OWASP
+    exposure: { impact: mapGrade(t.impact), impactLabel: t.category.toLowerCase(), probability: mapGrade(t.likelihood) },
     effort: mapEffort(t.finding_type, t.severity),
     topic: t.category,
     mitigation: t.mitigation,

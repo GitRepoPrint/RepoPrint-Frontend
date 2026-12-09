@@ -72,7 +72,10 @@ export function InstantReportDocument({
                 <tr key={i}>
                   <td><strong>[{t.threat_id}] {t.title}</strong></td>
                   <td>{t.component_name}</td>
-                  <td>{t.severity} ({t.exposure_level} exposure)</td>
+                  <td>
+                    {t.severity} (likelihood {t.likelihood}, impact {t.impact}, {t.rating_source.id})
+                    {t.verification === "unverified" && " · control not verified"}
+                  </td>
                   <td>{t.description} {t.evidence.slice(0, 5).map(strideEvidenceText).join("; ")} {t.mitigation}</td>
                 </tr>
               ))}
