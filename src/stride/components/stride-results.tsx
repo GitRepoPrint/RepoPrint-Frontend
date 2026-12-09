@@ -29,7 +29,7 @@ const where = (t: StrideThreat) => t.file_path ?? (t.source && t.target ? `${t.s
 
 /** O texto em que a pesquisa procura: tudo o que a linha da tabela mostra. */
 const searchText = (t: StrideThreat) =>
-  [t.category, t.threat_id, t.title, where(t), t.component_name, t.severity, t.exposure_level, t.description, t.risk_rationale, t.mitigation, ...t.references, ...t.evidence.map(evidenceText)]
+  [t.category, t.threat_id, t.title, where(t), t.component_name, t.severity, t.description, t.risk_rationale, t.mitigation, ...t.references, ...t.evidence.map(evidenceText)]
     .filter(Boolean)
     .join(" ");
 
