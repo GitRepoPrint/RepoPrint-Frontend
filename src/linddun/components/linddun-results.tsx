@@ -1,6 +1,3 @@
-"use client";
-
-import { ThreatPager, ThreatSearch, useThreatSearch } from "@/components/threats/threat-list-controls";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { catalog } from "@/linddun/engine/engine";
 import { evidenceText, threatKey } from "@/linddun/findings";
@@ -16,27 +13,19 @@ type Props = {
 
 const muted = { color: "var(--c-text-2, #71717a)" };
 
-/** O texto em que a pesquisa procura: tudo o que a linha da tabela mostra. */
-const searchText = (t: LinddunThreat) =>
-  [t.category, t.threat_id, t.title, t.component_name, t.hotspot, ...t.threat_sources, t.description, ...t.evidence.map(evidenceText)].join(" ");
-
 /** Resultado da análise LINDDUN GO: o que se detetou, com provas, e as cartas que uma pessoa tem de rever. */
 export function LinddunResults({ report, falsePositives = new Map(), onTriage, onUndo }: Props) {
   const active = report.threats.filter((t) => !falsePositives.has(threatKey(t)));
   const dismissed = report.threats.filter((t) => falsePositives.has(threatKey(t)));
-  const search = useThreatSearch(active, searchText);
 
   return (
     <div className="threat-report-view">
-      <div className="threat-report-toolbar">
-        <p style={{ ...muted, margin: 0 }}>
-          {active.length} detected · {report.review.length} cards to review · {report.not_applicable.length} cards not applicable.{" "}
-          {report.scope === "code"
-            ? "Based on the source code and configuration."
-            : "Quick analysis based only on configuration files: threats that only show in the code are not detected."}
-        </p>
-        {active.length > 0 && <ThreatSearch value={search.query} onChange={search.setQuery} label="Search LINDDUN threats" />}
-      </div>
+      <p style={{ ...muted, margin: "0 0 12px" }}>
+        {active.length} detected · {report.review.length} cards to review · {report.not_applicable.length} cards not applicable.{" "}
+        {report.scope === "code"
+          ? "Based on the source code and configuration."
+          : "Quick analysis based only on configuration files: threats that only show in the code are not detected."}
+      </p>
 
       <div className="threat-report-table-wrap">
         <table className="formal-table formal-table-linddun">
@@ -58,14 +47,7 @@ export function LinddunResults({ report, falsePositives = new Map(), onTriage, o
                 </td>
               </tr>
             )}
-            {active.length > 0 && search.matches.length === 0 && (
-              <tr>
-                <td colSpan={onTriage ? 6 : 5} style={{ ...muted, textAlign: "center", padding: "32px 16px" }}>
-                  No threats match &ldquo;{search.query}&rdquo;.
-                </td>
-              </tr>
-            )}
-            {search.visible.map((t) => (
+            {active.map((t) => (
               <tr key={threatKey(t)}>
                 <td>
                   <strong>{t.category}</strong>
@@ -95,7 +77,6 @@ export function LinddunResults({ report, falsePositives = new Map(), onTriage, o
           </tbody>
         </table>
       </div>
-      <ThreatPager page={search.page} pageCount={search.pageCount} start={search.start} shown={search.visible.length} total={search.matches.length} onPage={search.setPage} />
 
       {dismissed.length > 0 && (
         <details style={{ marginTop: "16px" }}>

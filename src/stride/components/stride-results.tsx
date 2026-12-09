@@ -1,6 +1,3 @@
-"use client";
-
-import { ThreatPager, ThreatSearch, useThreatSearch } from "@/components/threats/threat-list-controls";
 import type { StrideFalsePositive } from "@/stride/false-positives/api";
 import { catalog } from "@/stride/engine/engine";
 import { evidenceText, threatKey } from "@/stride/findings";
@@ -27,31 +24,21 @@ const byVerificationCategoryAndSeverity = (a: StrideThreat, b: StrideThreat) =>
 
 const where = (t: StrideThreat) => t.file_path ?? (t.source && t.target ? `${t.source} → ${t.target}${t.protocol ? ` (${t.protocol})` : ""}` : null);
 
-/** O texto em que a pesquisa procura: tudo o que a linha da tabela mostra. */
-const searchText = (t: StrideThreat) =>
-  [t.category, t.threat_id, t.title, where(t), t.component_name, t.severity, t.exposure_level, t.description, t.risk_rationale, t.mitigation, ...t.references, ...t.evidence.map(evidenceText)]
-    .filter(Boolean)
-    .join(" ");
-
 /** Resultado da análise STRIDE: as ameaças detetadas, com o risco no contexto, mitigação e provas. */
 export function StrideResults({ report, falsePositives = new Map(), onTriage, onUndo }: Props) {
   const active = report.threats.filter((t) => !falsePositives.has(threatKey(t))).sort(byVerificationCategoryAndSeverity);
   const unverified = active.filter((t) => t.verification === "unverified").length;
   const dismissed = report.threats.filter((t) => falsePositives.has(threatKey(t)));
-  const search = useThreatSearch(active, searchText);
   const bySeverity = LEVELS.map((level) => [level, active.filter((t) => t.severity === level).length] as const).filter(([, n]) => n > 0);
 
   return (
     <div className="threat-report-view">
-      <div className="threat-report-toolbar">
-        <p style={{ ...muted, margin: 0 }}>
-          {active.length} detected{bySeverity.length > 0 && ` (${bySeverity.map(([level, n]) => `${n} ${level.toLowerCase()}`).join(", ")})`}.{" "}
-          {report.scope === "code"
-            ? "Based on the source code and configuration."
-            : "Configuration only: quick analysis based on configuration files, threats that only show in the code are not detected."}
-        </p>
-        {active.length > 0 && <ThreatSearch value={search.query} onChange={search.setQuery} label="Search STRIDE threats" />}
-      </div>
+      <p style={{ ...muted, margin: "0 0 12px" }}>
+        {active.length} detected{bySeverity.length > 0 && ` (${bySeverity.map(([level, n]) => `${n} ${level.toLowerCase()}`).join(", ")})`}.{" "}
+        {report.scope === "code"
+          ? "Based on the source code and configuration."
+          : "Configuration only: quick analysis based on configuration files, threats that only show in the code are not detected."}
+      </p>
 
       <div className="threat-report-table-wrap">
         <table className="formal-table formal-table-stride">
@@ -73,14 +60,7 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
                 </td>
               </tr>
             )}
-            {active.length > 0 && search.matches.length === 0 && (
-              <tr>
-                <td colSpan={onTriage ? 6 : 5} style={{ ...muted, textAlign: "center", padding: "32px 16px" }}>
-                  No threats match &ldquo;{search.query}&rdquo;.
-                </td>
-              </tr>
-            )}
-            {search.visible.map((t) => {
+            {active.map((t) => {
               const file = where(t);
               return (
                 <tr key={threatKey(t)}>
@@ -128,7 +108,6 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
           </tbody>
         </table>
       </div>
-      <ThreatPager page={search.page} pageCount={search.pageCount} start={search.start} shown={search.visible.length} total={search.matches.length} onPage={search.setPage} />
 
       {dismissed.length > 0 && (
         <details style={{ marginTop: "16px" }}>
