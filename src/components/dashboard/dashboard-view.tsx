@@ -36,7 +36,7 @@ type Tab = "threats" | "dfd" | "team";
 type Triaged = { framework: "STRIDE"; threat: StrideThreat } | { framework: "LINDDUN"; threat: LinddunThreat };
 
 export const TABS: { id: Tab; label: string }[] = [
-  { id: "threats", label: "Threat Modeling & Architectural Posture" },
+  { id: "threats", label: "Threat Modeling" },
   { id: "dfd", label: "Inferred Architecture & Data Flow Diagram" },
   { id: "team", label: "Team Dynamics & Repository Hygiene" },
 ];
@@ -202,7 +202,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   />
                 ) : status === "loading" && !report ? (
                   <div className="threat-report-view">
-                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                    <section className="formal-report-section" aria-label="Threat Modeling">
                       <div style={{ padding: "48px 24px", textAlign: "center" }}>
                         <p style={{ fontWeight: 600, marginBottom: "8px" }}>Analyzing privacy and architectural threats…</p>
                         <p style={{ fontSize: "14px", opacity: 0.7 }}>Running LINDDUN privacy analysis on {analysis.repository}…</p>
@@ -211,7 +211,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   </div>
                 ) : status === "error" && !report ? (
                   <div className="threat-report-view">
-                    <section className="formal-report-section" aria-label="Threat Modeling and Architectural Posture">
+                    <section className="formal-report-section" aria-label="Threat Modeling">
                       <div style={{ padding: "48px 24px", textAlign: "center" }}>
                         <p style={{ fontWeight: 600, color: "#be123c", marginBottom: "8px" }}>
                           {error}

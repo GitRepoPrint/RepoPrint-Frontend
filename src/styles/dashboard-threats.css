@@ -116,21 +116,6 @@
   line-height: 1.35;
 }
 
-.threat-report-summary {
-  margin: 0 0 20px;
-  padding: 16px;
-  border: 1px solid #e4e4e7a6;
-  border-radius: 8px;
-  background: #fafafa;
-}
-
-.threat-report-summary p {
-  margin: 0;
-  color: #3f3f46;
-  font-size: 14px;
-  line-height: 1.65;
-}
-
 .threat-report-score {
   display: inline-flex;
   align-items: center;
@@ -608,15 +593,6 @@
 
 .theme-dark .threat-report-view .formal-section-title h2 {
   color: #f4f4f5;
-}
-
-.theme-dark .threat-report-summary {
-  border-color: #3f3f46;
-  background: #18181b;
-}
-
-.theme-dark .threat-report-summary p {
-  color: #d4d4d8;
 }
 
 .theme-dark .threat-report-score {
