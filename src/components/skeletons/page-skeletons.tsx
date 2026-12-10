@@ -10,7 +10,6 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Inspector } from "@/components/canvas/inspector";
 import { Toolbox } from "@/components/canvas/toolbox";
 import { FocusBar } from "@/components/dfd/focus-bar";
-import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DfdFocus } from "@/hooks/use-dfd-focus";
@@ -293,13 +292,15 @@ export function DashboardSkeleton() {
               <div className="dropdown-wrap">
                 <span className="branch-button"><Icon name="branch" size={14} /> <Skeleton inline width={44} height={14} /> <Icon name="chevron" size={13} /></span>
               </div>
-              <Button variant="outline" disabled tabIndex={-1}><Icon name="clock" size={16} /> Analysis history</Button>
             </div>
           </div>
           <div className="dashboard-heading-actions">
             <div className="dashboard-action-buttons">
               <div className="scan-action">
-                <span className="scan-time"><Skeleton inline width={120} height={12} /></span>
+                <span className="scan-meta">
+                  <span className="scan-time"><Skeleton inline width={120} height={12} /></span>
+                  <span className="scan-history-link"><Icon name="clock" size={14} /> Analysis history</span>
+                </span>
                 <button type="button" className="button button-primary scan-now" disabled tabIndex={-1}><Icon name="bolt" size={16} /> Scan Now</button>
               </div>
               <button type="button" className="button button-outline export-report" disabled tabIndex={-1}>

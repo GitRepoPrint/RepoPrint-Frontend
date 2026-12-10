@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
@@ -32,7 +31,7 @@ export function DashboardHeader(p: DashboardHeaderProps) {
   return (
     <div className="dashboard-heading">
       <div className="dashboard-heading-primary">
-        {/* uma só linha: repositório, branch e histórico à esquerda; quando foi analisado e as ações à direita */}
+        {/* uma só linha: repositório e branch à esquerda; quando foi analisado, o histórico e as ações à direita */}
         <div className="dashboard-heading-title">
           <h1 className="dashboard-repository-title">
             <button type="button" className="dashboard-back-button" aria-label={p.backLabel ?? "Back to repositories"} title={p.backLabel ?? "Back to repositories"} onClick={p.onBack}>
@@ -56,17 +55,18 @@ export function DashboardHeader(p: DashboardHeaderProps) {
               </DropdownMenu>
             </div>
             {p.submodules && p.submodules.items.length > 0 && <SubmoduleToggle {...p.submodules} />}
-            {p.historyHref && (
-              <Button asChild variant="outline">
-                <Link href={p.historyHref}><Icon name="clock" size={16} /> Analysis history</Link>
-              </Button>
-            )}
           </div>
         </div>
         <div className="dashboard-heading-actions">
           <div className="dashboard-action-buttons">
             <div className="scan-action">
-              <span className="scan-time">Last scanned {p.lastScanned}</span>
+              {/* quando foi analisado e as análises anteriores ficam juntos: as duas coisas são sobre o histórico */}
+              <span className="scan-meta">
+                <span className="scan-time">Last scanned {p.lastScanned}</span>
+                {p.historyHref && (
+                  <Link href={p.historyHref} className="scan-history-link"><Icon name="clock" size={14} /> Analysis history</Link>
+                )}
+              </span>
               {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan} disabled={p.scanning} aria-busy={p.scanning || undefined}><Icon name="bolt" size={16} /> Scan Now</button>}
             </div>
             <button type="button" className="button button-outline export-report" onClick={p.onExport}>

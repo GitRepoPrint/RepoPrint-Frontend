@@ -710,3 +710,34 @@
 .dashboard-tabs {
   margin-top: 0;
 }
+
+/* "Last scanned" e o histórico: texto discreto ao lado das ações, não mais um botão */
+.scan-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
+}
+
+.scan-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 4px;
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.scan-history-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scan-history-link:focus-visible {
+  outline: 2px solid #a994ff;
+  outline-offset: 3px;
+}
