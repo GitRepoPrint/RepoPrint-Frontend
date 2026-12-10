@@ -12,7 +12,8 @@ import type { CodeStats } from "@/lib/dfd/code-read";
 import { initiallyOpen as openAtStart, previewGraph, previewModel } from "@/lib/dfd/preview";
 import { describeProgress } from "@/lib/progress";
 import { isDemoRepository } from "@/lib/api/repositories";
-import { risksByNode, SEVERITY_LABEL } from "@/lib/findings";
+import { risksByNode } from "@/lib/findings";
+import { NodeFindings } from "@/components/dfd/node-findings";
 import { attachLinddunFindingsToDfdModel } from "@/linddun";
 import type { LinddunReport } from "@/linddun";
 import { attachStrideFindingsToDfdModel } from "@/stride";
@@ -248,20 +249,7 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
               </div>
             )}
             {nodeFindings.length > 0 ? (
-              <ul className="dfd-node-findings">
-                {nodeFindings.map((f) => (
-                  <li key={f.id}>
-                    <div className="dfd-node-finding-top">
-                      {f.severity && (
-                        <span className={`threat-report-severity ${f.severity}`}>{SEVERITY_LABEL[f.severity]}</span>
-                      )}
-                      <strong>{f.title}</strong>
-                    </div>
-                    <span>{f.framework} · {f.category}</span>
-                    <code>{f.file}</code>
-                  </li>
-                ))}
-              </ul>
+              <NodeFindings key={node.id} findings={nodeFindings} />
             ) : !node.evidence ? (
               <p className="dfd-node-empty">No findings on this component.</p>
             ) : null}

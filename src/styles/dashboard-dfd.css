@@ -573,43 +573,6 @@
   }
 }
 
-.dfd-node-findings {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dfd-node-findings li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  background: var(--c-surface);
-}
-
-.dfd-node-finding-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.dfd-node-finding-top strong {
-  color: var(--c-text);
-  font-size: 15px;
-}
-
-.dfd-node-findings li > span {
-  color: var(--c-text-2);
-  font-size: 14px;
-}
-
 .dfd-node-empty {
   margin: 0;
   color: var(--c-text-2);
@@ -623,7 +586,7 @@
   font-size: 14px;
 }
 
-.dfd-node-panel code {
+.dfd-node-panel code:not([data-slot]) {
   padding: 2px 7px;
   border: 1px solid var(--c-border-strong);
   border-radius: 6px;
