@@ -32,45 +32,48 @@ export function DashboardHeader(p: DashboardHeaderProps) {
   return (
     <div className="dashboard-heading">
       <div className="dashboard-heading-primary">
-        <h1 className="dashboard-repository-title">
-          <button type="button" className="dashboard-back-button" aria-label={p.backLabel ?? "Back to repositories"} title={p.backLabel ?? "Back to repositories"} onClick={p.onBack}>
-            <Icon name="arrow" size={18} />
-          </button>
-          <Icon name="github" size={25} /> <span>{p.repository}</span>
-        </h1>
+        {/* uma só linha: repositório, branch e histórico à esquerda; quando foi analisado e as ações à direita */}
+        <div className="dashboard-heading-title">
+          <h1 className="dashboard-repository-title">
+            <button type="button" className="dashboard-back-button" aria-label={p.backLabel ?? "Back to repositories"} title={p.backLabel ?? "Back to repositories"} onClick={p.onBack}>
+              <Icon name="arrow" size={18} />
+            </button>
+            <Icon name="github" size={25} /> <span>{p.repository}</span>
+          </h1>
+          <div className="dashboard-controls">
+            <div className="dropdown-wrap">
+              <DropdownMenu>
+                <DropdownMenuTrigger className="branch-button">
+                  <Icon name="branch" size={14} /> {p.branch} <Icon name="chevron" size={13} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-[190px]">
+                  {p.branches.map((item) => (
+                    <DropdownMenuItem key={item} onSelect={() => p.onBranchChange(item)}>
+                      {item}{p.branch === item && <Icon name="check" size={14} />}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            {p.submodules && p.submodules.items.length > 0 && <SubmoduleToggle {...p.submodules} />}
+            {p.historyHref && (
+              <Button asChild variant="outline">
+                <Link href={p.historyHref}><Icon name="clock" size={16} /> Analysis history</Link>
+              </Button>
+            )}
+          </div>
+        </div>
         <div className="dashboard-heading-actions">
           <div className="dashboard-action-buttons">
             <div className="scan-action">
-              {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan} disabled={p.scanning} aria-busy={p.scanning || undefined}><Icon name="bolt" size={16} /> Scan Now</button>}
               <span className="scan-time">Last scanned {p.lastScanned}</span>
+              {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan} disabled={p.scanning} aria-busy={p.scanning || undefined}><Icon name="bolt" size={16} /> Scan Now</button>}
             </div>
             <button type="button" className="button button-outline export-report" onClick={p.onExport}>
               <Icon name="download" size={17} /> Export PDF Report
             </button>
           </div>
         </div>
-      </div>
-      <div className="dashboard-controls">
-        <div className="dropdown-wrap">
-          <DropdownMenu>
-            <DropdownMenuTrigger className="branch-button">
-              <Icon name="branch" size={14} /> {p.branch} <Icon name="chevron" size={13} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-[190px]">
-              {p.branches.map((item) => (
-                <DropdownMenuItem key={item} onSelect={() => p.onBranchChange(item)}>
-                  {item}{p.branch === item && <Icon name="check" size={14} />}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        {p.submodules && p.submodules.items.length > 0 && <SubmoduleToggle {...p.submodules} />}
-        {p.historyHref && (
-          <Button asChild variant="outline">
-            <Link href={p.historyHref}><Icon name="clock" size={16} /> Analysis history</Link>
-          </Button>
-        )}
       </div>
     </div>
   );

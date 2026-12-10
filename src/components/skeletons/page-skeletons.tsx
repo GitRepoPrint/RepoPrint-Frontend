@@ -282,29 +282,31 @@ export function DashboardSkeleton() {
       <Announce>{name ? `Loading ${name}` : "Loading the repository"}</Announce>
       <div className="dashboard-heading">
         <div className="dashboard-heading-primary">
-          <h1 className="dashboard-repository-title">
-            <button type="button" className="dashboard-back-button" aria-label="Back to repositories" title="Back to repositories" disabled tabIndex={-1}>
-              <Icon name="arrow" size={18} />
-            </button>
-            <Icon name="github" size={25} /> <span>{name ?? <Skeleton inline width={220} height={28} />}</span>
-          </h1>
+          <div className="dashboard-heading-title">
+            <h1 className="dashboard-repository-title">
+              <button type="button" className="dashboard-back-button" aria-label="Back to repositories" title="Back to repositories" disabled tabIndex={-1}>
+                <Icon name="arrow" size={18} />
+              </button>
+              <Icon name="github" size={25} /> <span>{name ?? <Skeleton inline width={220} height={28} />}</span>
+            </h1>
+            <div className="dashboard-controls">
+              <div className="dropdown-wrap">
+                <span className="branch-button"><Icon name="branch" size={14} /> <Skeleton inline width={44} height={14} /> <Icon name="chevron" size={13} /></span>
+              </div>
+              <Button variant="outline" disabled tabIndex={-1}><Icon name="clock" size={16} /> Analysis history</Button>
+            </div>
+          </div>
           <div className="dashboard-heading-actions">
             <div className="dashboard-action-buttons">
               <div className="scan-action">
-                <button type="button" className="button button-primary scan-now" disabled tabIndex={-1}><Icon name="bolt" size={16} /> Scan Now</button>
                 <span className="scan-time"><Skeleton inline width={120} height={12} /></span>
+                <button type="button" className="button button-primary scan-now" disabled tabIndex={-1}><Icon name="bolt" size={16} /> Scan Now</button>
               </div>
               <button type="button" className="button button-outline export-report" disabled tabIndex={-1}>
                 <Icon name="download" size={17} /> Export PDF Report
               </button>
             </div>
           </div>
-        </div>
-        <div className="dashboard-controls">
-          <div className="dropdown-wrap">
-            <span className="branch-button"><Icon name="branch" size={14} /> <Skeleton inline width={44} height={14} /> <Icon name="chevron" size={13} /></span>
-          </div>
-          <Button variant="outline" disabled tabIndex={-1}><Icon name="clock" size={16} /> Analysis history</Button>
         </div>
       </div>
 

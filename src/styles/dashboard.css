@@ -656,3 +656,57 @@
 .theme-dark .submodule-count {
   color: #a1a1aa;
 }
+
+/* Cabeçalho numa só linha: repositório, branch e histórico à esquerda; quando foi analisado e as ações à direita.
+   Em ecrãs estreitos as duas metades passam para linhas separadas. */
+.dashboard-heading {
+  padding-bottom: 16px;
+}
+
+.dashboard-heading-primary {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.dashboard-heading-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  min-width: 0;
+}
+
+.dashboard-heading h1.dashboard-repository-title {
+  font-size: 22px;
+}
+
+.dashboard-heading .dashboard-controls {
+  gap: 8px;
+  padding-top: 0;
+}
+
+.dashboard-heading-actions,
+.dashboard-action-buttons {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* pode encolher, para os botões passarem para a linha seguinte num ecrã estreito em vez de saírem do ecrã */
+.dashboard-heading-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.dashboard-heading .scan-action {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-heading .scan-time {
+  font-size: 13px;
+}
+
+.dashboard-tabs {
+  margin-top: 0;
+}
