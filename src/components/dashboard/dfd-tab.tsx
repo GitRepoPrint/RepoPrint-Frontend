@@ -210,27 +210,31 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
 
   return (
     <div className="dfd-tab">
-      {(detail?.available || onEdit) && (
+      {(inferred || caption || detail?.available || onEdit) && (
         <div className="dfd-tab-header">
+          {(inferred || caption) && (
+            <p className="dfd-notice" role="note">
+              <Icon name="info" size={15} />
+              <span>
+                {inferred && (
+                  <>
+                    {inferred.fallback === "application"
+                      ? `No compose files or Dockerfiles were found, so the configuration shows one application with what its dependencies reveal.${detail && !detail.available ? " Connect the code analysis service (NEXT_PUBLIC_BACKEND_URL) to see what the code does." : ""}`
+                      : `Inferred from ${inferred.files} configuration file${inferred.files === 1 ? "" : "s"} (compose, Dockerfiles, manifests).`}{" "}
+                    {inferred.codeRead === undefined
+                      ? "Source code is not read here."
+                      : `Combined with the code analysis (${inferred.codeRead}): open a component to see its parts.`}
+                    {inferred.partial && " Some files could not be read, so the diagram may be incomplete."}
+                  </>
+                )}
+                {caption && <span className="dfd-focus-caption"> {caption}</span>}
+              </span>
+            </p>
+          )}
           {detail?.available && <DetailBar detail={detail} />}
           {onEdit && <button type="button" className="button dfd-edit-button" onClick={onEdit}><Icon name="external" size={16} /> Edit DFD in Full Canvas</button>}
         </div>
       )}
-      {inferred && (
-        <p className="dfd-notice" role="note">
-          <Icon name="info" size={16} />
-          <span>
-            {inferred.fallback === "application"
-              ? `No compose files or Dockerfiles were found, so the configuration shows one application with what its dependencies reveal.${detail && !detail.available ? " Connect the code analysis service (NEXT_PUBLIC_BACKEND_URL) to see what the code does." : ""}`
-              : `Inferred from ${inferred.files} configuration file${inferred.files === 1 ? "" : "s"} (compose, Dockerfiles, manifests).`}{" "}
-            {inferred.codeRead === undefined
-              ? "Source code is not read here."
-              : `Combined with the code analysis (${inferred.codeRead}): open a component to see its parts.`}
-            {inferred.partial && " Some files could not be read, so the diagram may be incomplete."}
-          </span>
-        </p>
-      )}
-      {caption && <p className="dfd-focus-caption" role="note">{caption}</p>}
       <section className="dfd-preview-section" aria-label="Inferred Architecture and Data Flow Diagram">
         <div className="dfd-layout">
           <DfdScene model={model} risk={summary} selected={node.id} onSelect={onSelectNode} fit={Boolean(inferred)} />

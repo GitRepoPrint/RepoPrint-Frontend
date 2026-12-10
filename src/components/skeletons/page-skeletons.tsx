@@ -199,16 +199,16 @@ function DfdTabSkeleton() {
   return (
     <div className="dfd-tab">
       <div className="dfd-tab-header">
+        <p className="dfd-notice">
+          <Icon name="info" size={15} />
+          {/* a nota a sério tem duas linhas */}
+          <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+            <Skeleton height={13} />
+            <Skeleton width="45%" height={13} />
+          </span>
+        </p>
         <button type="button" className="button dfd-edit-button" disabled tabIndex={-1}><Icon name="external" size={16} /> Edit DFD in Full Canvas</button>
       </div>
-      <p className="dfd-notice">
-        <Icon name="info" size={16} />
-        {/* a nota a sério tem duas linhas */}
-        <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
-          <Skeleton height={14} />
-          <Skeleton width="45%" height={14} />
-        </span>
-      </p>
       <section className="dfd-preview-section">
         <div className="dfd-layout">
           <div className="dfd-preview">
