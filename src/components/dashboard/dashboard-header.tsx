@@ -42,8 +42,9 @@ export function DashboardHeader(p: DashboardHeaderProps) {
           <div className="dashboard-controls">
             <div className="dropdown-wrap">
               <DropdownMenu>
-                <DropdownMenuTrigger className="branch-button">
-                  <Icon name="branch" size={14} /> {p.branch} <Icon name="chevron" size={13} />
+                {/* um nome de branch comprido é cortado com "…" (o completo fica no title e no menu) para não partir a linha */}
+                <DropdownMenuTrigger className="branch-button" title={p.branch} aria-label={`Branch: ${p.branch}`}>
+                  <Icon name="branch" size={14} /> <span className="branch-name">{p.branch}</span> <Icon name="chevron" size={13} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-[190px]">
                   {p.branches.map((item) => (
