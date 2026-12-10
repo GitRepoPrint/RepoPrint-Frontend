@@ -14,6 +14,7 @@ const badgeVariants = cva(
         high: "border-destructive/30 bg-destructive-soft text-destructive",
         medium: "border-warn/30 bg-warn-soft text-warn",
         low: "border-border bg-muted text-muted-foreground",
+        good: "border-good/30 bg-good-soft text-good",
       },
     },
     defaultVariants: { variant: "default" },

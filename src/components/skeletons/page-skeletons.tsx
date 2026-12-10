@@ -237,15 +237,16 @@ function DfdTabSkeleton() {
             </div>
           </div>
           <aside className="dfd-node-panel">
-            <div className="dfd-node-panel-head">
-              <span className="dfd-node-panel-kicker">Selected component</span>
-              <h3><Skeleton inline width={160} height={24} /></h3>
-              <p className="dfd-node-panel-meta"><Skeleton inline width={200} height={14} /></p>
-              <p className="dfd-node-panel-meta"><Skeleton inline width={130} height={14} /></p>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="dfd-node-panel-kicker">Selected component</span>
+                <h3><Skeleton inline width={160} height={24} /></h3>
+                <p className="dfd-node-panel-meta"><Skeleton inline width={260} height={14} /></p>
+              </div>
             </div>
-            <div>
-              <span className="dfd-node-panel-kicker">Where this comes from</span>
-              <Skeleton height={44} />
+            <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3">
+              <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Where this comes from</span>
+              <Skeleton height={20} />
             </div>
           </aside>
         </div>
