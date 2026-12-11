@@ -79,15 +79,7 @@ button:disabled {
 }
 
 .section-kicker,
-.toolbox-section-label,
-.property-row > span,
-.findings-title,
-.finding-head,
-.finding-ref,
-.recommendation-heading,
-.canvas-watermark,
-.flow-label,
-.live-badge {
+.finding-head {
   font-family: "IBM Plex Mono", monospace;
   letter-spacing: 1.2px;
 }

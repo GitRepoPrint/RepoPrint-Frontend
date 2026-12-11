@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "arrow" | "arrowRight" | "bolt" | "branch" | "check" | "chevron" | "clock" | "close" | "code" | "database" | "download" | "external" | "file" | "flow" | "github" | "grid" | "info" | "layers" | "lock" | "message" | "minus" | "moon" | "more" | "plus" | "save" | "search" | "send" | "shield" | "sun" | "trend" | "warning";
+export type IconName = "arrow" | "arrowRight" | "bolt" | "branch" | "check" | "chevron" | "clock" | "close" | "code" | "database" | "download" | "external" | "file" | "flow" | "github" | "grid" | "info" | "layers" | "lock" | "message" | "minus" | "moon" | "more" | "plus" | "save" | "search" | "send" | "shield" | "sliders" | "sun" | "trend" | "warning";
 
 export function Icon({ name, size = 18, className = "" }: { name: IconName; size?: number; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
@@ -32,6 +32,7 @@ export function Icon({ name, size = 18, className = "" }: { name: IconName; size
     search: <><circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" /></>,
     send: <><path d="m22 2-7 20-4-9-9-4 20-7Zm0 0L11 13" /></>,
     shield: <><path d="m12 2 9 4v6c0 5.5-3.5 8.5-9 10-5.5-1.5-9-4.5-9-10V6l9-4Z" /><path d="m9 12 2 2 4-4" /></>,
+    sliders: <path d="M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M16 4v4M10 10v4M18 16v4" />,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
     trend: <><path d="m3 17 6-6 4 4 8-8m-6 0h6v6" /></>,
     warning: <><path d="M10.3 3.6 2.4 18a2 2 0 0 0 1.8 3h15.6a2 2 0 0 0 1.8-3L13.7 3.6a2 2 0 0 0-3.4 0Z" /><path d="M12 9v5m0 3h.01" /></>,
