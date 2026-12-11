@@ -28,6 +28,8 @@ import { downloadFile, fileBaseName } from "@/lib/download";
 import { diagramKey, useSavedAnalysis } from "@/lib/saved-analysis";
 import type { DfdFlowEdge, DfdFlowNode } from "@/lib/dfd/graph";
 import { autoLayout } from "@/lib/dfd/layout";
+import { readableViewport } from "@/lib/dfd/viewport";
+import { mainNodeId } from "@/lib/dfd/graph";
 import { prioritize } from "@/lib/findings";
 import { CanvasControls } from "./canvas-controls";
 import { CanvasToolbar } from "./canvas-toolbar";
@@ -39,7 +41,6 @@ import { NodePalette } from "./node-palette";
 // Definidos fora do componente: se mudassem a cada render, o React Flow recriava todos os nós.
 const nodeTypes = { dfd: DfdNode };
 const edgeTypes = { flow: FlowEdge };
-const FIT = { padding: 0.12, maxZoom: 1, duration: 200 } as const;
 const NODE_KINDS: DfdNodeKind[] = ["external", "process", "store"];
 
 
@@ -78,8 +79,22 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
   const router = useRouter();
   const { notify } = useToast();
   const { resolvedTheme } = useTheme();
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const { screenToFlowPosition, getNodes, getEdges, setViewport } = useReactFlow<DfdFlowNode, DfdFlowEdge>();
   const canvasRef = useRef<HTMLDivElement>(null);
+  // Enquadra o diagrama sem descer abaixo de um zoom legível (ver lib/dfd/viewport.ts). Lê os nós do React Flow (e não do estado
+  // deste render), porque também se chama logo depois de os trocar.
+  const frame = useCallback(
+    (duration = 200) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      // Centra no componente selecionado (ao abrir, o principal: ver toFlowNodes); sem seleção, no principal
+      const current = getNodes();
+      const main = mainNodeId({ nodes: current.map((n) => ({ id: n.id, kind: n.data.kind })), edges: getEdges() });
+      const focus = (current.find((n) => n.selected) ?? current.find((n) => n.id === main))?.position;
+      setViewport(readableViewport(current.map((n) => n.position), rect.width, rect.height, focus), { duration });
+    },
+    [getNodes, getEdges, setViewport],
+  );
   // Numa análise guardada o diagrama editado guarda-se à parte (ver diagramKey) e "voltar" é para a cópia guardada
   const saved = useSavedAnalysis();
   const storageKey = diagramKey(analysis.repository, saved);
@@ -135,8 +150,8 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
     setNodes(toFlowNodes(next));
     setEdges(toFlowEdges(next));
     setSavedSerial(serializeDiagram(next));
-    requestAnimationFrame(() => fitView(FIT));
-  }, [viewKey, analysis.dfd, setNodes, setEdges, fitView]);
+    requestAnimationFrame(() => frame());
+  }, [viewKey, analysis.dfd, setNodes, setEdges, frame]);
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -184,7 +199,7 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
     setNodes((current) => current.map((n) => ({ ...n, position: positions.get(n.id) ?? n.position })));
     // As ligações também mudam de lado (ex.: baixo/cima em vez de direita/esquerda) para acompanhar as novas posições.
     setEdges(laidOut.edges.map(toFlowEdge));
-    requestAnimationFrame(() => fitView(FIT));
+    requestAnimationFrame(() => frame());
   }
 
   function save() {
@@ -248,8 +263,7 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
                 snapGrid={[GRID, GRID]}
                 minZoom={MIN_ZOOM}
                 maxZoom={MAX_ZOOM}
-                fitView
-                fitViewOptions={FIT}
+                onInit={() => frame(0)}
                 deleteKeyCode={["Backspace", "Delete"]}
                 connectionLineStyle={{ stroke: "var(--c-accent)", strokeWidth: 2 }}
                 attributionPosition="bottom-left"
@@ -286,7 +300,7 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
             <RiskKey>
               <li>Dashed lines are code dependencies</li>
             </RiskKey>
-            <CanvasControls onFit={() => fitView(FIT)} onLayout={layout} />
+            <CanvasControls onFit={() => frame()} onLayout={layout} />
           </div>
         </section>
         {panelOpen && (

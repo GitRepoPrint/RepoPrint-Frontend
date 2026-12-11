@@ -128,14 +128,36 @@ export function toFlowEdge(edge: DfdEdge): DfdFlowEdge {
   };
 }
 
-/** Nós do React Flow; o primeiro data store começa selecionado (como o "User DB" no mockup). */
+const KIND_RANK: Record<DfdNodeKind, number> = { process: 0, store: 1, external: 2 };
+
+/**
+ * O componente principal: o que tem mais ligações (é por onde passa mais do fluxo). Num empate ganha um processo (é onde os dados
+ * são tratados) e depois o que vem primeiro. É nele que o canvas abre e é ele que começa selecionado.
+ */
+export function mainNodeId(diagram: { nodes: { id: string; kind: DfdNodeKind }[]; edges: { source: string; target: string }[] }): string | undefined {
+  const degree = new Map<string, number>();
+  for (const e of diagram.edges) {
+    degree.set(e.source, (degree.get(e.source) ?? 0) + 1);
+    degree.set(e.target, (degree.get(e.target) ?? 0) + 1);
+  }
+  let best: { id: string; kind: DfdNodeKind } | undefined;
+  for (const n of diagram.nodes) {
+    if (!best) { best = n; continue; }
+    const d = degree.get(n.id) ?? 0;
+    const bd = degree.get(best.id) ?? 0;
+    if (d > bd || (d === bd && KIND_RANK[n.kind] < KIND_RANK[best.kind])) best = n;
+  }
+  return best?.id;
+}
+
+/** Nós do React Flow; o componente principal (mainNodeId) começa selecionado, para o painel mostrar logo o que interessa. */
 export function toFlowNodes(diagram: Diagram): DfdFlowNode[] {
-  const firstStore = diagram.nodes.find((n) => n.kind === "store")?.id;
+  const main = mainNodeId(diagram);
   return diagram.nodes.map(({ id, position, ...data }) => ({
     id,
     type: "dfd",
     position,
-    selected: id === firstStore,
+    selected: id === main,
     data,
   }));
 }
