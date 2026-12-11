@@ -969,3 +969,20 @@
   align-items: center;
   gap: 10px;
 }
+
+/* Legenda das formas: só a forma conta (a cor do contorno é a do risco), por isso fica na cor do texto */
+.dfd-risk-key .dfd-kind-key svg {
+  color: var(--c-text-2);
+}
+
+.dfd-risk-key .dfd-key-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--c-border);
+}
+
+/* A legenda parte-se em mais linhas antes de empurrar os controlos de zoom para baixo; só num ecrã estreito ficam um por cima do outro */
+.dfd-preview-footer .dfd-risk-key {
+  flex: 1 1 320px;
+  min-width: 0;
+}

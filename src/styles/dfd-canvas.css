@@ -67,3 +67,13 @@
 .canvas-surface .react-flow {
   --xy-attribution-background-color: transparent;
 }
+
+/* Igual à prévia: a legenda parte-se em mais linhas e os controlos ficam sempre à direita */
+.canvas-status .dfd-risk-key {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.canvas-status .dfd-preview-toolbar {
+  flex-shrink: 0;
+}

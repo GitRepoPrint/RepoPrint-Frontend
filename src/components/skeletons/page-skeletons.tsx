@@ -224,13 +224,7 @@ function DfdTabSkeleton() {
               </div>
             </div>
             <div className="dfd-preview-footer">
-              <ul className="dfd-risk-key">
-                <li><i className="risk-high" />High</li>
-                <li><i className="risk-medium" />Medium</li>
-                <li><i className="risk-low" />Low</li>
-                <li><i className="risk-none" />No findings</li>
-                <li>Number shows the findings on each component</li>
-              </ul>
+              <RiskKey />
               <div className="dfd-preview-toolbar">
                 <button type="button" aria-label="Zoom out" disabled tabIndex={-1}><Icon name="minus" size={15} /></button>
                 <span className="dfd-preview-zoom">100%</span>
