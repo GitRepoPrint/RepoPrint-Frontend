@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { DfdScene, KIND_LABEL } from "@/components/dfd/dfd-scene";
 import { InstallAppButton } from "@/components/dfd/install-app-button";
 import { Icon } from "@/components/ui/icon";
@@ -12,7 +12,11 @@ import type { CodeStats } from "@/lib/dfd/code-read";
 import { initiallyOpen as openAtStart, previewGraph, previewModel } from "@/lib/dfd/preview";
 import { describeProgress } from "@/lib/progress";
 import { isDemoRepository } from "@/lib/api/repositories";
-import { risksByNode, SEVERITY_LABEL } from "@/lib/findings";
+import { risksByNode } from "@/lib/findings";
+import { NodeFindings } from "@/components/dfd/node-findings";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { attachLinddunFindingsToDfdModel } from "@/linddun";
 import type { LinddunReport } from "@/linddun";
 import { attachStrideFindingsToDfdModel } from "@/stride";
@@ -170,18 +174,30 @@ const githubLink = (repository: string, evidence: DfdEvidence) =>
 
 function Evidence({ repository, node }: { repository: string; node: DfdNodeData }) {
   return (
-    <ul className="dfd-evidence" aria-label={`Where ${node.title} comes from`}>
+    <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label={`Where ${node.title} comes from`}>
       {node.evidence?.map((item, index) => (
-        <li key={index}>
+        <li key={index} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
           {item.file ? (
-            <a href={githubLink(repository, item)} target="_blank" rel="noreferrer">
+            <a href={githubLink(repository, item)} target="_blank" rel="noreferrer" className="text-inherit no-underline hover:[&_code]:border-ring">
               <code>{item.file}{item.line ? `:${item.line}` : ""}</code>
             </a>
           ) : null}
-          {item.note ? <span>{item.note}</span> : null}
+          {item.note ? <span className="text-muted-foreground [overflow-wrap:anywhere]">{item.note}</span> : null}
         </li>
       ))}
     </ul>
+  );
+}
+
+const CONFIDENCE_BADGE = { high: "good", medium: "medium", low: "high" } as const;
+
+/** Caixa compacta com um título pequeno, para os detalhes do componente. */
+function DetailBox({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3">
+      <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{title}</span>
+      {children}
+    </div>
   );
 }
 
@@ -194,74 +210,77 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
 
   return (
     <div className="dfd-tab">
-      {(detail?.available || onEdit) && (
+      {(inferred || caption || detail?.available || onEdit) && (
         <div className="dfd-tab-header">
+          {(inferred || caption) && (
+            <p className="dfd-notice" role="note">
+              <Icon name="info" size={15} />
+              <span>
+                {inferred && (
+                  <>
+                    {inferred.fallback === "application"
+                      ? `No compose files or Dockerfiles were found, so the configuration shows one application with what its dependencies reveal.${detail && !detail.available ? " Connect the code analysis service (NEXT_PUBLIC_BACKEND_URL) to see what the code does." : ""}`
+                      : `Inferred from ${inferred.files} configuration file${inferred.files === 1 ? "" : "s"} (compose, Dockerfiles, manifests).`}{" "}
+                    {inferred.codeRead === undefined
+                      ? "Source code is not read here."
+                      : `Combined with the code analysis (${inferred.codeRead}): open a component to see its parts.`}
+                    {inferred.partial && " Some files could not be read, so the diagram may be incomplete."}
+                  </>
+                )}
+                {caption && <span className="dfd-focus-caption"> {caption}</span>}
+              </span>
+            </p>
+          )}
           {detail?.available && <DetailBar detail={detail} />}
           {onEdit && <button type="button" className="button dfd-edit-button" onClick={onEdit}><Icon name="external" size={16} /> Edit DFD in Full Canvas</button>}
         </div>
       )}
-      {inferred && (
-        <p className="dfd-notice" role="note">
-          <Icon name="info" size={16} />
-          <span>
-            {inferred.fallback === "application"
-              ? `No compose files or Dockerfiles were found, so the configuration shows one application with what its dependencies reveal.${detail && !detail.available ? " Connect the code analysis service (NEXT_PUBLIC_BACKEND_URL) to see what the code does." : ""}`
-              : `Inferred from ${inferred.files} configuration file${inferred.files === 1 ? "" : "s"} (compose, Dockerfiles, manifests).`}{" "}
-            {inferred.codeRead === undefined
-              ? "Source code is not read here."
-              : `Combined with the code analysis (${inferred.codeRead}): open a component to see its parts.`}
-            {inferred.partial && " Some files could not be read, so the diagram may be incomplete."}
-          </span>
-        </p>
-      )}
-      {caption && <p className="dfd-focus-caption" role="note">{caption}</p>}
       <section className="dfd-preview-section" aria-label="Inferred Architecture and Data Flow Diagram">
         <div className="dfd-layout">
           <DfdScene model={model} risk={summary} selected={node.id} onSelect={onSelectNode} fit={Boolean(inferred)} />
           <aside className="dfd-node-panel" aria-live="polite" aria-labelledby="dfd-node-title">
-            <div className="dfd-node-panel-head">
-              <span className="dfd-node-panel-kicker">Selected component</span>
-              <h3 id="dfd-node-title">{node.title}</h3>
-              <p className="dfd-node-panel-meta">{KIND_LABEL[node.kind]} · {node.classification} · <code>{node.code}</code></p>
-              {node.confidence && (
-                <p className="dfd-node-panel-meta">
-                  <span className={`dfd-confidence ${node.confidence}`}>{node.confidence} confidence</span>
-                  {node.technology ? <> · {node.technology}</> : null}
-                </p>
-              )}
-              {node.facts && node.facts.length > 0 && <p className="dfd-node-panel-meta">{node.facts.join(" · ")}</p>}
-              {node.expandable && onToggleExpand ? (
-                <button type="button" className="button button-outline dfd-node-open" onClick={() => onToggleExpand(node.id)} aria-expanded={node.expanded}>
-                  {node.expanded ? "Collapse parts" : `Show ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}`}
-                </button>
-              ) : null}
-              {nodeFindings.length > 0 && (
-                <button type="button" className="button button-primary dfd-node-open" onClick={() => onOpenThreats(node.id)}>
-                  Open in Threat Modeling
-                </button>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="dfd-node-panel-kicker">Selected component</span>
+                <h3 id="dfd-node-title">{node.title}</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="dfd-node-panel-meta">{KIND_LABEL[node.kind]} · {node.classification}</span>
+                  <code>{node.code}</code>
+                  {node.confidence && <Badge variant={CONFIDENCE_BADGE[node.confidence]} className="capitalize">{node.confidence} confidence</Badge>}
+                  {node.technology && <Badge variant="outline">{node.technology}</Badge>}
+                </div>
+              </div>
+              {(Boolean(node.expandable && onToggleExpand) || nodeFindings.length > 0) && (
+                <div className="flex flex-wrap gap-2">
+                  {node.expandable && onToggleExpand ? (
+                    <Button type="button" variant="outline" onClick={() => onToggleExpand(node.id)} aria-expanded={node.expanded}>
+                      {node.expanded ? "Collapse parts" : `Show ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}`}
+                    </Button>
+                  ) : null}
+                  {nodeFindings.length > 0 && (
+                    <Button type="button" onClick={() => onOpenThreats(node.id)}>Open in Threat Modeling</Button>
+                  )}
+                </div>
               )}
             </div>
-            {node.evidence && (
-              <div>
-                <span className="dfd-node-panel-kicker">Where this comes from</span>
-                <Evidence repository={repository} node={node} />
+            {(node.evidence || (node.facts && node.facts.length > 0)) && (
+              <div className={cn("grid gap-3", node.evidence && node.facts && node.facts.length > 0 && "md:grid-cols-2")}>
+                {node.evidence && (
+                  <DetailBox title="Where this comes from">
+                    <Evidence repository={repository} node={node} />
+                  </DetailBox>
+                )}
+                {node.facts && node.facts.length > 0 && (
+                  <DetailBox title="Details">
+                    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-foreground">
+                      {node.facts.map((fact) => <li key={fact} className="[overflow-wrap:anywhere]">{fact}</li>)}
+                    </ul>
+                  </DetailBox>
+                )}
               </div>
             )}
             {nodeFindings.length > 0 ? (
-              <ul className="dfd-node-findings">
-                {nodeFindings.map((f) => (
-                  <li key={f.id}>
-                    <div className="dfd-node-finding-top">
-                      {f.severity && (
-                        <span className={`threat-report-severity ${f.severity}`}>{SEVERITY_LABEL[f.severity]}</span>
-                      )}
-                      <strong>{f.title}</strong>
-                    </div>
-                    <span>{f.framework} · {f.category}</span>
-                    <code>{f.file}</code>
-                  </li>
-                ))}
-              </ul>
+              <NodeFindings key={node.id} findings={nodeFindings} />
             ) : !node.evidence ? (
               <p className="dfd-node-empty">No findings on this component.</p>
             ) : null}

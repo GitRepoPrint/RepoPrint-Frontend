@@ -656,3 +656,100 @@
 .theme-dark .submodule-count {
   color: #a1a1aa;
 }
+
+/* Cabeçalho numa só linha: repositório, branch e histórico à esquerda; quando foi analisado e as ações à direita.
+   Em ecrãs estreitos as duas metades passam para linhas separadas. */
+.dashboard-heading {
+  padding-bottom: 16px;
+}
+
+.dashboard-heading-primary {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+
+.dashboard-heading-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  min-width: 0;
+}
+
+.dashboard-heading h1.dashboard-repository-title {
+  font-size: 22px;
+}
+
+.dashboard-heading .dashboard-controls {
+  gap: 8px;
+  padding-top: 0;
+}
+
+.dashboard-heading-actions,
+.dashboard-action-buttons {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* pode encolher, para os botões passarem para a linha seguinte num ecrã estreito em vez de saírem do ecrã */
+.dashboard-heading-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.dashboard-heading .scan-action {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-heading .scan-time {
+  font-size: 13px;
+}
+
+.dashboard-tabs {
+  margin-top: 0;
+}
+
+/* "Last scanned" e o histórico: texto discreto ao lado das ações, não mais um botão */
+.scan-meta {
+  display: inline-flex;
+  flex-direction: column; /* duas linhas curtas na altura dos botões ocupam menos largura do que uma comprida */
+  align-items: flex-end;
+  gap: 2px;
+  line-height: 1.3;
+}
+
+.scan-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 4px;
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.scan-history-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scan-history-link:focus-visible {
+  outline: 2px solid #a994ff;
+  outline-offset: 3px;
+}
+
+/* nomes de branch compridos (WW-13-client-organizations) não empurram o resto do cabeçalho para outra linha */
+.dashboard-controls .branch-button {
+  max-width: 220px;
+}
+
+.branch-button .branch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
