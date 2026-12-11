@@ -1,0 +1,69 @@
+/* Canvas do DFD (vista completa): um editor de página inteira, com as peças e as cores do resto da aplicação.
+   As classes da prévia do dashboard (dfd-preview-*, dfd-node-panel) não se usam aqui como contentores: têm regras de grelha e de
+   tamanho pensadas para a prévia que estragam um canvas. Reutilizam-se só as peças pequenas (.dfd-preview-toolbar, .dfd-risk-key,
+   .dashboard-back-button, .branch-button, .dashboard-tab, os botões do cabeçalho do dashboard). */
+
+.canvas-bar {
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.canvas-title {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* a área de desenho: o mesmo fundo e os mesmos pontos da prévia do dashboard (.dfd-preview-viewport) */
+.canvas-surface {
+  background-color: #0a0a0c;
+  --xy-background-pattern-color: #29292f;
+}
+
+.theme-light .canvas-surface {
+  background-color: #fafafa;
+  --xy-background-pattern-color: #d4d4d8;
+}
+
+/* a barra de baixo, como a barra de estado de um editor: a legenda da prévia à esquerda e a barra de zoom à direita */
+.canvas-status {
+  background: var(--c-surface);
+  border-top: 1px solid var(--c-border);
+}
+
+.canvas-status .dfd-risk-key {
+  font-size: 12px;
+}
+
+/* o painel do componente: o mesmo conteúdo do painel da prévia (.dfd-node-panel), numa coluna */
+.canvas-panel {
+  background: var(--c-surface);
+  border-left: 1px solid var(--c-border);
+}
+
+.canvas-panel h2 {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.canvas-panel code {
+  padding: 1px 6px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 6px;
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font:
+    600 12px "IBM Plex Mono",
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+.canvas-surface .react-flow {
+  --xy-attribution-background-color: transparent;
+}

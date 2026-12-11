@@ -7,8 +7,11 @@
 // bloco que cintila. A Toolbox, o Inspector e a barra do diagrama são os próprios componentes. Quem muda uma página muda aqui também:
 // skeletons.test.tsx confere que os textos fixos continuam iguais aos da página.
 import { useParams, useSearchParams } from "next/navigation";
+import { ReactFlowProvider } from "@xyflow/react";
+import { CanvasControls } from "@/components/canvas/canvas-controls";
 import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
 import { NodePalette } from "@/components/canvas/node-palette";
+import { RiskKey } from "@/components/dfd/risk-key";
 import { FocusBar } from "@/components/dfd/focus-bar";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -340,34 +343,41 @@ export function CanvasSkeleton() {
   const branch = useSearchParams().get("branch");
   const name = repoFromSlug(String(repoId ?? ""));
 
-  // A barra de cima e a paleta são as do canvas (inertes): o esqueleto não pode ter um tamanho diferente do da página
+  // As mesmas peças do editor (barras, paleta, barra de estado, painel), inertes: o esqueleto não pode ter outro tamanho
   return (
     <TooltipProvider>
-      <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden bg-background sk-mask" aria-busy="true">
-        <Announce>Loading the diagram</Announce>
-        <div aria-hidden="true" inert>
-          <CanvasToolbar
-            repository={name ?? <Skeleton inline width={120} height={12} />}
-            branch={branch ?? <Skeleton inline width={36} height={12} />}
-            dirty={false}
-            onBack={noop}
-            onSave={noop}
-            onExport={noop}
-          >
+      <ReactFlowProvider>
+        <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden sk-mask" aria-busy="true">
+          <Announce>Loading the diagram</Announce>
+          <div aria-hidden="true" inert>
+            <CanvasToolbar
+              repository={name ?? <Skeleton inline width={120} height={12} />}
+              branch={branch ?? <Skeleton inline width={36} height={12} />}
+              dirty={false}
+              onBack={noop}
+              onSave={noop}
+              onExport={noop}
+            />
             <FocusBar focus={PLACEHOLDER_FOCUS} loading />
-          </CanvasToolbar>
-        </div>
-        <div className="relative min-h-0 flex-1" aria-hidden="true" inert>
-          <div className="absolute inset-0 grid place-items-center">
-            <div className="sk-row" style={{ gap: 56 }}>
-              <Skeleton width={130} height={54} />
-              <Skeleton circle width={90} height={90} />
-              <Skeleton width={150} height={72} />
-            </div>
           </div>
-          <NodePalette onAdd={noop} className="absolute top-1/2 left-3 -translate-y-1/2" />
+          <div className="flex min-h-0 flex-1" aria-hidden="true" inert>
+            <section className="flex min-w-0 flex-1 flex-col">
+              <div className="canvas-surface relative grid min-h-0 flex-1 place-items-center">
+                <div className="sk-row" style={{ gap: 56 }}>
+                  <Skeleton width={130} height={54} />
+                  <Skeleton circle width={90} height={90} />
+                  <Skeleton width={150} height={72} />
+                </div>
+                <div className="absolute top-3 left-3"><NodePalette onAdd={noop} /></div>
+              </div>
+              <div className="canvas-status flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2">
+                <RiskKey />
+                <CanvasControls onFit={noop} onLayout={noop} />
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
+      </ReactFlowProvider>
     </TooltipProvider>
   );
 }

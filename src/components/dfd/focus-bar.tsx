@@ -11,8 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DetailLevel, DfdFocus } from "@/hooks/use-dfd-focus";
 import { DEFAULT_LEVELS } from "@/hooks/use-dfd-focus";
 import type { DfdNodeKind } from "@/lib/api/types";
@@ -58,9 +57,6 @@ function summary(focus: DfdFocus): string {
 
 const parseLevels = (value: string): DetailLevel => (value === "all" ? "all" : (Number(value) as 1 | 2 | 3));
 
-const SEGMENT =
-  "inline-flex h-7 cursor-pointer items-center rounded-md px-2.5 text-[13px] font-semibold text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm";
-
 /** Quantos filtros estão fora do normal: é o número que aparece no botão "Filters". */
 function activeFilters(focus: DfdFocus): number {
   const { state } = focus;
@@ -68,9 +64,9 @@ function activeFilters(focus: DfdFocus): number {
 }
 
 /**
- * O que a vista completa do diagrama mostra. À vista fica só a escolha principal (fluxo principal, tudo ou à escolha) e quanto do
- * diagrama se está a ver; os filtros (tipos, níveis de pastas, testes e documentação) e a lista para escolher componentes abrem-se
- * num popover, para quem precisa deles (divulgação progressiva).
+ * O que a vista completa do diagrama mostra, numa barra de separadores com o aspeto dos do dashboard (.dashboard-tab): o fluxo principal, tudo
+ * ou à escolha. À direita, quanto do diagrama se está a ver e os filtros (tipos, níveis de pastas, testes e documentação), que se abrem
+ * num popover para quem precisa deles; em "Custom", também a lista para escolher componentes.
  */
 export function FocusBar({ focus, loading = false }: { focus: DfdFocus; loading?: boolean }) {
   const id = useId();
@@ -80,118 +76,121 @@ export function FocusBar({ focus, loading = false }: { focus: DfdFocus; loading?
   const [picking, setPicking] = useState(false);
 
   return (
-    <section className="flex flex-wrap items-center gap-2" aria-label="What the diagram shows">
-      <ToggleGroup
-        type="single"
-        aria-label="View"
+    <section className="canvas-bar flex flex-wrap items-end gap-x-4 px-3" aria-label="What the diagram shows">
+      <Tabs
         value={state.mode}
         onValueChange={(next) => {
-          if (!next) return;
           focus.setMode(next as FocusMode);
           if (next === "pick") setPicking(true);
         }}
-        className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5"
+        activationMode="manual"
       >
-        {MODES.map((mode) => (
-          <Tooltip key={mode.id}>
-            <TooltipTrigger asChild>
-              <ToggleGroupItem value={mode.id} className={SEGMENT}>{mode.label}</ToggleGroupItem>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{mode.hint}</TooltipContent>
-          </Tooltip>
-        ))}
-      </ToggleGroup>
+        <TabsList className="flex" aria-label="View">
+          {/* A dica vai no title: um Tooltip à volta do separador trocava-lhe o data-state e o ativo deixava de se ver */}
+          {MODES.map((mode) => <TabsTrigger key={mode.id} value={mode.id} className="dashboard-tab" title={mode.hint}>{mode.label}</TabsTrigger>)}
+        </TabsList>
+      </Tabs>
 
-      {state.mode === "pick" && (
-        <Popover open={picking} onOpenChange={setPicking}>
+      <div className="ml-auto flex flex-wrap items-center gap-2 self-center py-1.5">
+        {/* `loading`: o esqueleto da página usa esta mesma barra e só troca a frase, que ainda não se sabe */}
+        <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums" role={loading ? undefined : "status"}>
+          {loading ? <Skeleton inline width={110} height={12} /> : summary(focus)}
+        </span>
+
+        {state.mode === "pick" && (
+          <Popover open={picking} onOpenChange={setPicking}>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="outline" size="sm" aria-label={`Choose components, ${state.picked.length} chosen`}>
+                Choose components
+                <Badge variant="secondary" className="font-mono">{state.picked.length}</Badge>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              className="flex w-[360px] flex-col gap-3 p-3"
+              // Abre-se no mousedown do separador "Custom" e logo a seguir o separador recebe o foco: sem isto, o Radix tomava isso
+              // por um clique fora e fechava a lista no mesmo instante. Ao mudar de separador o popover desaparece na mesma (sai do "Custom").
+              onInteractOutside={(event) => {
+                if ((event.target as Element | null)?.closest?.('[role="tablist"]')) event.preventDefault();
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <label htmlFor={`${id}-search`} className="sr-only">Search components</label>
+                <div className="relative flex-1">
+                  <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    id={`${id}-search`}
+                    type="search"
+                    className="h-8 w-full rounded-md border border-input bg-field pr-2 pl-8 text-sm text-field-foreground outline-none placeholder:text-placeholder focus:border-field-ring"
+                    placeholder="Name, folder or technology"
+                    value={state.query}
+                    onChange={(event) => focus.setQuery(event.target.value)}
+                  />
+                </div>
+                <Select value={state.sort} onValueChange={(next) => focus.setSort(next as FocusSort)}>
+                  <SelectTrigger aria-label="Sort by" className="h-8! w-[140px]! text-xs!"><SelectValue>{SORTS.find((sort) => sort.id === state.sort)?.label}</SelectValue></SelectTrigger>
+                  <SelectContent>
+                    {SORTS.map((sort) => <SelectItem key={sort.id} value={sort.id}>{sort.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <ul className="m-0 -mx-1 flex max-h-72 list-none flex-col overflow-y-auto p-0" aria-label="Components">
+                {focus.rows.map((row) => (
+                  <li key={row.id}>
+                    <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-1 py-1.5 hover:bg-accent">
+                      <Checkbox checked={state.picked.includes(row.id)} onCheckedChange={() => focus.togglePicked(row.id)} />
+                      <span className="min-w-0 flex-1 truncate text-sm text-foreground">{row.name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{KIND_LABEL[row.kind]} · {row.connections}</span>
+                    </label>
+                  </li>
+                ))}
+                {focus.rows.length === 0 && <li className="px-1 py-4 text-center text-sm text-muted-foreground">No component matches.</li>}
+              </ul>
+            </PopoverContent>
+          </Popover>
+        )}
+
+        <Popover>
           <PopoverTrigger asChild>
-            <Button type="button" variant="outline" size="sm" aria-label={`Choose components, ${state.picked.length} chosen`}>
-              Choose components
-              <Badge variant="secondary" className="font-mono">{state.picked.length}</Badge>
+            <Button type="button" variant="outline" size="sm" aria-label={filters ? `Filters, ${filters} changed` : "Filters"}>
+              <Icon name="sliders" size={14} /> Filters
+              {filters > 0 && <Badge className="font-mono">{filters}</Badge>}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="flex w-[360px] flex-col gap-3 p-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor={`${id}-search`} className="sr-only">Search components</label>
-              <div className="relative flex-1">
-                <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  id={`${id}-search`}
-                  type="search"
-                  className="h-8 w-full rounded-md border border-input bg-field pr-2 pl-8 text-sm text-field-foreground outline-none placeholder:text-placeholder focus:border-field-ring"
-                  placeholder="Name, folder or technology"
-                  value={state.query}
-                  onChange={(event) => focus.setQuery(event.target.value)}
-                />
-              </div>
-              <Select value={state.sort} onValueChange={(next) => focus.setSort(next as FocusSort)}>
-                <SelectTrigger aria-label="Sort by" className="h-8! w-[140px]! text-xs!"><SelectValue>{SORTS.find((sort) => sort.id === state.sort)?.label}</SelectValue></SelectTrigger>
+          <PopoverContent align="end" className="flex w-72 flex-col gap-4">
+            <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+              <legend className="mb-2 p-0 text-xs font-semibold text-muted-foreground">Show</legend>
+              {KINDS.map((kind) => (
+                <label key={kind.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
+                  <Checkbox checked={state.kinds.has(kind.id)} onCheckedChange={() => focus.toggleKind(kind.id)} />
+                  <KindGlyph kind={kind.glyph} className="text-muted-foreground" />
+                  {kind.label}
+                </label>
+              ))}
+            </fieldset>
+            <Separator />
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={`${id}-levels`} className="text-sm text-foreground">Folder depth</label>
+              <Select value={String(state.levels)} onValueChange={(next) => focus.setLevels(parseLevels(next))}>
+                <SelectTrigger id={`${id}-levels`} className="h-8! w-[120px]! text-xs!"><SelectValue>{LEVELS.find((level) => level.id === state.levels)?.label}</SelectValue></SelectTrigger>
                 <SelectContent>
-                  {SORTS.map((sort) => <SelectItem key={sort.id} value={sort.id}>{sort.label}</SelectItem>)}
+                  {LEVELS.map((level) => <SelectItem key={String(level.id)} value={String(level.id)}>{level.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <ul className="m-0 -mx-1 flex max-h-72 list-none flex-col overflow-y-auto p-0" aria-label="Components">
-              {focus.rows.map((row) => (
-                <li key={row.id}>
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-1 py-1.5 hover:bg-accent">
-                    <Checkbox checked={state.picked.includes(row.id)} onCheckedChange={() => focus.togglePicked(row.id)} />
-                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">{row.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{KIND_LABEL[row.kind]} · {row.connections}</span>
-                  </label>
-                </li>
-              ))}
-              {focus.rows.length === 0 && <li className="px-1 py-4 text-center text-sm text-muted-foreground">No component matches.</li>}
-            </ul>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={`${id}-aux`} className="text-sm text-foreground">Tests, docs and examples</label>
+              <Switch id={`${id}-aux`} checked={state.includeAuxiliary} onCheckedChange={(next) => focus.setIncludeAuxiliary(next)} />
+            </div>
+            {filters > 0 && (
+              <>
+                <Separator />
+                <Button type="button" variant="ghost" size="sm" className="-ml-3 self-start" onClick={focus.reset}>Reset filters</Button>
+              </>
+            )}
           </PopoverContent>
         </Popover>
-      )}
-
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" aria-label={filters ? `Filters, ${filters} changed` : "Filters"}>
-            <Icon name="sliders" size={14} /> Filters
-            {filters > 0 && <Badge className="font-mono">{filters}</Badge>}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="flex w-72 flex-col gap-4">
-          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="mb-2 p-0 text-xs font-semibold text-muted-foreground">Show</legend>
-            {KINDS.map((kind) => (
-              <label key={kind.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
-                <Checkbox checked={state.kinds.has(kind.id)} onCheckedChange={() => focus.toggleKind(kind.id)} />
-                <KindGlyph kind={kind.glyph} className="text-muted-foreground" />
-                {kind.label}
-              </label>
-            ))}
-          </fieldset>
-          <Separator />
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor={`${id}-levels`} className="text-sm text-foreground">Folder depth</label>
-            <Select value={String(state.levels)} onValueChange={(next) => focus.setLevels(parseLevels(next))}>
-              <SelectTrigger id={`${id}-levels`} className="h-8! w-[120px]! text-xs!"><SelectValue>{LEVELS.find((level) => level.id === state.levels)?.label}</SelectValue></SelectTrigger>
-              <SelectContent>
-                {LEVELS.map((level) => <SelectItem key={String(level.id)} value={String(level.id)}>{level.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor={`${id}-aux`} className="text-sm text-foreground">Tests, docs and examples</label>
-            <Switch id={`${id}-aux`} checked={state.includeAuxiliary} onCheckedChange={(next) => focus.setIncludeAuxiliary(next)} />
-          </div>
-          {filters > 0 && (
-            <>
-              <Separator />
-              <Button type="button" variant="ghost" size="sm" className="self-start" onClick={focus.reset}>Reset filters</Button>
-            </>
-          )}
-        </PopoverContent>
-      </Popover>
-
-      {/* `loading`: o esqueleto da página usa esta mesma barra e só troca a frase, que ainda não se sabe */}
-      <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" role={loading ? undefined : "status"}>
-        {loading ? <Skeleton inline width={110} height={12} /> : summary(focus)}
-      </span>
+      </div>
     </section>
   );
 }

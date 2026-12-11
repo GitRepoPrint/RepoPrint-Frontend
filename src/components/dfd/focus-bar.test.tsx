@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { DfdFocus, FocusState } from "@/hooks/use-dfd-focus";
@@ -39,7 +40,7 @@ describe("FocusBar", () => {
   it("starts on the main flow and says how much of the diagram that is", () => {
     show(focusIn({}));
     expect(screen.getByRole("status").textContent).toBe("10 of 30 components");
-    expect(screen.getByRole("radio", { name: "Main flow" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Main flow" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("button", { name: /Choose components/ })).toBeNull();
   });
 
@@ -51,7 +52,8 @@ describe("FocusBar", () => {
   it("asks the hook for the view that was clicked", () => {
     const focus = focusIn({});
     show(focus);
-    fireEvent.click(screen.getByRole("radio", { name: "Everything" }));
+    // Os separadores do Radix mudam no mousedown (como os do dashboard)
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Everything" }));
     expect(focus.setMode).toHaveBeenCalledWith("all");
   });
 
@@ -101,5 +103,21 @@ describe("FocusBar", () => {
     show(focusIn({ mode: "pick", query: "zzz" }));
     fireEvent.click(screen.getByRole("button", { name: /Choose components/ }));
     expect(screen.getByText("No component matches.")).toBeTruthy();
+  });
+
+  it("keeps the list open after switching to Custom, even when the tab takes the focus", async () => {
+    function Harness() {
+      const [mode, setMode] = useState<FocusState["mode"]>("main");
+      return <TooltipProvider><FocusBar focus={{ ...focusIn({ mode }), setMode }} /></TooltipProvider>;
+    }
+    render(<Harness />);
+    const custom = screen.getByRole("tab", { name: "Custom" });
+    fireEvent.mouseDown(custom);
+    // O que o browser faz logo a seguir ao mousedown: o separador recebe o foco (antes, isto fechava a lista)
+    await act(async () => {
+      custom.focus();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.getByRole("list", { name: "Components" })).toBeTruthy();
   });
 });

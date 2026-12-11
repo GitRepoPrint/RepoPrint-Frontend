@@ -8,6 +8,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useToast } from "@/components/ui/toast";
+import { SavedBanner } from "@/components/history/saved-banner";
+import { RiskKey } from "@/components/dfd/risk-key";
+import { Icon } from "@/components/ui/icon";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { loadDiagram, saveDiagram } from "@/lib/api/diagram";
 import { repoSlug } from "@/lib/api/repositories";
@@ -39,13 +42,6 @@ const edgeTypes = { flow: FlowEdge };
 const FIT = { padding: 0.12, maxZoom: 1, duration: 200 } as const;
 const NODE_KINDS: DfdNodeKind[] = ["external", "process", "store"];
 
-// Cores do fundo em pontos e do minimap, a partir das cores do tema (variáveis CSS que o React Flow lê).
-const THEME_VARS = [
-  "[--xy-background-pattern-color:var(--c-dot)]",
-  "[--xy-minimap-background-color:var(--c-surface)]",
-  "[--xy-minimap-mask-background-color:color-mix(in_srgb,var(--c-lens)_75%,transparent)]",
-  "[--xy-attribution-background-color:transparent]",
-].join(" ");
 
 type CanvasViewProps = {
   analysis: RepositoryAnalysis;
@@ -104,6 +100,12 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
   const diagram = useMemo(() => toDiagram(nodes, edges), [nodes, edges]);
   const dirty = serializeDiagram(diagram) !== savedSerial;
   const selectedNode = nodes.find((n) => n.selected);
+  // O painel segue a seleção (abre ao selecionar, fecha sem seleção), a não ser que o utilizador o tenha aberto ou fechado à mão
+  // para a seleção atual; ao mudar de seleção volta a seguir. Assim não é preciso um efeito a sincronizar dois estados.
+  const selectedId = selectedNode?.id;
+  const [panelChoice, setPanelChoice] = useState<{ for: string | undefined; open: boolean } | null>(null);
+  const panelOpen = panelChoice && panelChoice.for === selectedId ? panelChoice.open : selectedId !== undefined;
+  const togglePanel = () => setPanelChoice({ for: selectedId, open: !panelOpen });
   // O que não toca no que está selecionado esmaece; sem seleção, tudo normal. É só o desenho: o que se guarda continua a ser `edges`.
   const shownEdges = useMemo(
     () => markEdges(edges, new Set(nodes.filter((n) => n.selected).map((n) => n.id)), new Set(edges.filter((e) => e.selected).map((e) => e.id))).map(({ state, ...edge }) => ({ ...edge, data: { ...edge.data!, state } })),
@@ -186,7 +188,6 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
   }
 
   function save() {
-    if (!dirty) return;
     if (saveDiagram(storageKey, diagram, live)) {
       setSavedSerial(serializeDiagram(diagram));
       notify("Diagram saved locally.");
@@ -208,78 +209,94 @@ function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const deselect = () => {
-    setNodes((current) => current.map((n) => (n.selected ? { ...n, selected: false } : n)));
-  };
-
   function exportSvg() {
     const svg = buildDiagramSvg(analysis.repository, diagram, resolvedTheme === "light" ? "light" : "dark");
     downloadFile(new Blob([svg], { type: "image/svg+xml" }), `${fileBaseName(analysis.repository)}-dfd.svg`);
     notify("SVG diagram exported.");
   }
 
+  // Um editor de página inteira: a barra de cima e a dos separadores, o canvas com a barra de estado por baixo e o painel do
+  // componente à direita (aparece com uma seleção e pode abrir-se e fechar-se à mão). O aspeto vem das peças da aplicação.
   return (
-    <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden bg-background">
+    <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden">
+      {saved && <div className="canvas-bar px-5 py-3"><SavedBanner saved={saved} /></div>}
       <CanvasToolbar
         repository={analysis.repository}
         branch={branch}
         dirty={dirty}
-        saved={saved !== null}
         onBack={() => router.push(saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`)}
         onSave={save}
         onExport={exportSvg}
-      >
-        {viewControls}
-      </CanvasToolbar>
+      />
+      {viewControls}
       <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1" ref={canvasRef}>
-          <NodeRiskContext.Provider value={risk}>
-            <ReactFlow
-              className={THEME_VARS}
-              nodes={nodes}
-              edges={shownEdges}
-              nodeTypes={nodeTypes}
-              edgeTypes={edgeTypes}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              isValidConnection={(c) => c.source !== c.target}
-              onDrop={onDrop}
-              onDragOver={onDragOver}
-              snapToGrid
-              snapGrid={[GRID, GRID]}
-              minZoom={MIN_ZOOM}
-              maxZoom={MAX_ZOOM}
-              fitView
-              fitViewOptions={FIT}
-              deleteKeyCode={["Backspace", "Delete"]}
-              connectionLineStyle={{ stroke: "var(--c-accent)", strokeWidth: 2 }}
-              attributionPosition="bottom-right"
-            >
-              <Background variant={BackgroundVariant.Dots} gap={GRID} size={1} bgColor="transparent" />
-              <MiniMap
-                pannable
-                zoomable
-                position="bottom-right"
-                nodeColor="var(--c-surface-2)"
-                nodeStrokeColor="var(--c-border-strong)"
-                nodeStrokeWidth={2}
-                style={{ width: 160, height: 100, marginBottom: 28 }}
-                className="overflow-hidden rounded-lg! border! border-border! shadow-md"
-                ariaLabel="Minimap"
-              />
-            </ReactFlow>
-          </NodeRiskContext.Provider>
-          <NodePalette onAdd={addNode} className="absolute top-1/2 left-3 z-5 -translate-y-1/2" />
-          <CanvasControls onFit={() => fitView(FIT)} onLayout={layout} className="absolute bottom-3 left-3 z-5" />
-        </div>
-        {selectedNode && (
+        <section className="flex min-w-0 flex-1 flex-col" aria-label="Data flow diagram">
+          <div className="canvas-surface relative min-h-0 flex-1" ref={canvasRef}>
+            <NodeRiskContext.Provider value={risk}>
+              <ReactFlow
+                nodes={nodes}
+                edges={shownEdges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
+                isValidConnection={(c) => c.source !== c.target}
+                onDrop={onDrop}
+                onDragOver={onDragOver}
+                snapToGrid
+                snapGrid={[GRID, GRID]}
+                minZoom={MIN_ZOOM}
+                maxZoom={MAX_ZOOM}
+                fitView
+                fitViewOptions={FIT}
+                deleteKeyCode={["Backspace", "Delete"]}
+                connectionLineStyle={{ stroke: "var(--c-accent)", strokeWidth: 2 }}
+                attributionPosition="bottom-left"
+              >
+                <Background variant={BackgroundVariant.Dots} gap={18} size={1} bgColor="transparent" />
+                <MiniMap
+                  pannable
+                  zoomable
+                  position="bottom-right"
+                  style={{ width: 150, height: 96 }}
+                  nodeColor="var(--c-surface-2)"
+                  nodeStrokeColor="var(--c-border-strong)"
+                  nodeStrokeWidth={2}
+                  bgColor="var(--c-surface)"
+                  maskColor="color-mix(in srgb, var(--c-lens) 70%, transparent)"
+                  className="overflow-hidden rounded-[9px] border border-border"
+                  ariaLabel="Minimap"
+                />
+              </ReactFlow>
+            </NodeRiskContext.Provider>
+            {/* O contentor posiciona; a barra lá dentro fica com o aspeto da da prévia (que no .app-shell é estática) */}
+            <div className="absolute top-3 left-3 z-5">
+              <NodePalette onAdd={addNode} />
+            </div>
+            <div className="absolute top-3 right-3 z-5">
+              <div className="dfd-preview-toolbar">
+                <button type="button" className="dfd-reset-button inline-flex! items-center gap-1.5" aria-pressed={panelOpen} onClick={togglePanel}>
+                  <Icon name="info" size={15} /> {panelOpen ? "Hide details" : "Show details"}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="canvas-status flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2">
+            <RiskKey>
+              <li>Dashed lines are code dependencies</li>
+            </RiskKey>
+            <CanvasControls onFit={() => fitView(FIT)} onLayout={layout} />
+          </div>
+        </section>
+        {panelOpen && (
           <Inspector
             node={selectedNode}
             findings={analysis.findings}
-            details={analysis.dfd.nodes.find((n) => n.id === selectedNode.id)}
+            details={selectedNode ? analysis.dfd.nodes.find((n) => n.id === selectedNode.id) : undefined}
             repository={analysis.repository}
-            onClose={deselect}
+            onClose={togglePanel}
+            className="w-[360px] shrink-0 overflow-y-auto"
           />
         )}
       </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { RiskKey } from "@/components/dfd/risk-key";
 import { Icon } from "@/components/ui/icon";
 import { titleLines } from "@/lib/dfd/labels";
 import type { DfdModel, DfdNodeData, DfdNodeKind, Severity } from "@/lib/api/types";
@@ -191,13 +192,7 @@ export function DfdScene({ model, risk, selected, onSelect, fit = false }: DfdSc
         </div>
       </div>
       <div className="dfd-preview-footer">
-        <ul className="dfd-risk-key" aria-label="Legend">
-          <li><i className="risk-high" />High</li>
-          <li><i className="risk-medium" />Medium</li>
-          <li><i className="risk-low" />Low</li>
-          <li><i className="risk-none" />No findings</li>
-          <li>Number shows the findings on each component</li>
-        </ul>
+        <RiskKey />
         <div className="dfd-preview-toolbar" aria-label="Diagram preview controls">
           <button type="button" title="Zoom out" aria-label="Zoom out" disabled={zoom <= range.min} onClick={() => setZoom((v) => stepZoom(v, -1, range))}><Icon name="minus" size={15} /></button>
           <span className="dfd-preview-zoom" {...(fit ? { "aria-live": "polite" as const } : {})}>{zoom}%</span>

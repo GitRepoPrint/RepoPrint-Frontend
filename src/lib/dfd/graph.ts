@@ -110,6 +110,8 @@ export function createNode(kind: DfdNodeKind, position: { x: number; y: number }
   };
 }
 
+const ARROW = { type: MarkerType.ArrowClosed, color: EDGE_COLOR, width: 18, height: 18, markerUnits: "userSpaceOnUse" } as const;
+
 export function toFlowEdge(edge: DfdEdge): DfdFlowEdge {
   return {
     id: edge.id,
@@ -120,8 +122,9 @@ export function toFlowEdge(edge: DfdEdge): DfdFlowEdge {
     type: "flow",
     // Um diagrama guardado antes de haver tipos de ligação não os tem: deduz-se da legenda
     data: { label: edge.label, kind: edge.kind ?? edgeKind(edge.label), ...(edge.bidirectional ? { bidirectional: true } : {}) },
-    markerEnd: { type: MarkerType.ArrowClosed, color: EDGE_COLOR, width: 16, height: 16 },
-    ...(edge.bidirectional ? { markerStart: { type: MarkerType.ArrowClosed, color: EDGE_COLOR, width: 16, height: 16 } } : {}),
+    // Em px (userSpaceOnUse): a seta não cresce quando a ligação engrossa ao ser realçada
+    markerEnd: ARROW,
+    ...(edge.bidirectional ? { markerStart: ARROW } : {}),
   };
 }
 

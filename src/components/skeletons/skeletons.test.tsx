@@ -175,9 +175,9 @@ describe("the repositories skeleton matches the repositories page", () => {
 });
 
 describe("the canvas skeleton matches the canvas", () => {
-  it("uses the real toolbar, view controls and component palette, so their sizes cannot differ", () => {
+  it("uses the real heading, tabs and toolbars, so their sizes cannot differ", () => {
     const out = html(createElement(CanvasSkeleton));
-    for (const text of ["Data flow diagram", "Back to overview", "Main flow", "Everything", "Custom", "Filters", "Export SVG", "Saved", "Add process", "Add data store", "Add external entity"]) {
+    for (const text of ["Data Flow Diagram", "Back to overview", "Save Diagram", "Export SVG", "Main flow", "Everything", "Custom", "Filters", "Add process", "Reset View", "Auto Layout", "No findings"]) {
       expect(out, text).toContain(text);
     }
   });
@@ -189,7 +189,7 @@ describe("the canvas skeleton matches the canvas", () => {
 
   it("shows the branch from the address when there is one", () => {
     query = new URLSearchParams("branch=develop");
-    expect(html(createElement(CanvasSkeleton))).toMatch(/<span class="sr-only">Branch <\/span>develop<\/span>/);
+    expect(html(createElement(CanvasSkeleton))).toMatch(/class="branch-button"[^>]*>.*?<\/svg> develop<\/span>/);
     query = new URLSearchParams();
   });
 });
