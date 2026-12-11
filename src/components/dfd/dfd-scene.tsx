@@ -16,7 +16,10 @@ function storePath(cx: number, cy: number) {
   return `M${cx - 73} ${ellipseY} C${cx - 73} ${cy - 29} ${cx - 41} ${top} ${cx} ${top} C${cx + 41} ${top} ${cx + 73} ${cy - 29} ${cx + 73} ${ellipseY} V${cy + 20} C${cx + 73} ${cy + 29} ${cx + 41} ${bottom} ${cx} ${bottom} C${cx - 41} ${bottom} ${cx - 73} ${cy + 29} ${cx - 73} ${cy + 20} Z`;
 }
 
-function ProcessLabel({ node }: { node: DfdNodeData }) {
+/** O que é preciso para desenhar a forma de um componente: a prévia e o canvas usam a mesma. */
+export type ShapeNode = Pick<DfdNodeData, "kind" | "title" | "subtitle" | "x" | "y">;
+
+function ProcessLabel({ node }: { node: ShapeNode }) {
   const lines = titleLines(node.title);
   const top = node.y - (lines.length === 2 ? 12 : 3);
   return (
@@ -32,7 +35,7 @@ function ProcessLabel({ node }: { node: DfdNodeData }) {
 /** Um título mais largo do que a forma é espremido até caber (um endereço como "maxcdn.bootstrapcdn.com" não se parte bem). */
 const fitTo = (title: string, width: number) => (title.length * 7.4 > width ? { textLength: width, lengthAdjust: "spacingAndGlyphs" as const } : {});
 
-export function NodeShape({ node }: { node: DfdNodeData }) {
+export function NodeShape({ node }: { node: ShapeNode }) {
   const { x, y } = node;
   if (node.kind === "external") {
     return (
@@ -68,7 +71,7 @@ function expandBadgePosition(node: DfdNodeData) {
   return { x: node.x + 66, y: node.y + 28 };
 }
 
-function badgePosition(node: DfdNodeData) {
+export function badgePosition(node: ShapeNode) {
   if (node.kind === "external") return { x: node.x + 62, y: node.y - 25 };
   if (node.kind === "process") return { x: node.x + 31, y: node.y - 31 };
   return { x: node.x + 66, y: node.y - 28 };

@@ -5,9 +5,10 @@ import { Background, BackgroundVariant, MiniMap, ReactFlow, ReactFlowProvider, u
 import type { Connection } from "@xyflow/react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { useToast } from "@/components/ui/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { loadDiagram, saveDiagram } from "@/lib/api/diagram";
 import { repoSlug } from "@/lib/api/repositories";
 import type { DfdNodeKind, RepositoryAnalysis } from "@/lib/api/types";
@@ -24,11 +25,13 @@ import { downloadFile, fileBaseName } from "@/lib/download";
 import { diagramKey, useSavedAnalysis } from "@/lib/saved-analysis";
 import type { DfdFlowEdge, DfdFlowNode } from "@/lib/dfd/graph";
 import { autoLayout } from "@/lib/dfd/layout";
+import { prioritize } from "@/lib/findings";
+import { CanvasControls } from "./canvas-controls";
 import { CanvasToolbar } from "./canvas-toolbar";
-import { DfdNode } from "./dfd-node";
+import { DfdNode, NodeRiskContext } from "./dfd-node";
 import { FlowEdge } from "./flow-edge";
 import { Inspector } from "./inspector";
-import { Toolbox } from "./toolbox";
+import { NodePalette } from "./node-palette";
 
 // Definidos fora do componente: se mudassem a cada render, o React Flow recriava todos os nós.
 const nodeTypes = { dfd: DfdNode };
@@ -36,15 +39,12 @@ const edgeTypes = { flow: FlowEdge };
 const FIT = { padding: 0.12, maxZoom: 1, duration: 200 } as const;
 const NODE_KINDS: DfdNodeKind[] = ["external", "process", "store"];
 
-// Cores do fundo em pontos e do minimap, por tema (variáveis CSS que o React Flow lê).
+// Cores do fundo em pontos e do minimap, a partir das cores do tema (variáveis CSS que o React Flow lê).
 const THEME_VARS = [
-  "[--xy-background-pattern-color:#363948]",
-  "[.theme-light_&]:[--xy-background-pattern-color:#d0d4e4]",
-  "[--xy-minimap-background-color:#1b1e29]",
-  "[.theme-light_&]:[--xy-minimap-background-color:#ffffff]",
+  "[--xy-background-pattern-color:var(--c-dot)]",
+  "[--xy-minimap-background-color:var(--c-surface)]",
+  "[--xy-minimap-mask-background-color:color-mix(in_srgb,var(--c-lens)_75%,transparent)]",
   "[--xy-attribution-background-color:transparent]",
-  "[--xy-minimap-mask-background-color:#10141ccc]",
-  "[.theme-light_&]:[--xy-minimap-mask-background-color:#f6f7fccc]",
 ].join(" ");
 
 type CanvasViewProps = {
@@ -52,8 +52,13 @@ type CanvasViewProps = {
   branch: string;
   /** O diagrama é o inferido do repositório (e não o de demonstração). */
   live: boolean;
-  /** Os controlos do que se vê (FocusBar), entre a barra de ferramentas e a área de desenho. */
-  topSlot?: ReactNode;
+  /** Os controlos do que se vê (FocusBar), na barra de cima. */
+  viewControls?: ReactNode;
+  /**
+   * Muda quando muda o que se vê (o foco). O React Flow só lê os nós iniciais uma vez: com outro valor, o diagrama volta a ser o da
+   * análise sem desmontar a página (desmontar fechava os popovers da barra de cima a cada clique).
+   */
+  viewKey?: string;
   /** Ignora o diagrama guardado e desenha o da análise (o utilizador acabou de mudar o que se vê). */
   fresh?: boolean;
   /** A análise STRIDE atual: num diagrama guardado, substitui as ameaças de quando se guardou. */
@@ -63,15 +68,17 @@ type CanvasViewProps = {
 };
 
 export function CanvasView(props: CanvasViewProps) {
-  // O Provider deixa a barra de ferramentas (fora do <ReactFlow>) usar zoom e viewport.
+  // O Provider deixa os controlos (fora do <ReactFlow>) usar zoom e viewport.
   return (
     <ReactFlowProvider>
-      <CanvasWorkspace {...props} />
+      <TooltipProvider delayDuration={300}>
+        <CanvasWorkspace {...props} />
+      </TooltipProvider>
     </ReactFlowProvider>
   );
 }
 
-function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strideReport, linddunReport }: CanvasViewProps) {
+function CanvasWorkspace({ analysis, branch, live, viewControls, viewKey, fresh = false, strideReport, linddunReport }: CanvasViewProps) {
   const router = useRouter();
   const { notify } = useToast();
   const { resolvedTheme } = useTheme();
@@ -103,6 +110,32 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strid
     [edges, nodes],
   );
 
+  // O risco de cada nó (para o contorno e o número), pelos findings que tem. Só muda quando mudam os nós ou os findings, e não
+  // a cada movimento de um arrasto.
+  const findingsKey = nodes.map((n) => `${n.id}:${n.data.findingIds.join(",")}`).join("|");
+  const risk = useMemo(() => {
+    const byId = new Map(analysis.findings.map((f) => [f.id, f]));
+    return Object.fromEntries(
+      nodes.map((n) => {
+        const found = n.data.findingIds.flatMap((id) => byId.get(id) ?? []);
+        return [n.id, { severity: prioritize(found)[0]?.severity ?? null, count: found.length }];
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- findingsKey resume os nós que contam
+  }, [findingsKey, analysis.findings]);
+
+  // O que se vê mudou (ver viewKey): volta ao diagrama da análise, que é o que o utilizador pediu para ver
+  const shownKey = useRef(viewKey);
+  useEffect(() => {
+    if (shownKey.current === viewKey) return;
+    shownKey.current = viewKey;
+    const next = diagramFromModel(analysis.dfd);
+    setNodes(toFlowNodes(next));
+    setEdges(toFlowEdges(next));
+    setSavedSerial(serializeDiagram(next));
+    requestAnimationFrame(() => fitView(FIT));
+  }, [viewKey, analysis.dfd, setNodes, setEdges, fitView]);
+
   const onConnect = useCallback(
     (connection: Connection) => {
       if (!connection.source || !connection.target || connection.source === connection.target) return;
@@ -129,7 +162,6 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strid
     const center = rect ? screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) : { x: 0, y: 0 };
     const offset = (nodes.length % 3) * GRID * 2;
     place(kind, { x: center.x + offset, y: center.y + offset });
-    notify("Component added to canvas.");
   }
 
   function onDragOver(event: DragEvent) {
@@ -151,10 +183,10 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strid
     // As ligações também mudam de lado (ex.: baixo/cima em vez de direita/esquerda) para acompanhar as novas posições.
     setEdges(laidOut.edges.map(toFlowEdge));
     requestAnimationFrame(() => fitView(FIT));
-    notify("Layout updated.");
   }
 
   function save() {
+    if (!dirty) return;
     if (saveDiagram(storageKey, diagram, live)) {
       setSavedSerial(serializeDiagram(diagram));
       notify("Diagram saved locally.");
@@ -163,6 +195,23 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strid
     }
   }
 
+  // Ctrl+S / Cmd+S guarda, como em qualquer editor (e não abre o "guardar página" do browser)
+  const onSaveShortcut = useEffectEvent(() => save());
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        onSaveShortcut();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const deselect = () => {
+    setNodes((current) => current.map((n) => (n.selected ? { ...n, selected: false } : n)));
+  };
+
   function exportSvg() {
     const svg = buildDiagramSvg(analysis.repository, diagram, resolvedTheme === "light" ? "light" : "dark");
     downloadFile(new Blob([svg], { type: "image/svg+xml" }), `${fileBaseName(analysis.repository)}-dfd.svg`);
@@ -170,22 +219,21 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strid
   }
 
   return (
-    <div className="canvas-app h-[calc(100vh-var(--nav-h))]!">
+    <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden bg-background">
       <CanvasToolbar
         repository={analysis.repository}
         branch={branch}
         dirty={dirty}
         saved={saved !== null}
         onBack={() => router.push(saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`)}
-        onLayout={layout}
         onSave={save}
         onExport={exportSvg}
-      />
-      {topSlot}
-      <div className="workspace">
-        <Toolbox onAdd={addNode} onConnectorHint={() => notify("Drag from a node's port to another node to connect them.")} />
-        <div className="diagram-canvas bg-none!" ref={canvasRef}>
-          <div className="absolute inset-0">
+      >
+        {viewControls}
+      </CanvasToolbar>
+      <div className="flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1" ref={canvasRef}>
+          <NodeRiskContext.Provider value={risk}>
             <ReactFlow
               className={THEME_VARS}
               nodes={nodes}
@@ -205,25 +253,35 @@ function CanvasWorkspace({ analysis, branch, live, topSlot, fresh = false, strid
               fitView
               fitViewOptions={FIT}
               deleteKeyCode={["Backspace", "Delete"]}
-              connectionLineStyle={{ stroke: "#a893ff", strokeWidth: 2 }}
-              attributionPosition="top-right"
+              connectionLineStyle={{ stroke: "var(--c-accent)", strokeWidth: 2 }}
+              attributionPosition="bottom-right"
             >
               <Background variant={BackgroundVariant.Dots} gap={GRID} size={1} bgColor="transparent" />
               <MiniMap
                 pannable
                 zoomable
-                nodeColor="#584d80"
-                nodeStrokeColor="#a18be3"
+                position="bottom-right"
+                nodeColor="var(--c-surface-2)"
+                nodeStrokeColor="var(--c-border-strong)"
                 nodeStrokeWidth={2}
-                style={{ width: 125, height: 80 }}
-                className="rounded-md! border! border-[#434656]! [.theme-light_&]:border-[#d8d9e5]!"
+                style={{ width: 160, height: 100, marginBottom: 28 }}
+                className="overflow-hidden rounded-lg! border! border-border! shadow-md"
+                ariaLabel="Minimap"
               />
             </ReactFlow>
-          </div>
-          <div className="canvas-watermark pointer-events-none z-5">{analysis.repository} <span>/</span> DFD v1.0</div>
-          <div className="canvas-bottom-left pointer-events-none z-5"><span className="sr-only">Grid:</span> Dot grid <span>·</span> Snap to grid on <span>·</span> Dashed lines are code dependencies</div>
+          </NodeRiskContext.Provider>
+          <NodePalette onAdd={addNode} className="absolute top-1/2 left-3 z-5 -translate-y-1/2" />
+          <CanvasControls onFit={() => fitView(FIT)} onLayout={layout} className="absolute bottom-3 left-3 z-5" />
         </div>
-        <Inspector node={selectedNode} findings={analysis.findings} />
+        {selectedNode && (
+          <Inspector
+            node={selectedNode}
+            findings={analysis.findings}
+            details={analysis.dfd.nodes.find((n) => n.id === selectedNode.id)}
+            repository={analysis.repository}
+            onClose={deselect}
+          />
+        )}
       </div>
     </div>
   );

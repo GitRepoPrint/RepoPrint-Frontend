@@ -13,7 +13,8 @@ export const GRID = 20;
 // Baixo o bastante para caber um fluxo principal grande (dezenas de componentes) sem cortar nada
 export const MIN_ZOOM = 0.15;
 export const MAX_ZOOM = 1.5;
-export const EDGE_COLOR = "#8176b1";
+// A mesma cor das ligações da prévia do dashboard (.dfd-flow-link): o diagrama é um só nas duas vistas.
+export const EDGE_COLOR = "#85859a";
 
 // A pré-visualização do dashboard usa um viewBox de 1000x320; no canvas os nós têm 170px de largura,
 // por isso as posições são esticadas para as ligações terem espaço para a legenda.

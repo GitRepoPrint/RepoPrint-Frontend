@@ -1,25 +1,38 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
+import { KindGlyph } from "@/components/dfd/kind-glyph";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Icon } from "@/components/ui/icon";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DetailLevel, DfdFocus } from "@/hooks/use-dfd-focus";
 import { DEFAULT_LEVELS } from "@/hooks/use-dfd-focus";
+import type { DfdNodeKind } from "@/lib/api/types";
 import type { FocusMode, FocusSort } from "@/lib/dfd/focus";
 import type { GraphNodeKind } from "@/lib/dfd/schema";
 
-const MODES: { id: FocusMode; label: string }[] = [
-  { id: "main", label: "Main flow" },
-  { id: "pick", label: "Choose components" },
-  { id: "all", label: "Whole diagram" },
+const MODES: { id: FocusMode; label: string; hint: string }[] = [
+  {
+    id: "main",
+    label: "Main flow",
+    hint: "Follows the data: every component on a path from where requests come in to where data ends up (databases and outside services). Utilities, configuration and models off those paths are left out.",
+  },
+  { id: "all", label: "Everything", hint: "Every component found in the repository." },
+  { id: "pick", label: "Custom", hint: "Only the components you choose." },
 ];
 
-const KINDS: { id: GraphNodeKind; label: string }[] = [
-  { id: "process", label: "Processes" },
-  { id: "data_store", label: "Data stores" },
-  { id: "external_entity", label: "External" },
+const KINDS: { id: GraphNodeKind; label: string; glyph: DfdNodeKind }[] = [
+  { id: "process", label: "Processes", glyph: "process" },
+  { id: "data_store", label: "Data stores", glyph: "store" },
+  { id: "external_entity", label: "External entities", glyph: "external" },
 ];
 
 const SORTS: { id: FocusSort; label: string }[] = [
@@ -29,7 +42,7 @@ const SORTS: { id: FocusSort; label: string }[] = [
 ];
 
 const LEVELS: { id: DetailLevel; label: string }[] = [
-  { id: 1, label: "1 level of folders" },
+  { id: 1, label: "1 level" },
   { id: 2, label: "2 levels" },
   { id: 3, label: "3 levels" },
   { id: "all", label: "All levels" },
@@ -39,119 +52,146 @@ const KIND_LABEL: Record<GraphNodeKind, string> = { process: "Process", data_sto
 
 function summary(focus: DfdFocus): string {
   const { shown, total } = focus.result;
-  if (focus.state.mode === "all") return `Whole diagram: ${shown} components.`;
-  if (focus.state.mode === "pick") return `${shown} of ${total} components chosen.`;
-  return shown < total ? `Main data flow: ${shown} of ${total} components.` : `Showing all ${total} components: nothing to leave out.`;
+  if (focus.state.mode === "all") return `${shown} components`;
+  return `${shown} of ${total} components`;
 }
 
 const parseLevels = (value: string): DetailLevel => (value === "all" ? "all" : (Number(value) as 1 | 2 | 3));
 
+const SEGMENT =
+  "inline-flex h-7 cursor-pointer items-center rounded-md px-2.5 text-[13px] font-semibold text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm";
+
+/** Quantos filtros estão fora do normal: é o número que aparece no botão "Filters". */
+function activeFilters(focus: DfdFocus): number {
+  const { state } = focus;
+  return (state.kinds.size < KINDS.length ? 1 : 0) + (state.levels !== DEFAULT_LEVELS ? 1 : 0) + (state.includeAuxiliary ? 1 : 0);
+}
+
 /**
- * Controla o que se vê na vista completa do diagrama: o fluxo principal (sem limite de componentes), componentes escolhidos à
- * mão ou o diagrama inteiro; filtra por tipo, escolhe quantos níveis de pastas se veem e se entram testes e documentação.
+ * O que a vista completa do diagrama mostra. À vista fica só a escolha principal (fluxo principal, tudo ou à escolha) e quanto do
+ * diagrama se está a ver; os filtros (tipos, níveis de pastas, testes e documentação) e a lista para escolher componentes abrem-se
+ * num popover, para quem precisa deles (divulgação progressiva).
  */
 export function FocusBar({ focus, loading = false }: { focus: DfdFocus; loading?: boolean }) {
   const id = useId();
   const { state } = focus;
-  const changed = state.mode !== "main" || state.kinds.size < KINDS.length || state.levels !== DEFAULT_LEVELS || state.includeAuxiliary;
+  const filters = activeFilters(focus);
+  // Ao passar para "Custom" a lista abre-se logo: sem escolher nada, a vista fica vazia
+  const [picking, setPicking] = useState(false);
 
   return (
-    <section className="dfd-focus" aria-label="What the diagram shows">
-      <div className="dfd-focus-row">
-        <ToggleGroup
-          type="single"
-          className="dfd-focus-modes"
-          aria-label="View"
-          value={state.mode}
-          onValueChange={(next) => { if (next) focus.setMode(next as FocusMode); }}
-        >
-          {MODES.map((mode) => (
-            <ToggleGroupItem key={mode.id} value={mode.id} className="dfd-focus-mode">
-              {mode.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <ToggleGroup
-          type="multiple"
-          className="dfd-focus-kinds"
-          aria-label="Types of component"
-          value={KINDS.filter((kind) => state.kinds.has(kind.id)).map((kind) => kind.id)}
-          onValueChange={(next) => {
-            for (const kind of KINDS) if (next.includes(kind.id) !== state.kinds.has(kind.id)) focus.toggleKind(kind.id);
-          }}
-        >
-          {KINDS.map((kind) => (
-            <ToggleGroupItem key={kind.id} value={kind.id} className="dfd-focus-kind">
-              {kind.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <label htmlFor={`${id}-levels`} className="dfd-focus-sort">
-          <span>Detail</span>
-          <Select value={String(state.levels)} onValueChange={(next) => focus.setLevels(parseLevels(next))}>
-            <SelectTrigger id={`${id}-levels`}><SelectValue>{LEVELS.find((level) => level.id === state.levels)?.label}</SelectValue></SelectTrigger>
-            <SelectContent>
-              {LEVELS.map((level) => <SelectItem key={String(level.id)} value={String(level.id)}>{level.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </label>
-        <label className="dfd-focus-check">
-          <Checkbox checked={state.includeAuxiliary} onCheckedChange={(next) => focus.setIncludeAuxiliary(next === true)} />
-          <span>Include tests, docs and examples</span>
-        </label>
-        {changed && <button type="button" className="dfd-focus-reset" onClick={focus.reset}>Reset</button>}
-      </div>
-
-      {/* `loading`: o esqueleto da página usa esta mesma barra e só troca a frase, que ainda não se sabe */}
-      <p className="dfd-focus-summary" role={loading ? undefined : "status"}>{loading ? <Skeleton inline width={260} height={14} /> : summary(focus)}</p>
-      {state.mode === "main" && (
-        <details className="dfd-focus-help">
-          <summary>How is the main flow chosen?</summary>
-          <p>
-            It follows the data. Where requests come in (code that receives calls from the client) and where data ends up (databases
-            and outside services, and the code that touches them) are the two ends; the main flow is every component on a path between
-            them. Utilities, configuration and models that are not on any such path are left out, and so are tests, documentation,
-            examples and scripts unless you include them.
-          </p>
-        </details>
-      )}
+    <section className="flex flex-wrap items-center gap-2" aria-label="What the diagram shows">
+      <ToggleGroup
+        type="single"
+        aria-label="View"
+        value={state.mode}
+        onValueChange={(next) => {
+          if (!next) return;
+          focus.setMode(next as FocusMode);
+          if (next === "pick") setPicking(true);
+        }}
+        className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5"
+      >
+        {MODES.map((mode) => (
+          <Tooltip key={mode.id}>
+            <TooltipTrigger asChild>
+              <ToggleGroupItem value={mode.id} className={SEGMENT}>{mode.label}</ToggleGroupItem>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{mode.hint}</TooltipContent>
+          </Tooltip>
+        ))}
+      </ToggleGroup>
 
       {state.mode === "pick" && (
-        <div className="dfd-focus-picker">
-          <div className="dfd-focus-picker-tools">
-            <label htmlFor={`${id}-search`} className="sr-only">Search components</label>
-            <input
-              id={`${id}-search`}
-              type="search"
-              className="dfd-focus-search"
-              placeholder="Search by name, folder or technology"
-              value={state.query}
-              onChange={(event) => focus.setQuery(event.target.value)}
-            />
-            <label htmlFor={`${id}-sort`} className="dfd-focus-sort">
-              <span>Sort by</span>
+        <Popover open={picking} onOpenChange={setPicking}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" size="sm" aria-label={`Choose components, ${state.picked.length} chosen`}>
+              Choose components
+              <Badge variant="secondary" className="font-mono">{state.picked.length}</Badge>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="flex w-[360px] flex-col gap-3 p-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor={`${id}-search`} className="sr-only">Search components</label>
+              <div className="relative flex-1">
+                <Icon name="search" size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  id={`${id}-search`}
+                  type="search"
+                  className="h-8 w-full rounded-md border border-input bg-field pr-2 pl-8 text-sm text-field-foreground outline-none placeholder:text-placeholder focus:border-field-ring"
+                  placeholder="Name, folder or technology"
+                  value={state.query}
+                  onChange={(event) => focus.setQuery(event.target.value)}
+                />
+              </div>
               <Select value={state.sort} onValueChange={(next) => focus.setSort(next as FocusSort)}>
-                <SelectTrigger id={`${id}-sort`}><SelectValue>{SORTS.find((sort) => sort.id === state.sort)?.label}</SelectValue></SelectTrigger>
+                <SelectTrigger aria-label="Sort by" className="h-8! w-[140px]! text-xs!"><SelectValue>{SORTS.find((sort) => sort.id === state.sort)?.label}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {SORTS.map((sort) => <SelectItem key={sort.id} value={sort.id}>{sort.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </label>
-          </div>
-          <ul className="dfd-focus-list" aria-label="Components">
-            {focus.rows.map((row) => (
-              <li key={row.id}>
-                <label>
-                  <Checkbox checked={state.picked.includes(row.id)} onCheckedChange={() => focus.togglePicked(row.id)} />
-                  <span className="dfd-focus-name">{row.name}</span>
-                  <span className="dfd-focus-meta">{KIND_LABEL[row.kind]} · {row.connections} {row.connections === 1 ? "connection" : "connections"}</span>
-                </label>
-              </li>
-            ))}
-            {focus.rows.length === 0 && <li className="dfd-focus-none">No component matches.</li>}
-          </ul>
-        </div>
+            </div>
+            <ul className="m-0 -mx-1 flex max-h-72 list-none flex-col overflow-y-auto p-0" aria-label="Components">
+              {focus.rows.map((row) => (
+                <li key={row.id}>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-1 py-1.5 hover:bg-accent">
+                    <Checkbox checked={state.picked.includes(row.id)} onCheckedChange={() => focus.togglePicked(row.id)} />
+                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">{row.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{KIND_LABEL[row.kind]} · {row.connections}</span>
+                  </label>
+                </li>
+              ))}
+              {focus.rows.length === 0 && <li className="px-1 py-4 text-center text-sm text-muted-foreground">No component matches.</li>}
+            </ul>
+          </PopoverContent>
+        </Popover>
       )}
+
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" aria-label={filters ? `Filters, ${filters} changed` : "Filters"}>
+            <Icon name="sliders" size={14} /> Filters
+            {filters > 0 && <Badge className="font-mono">{filters}</Badge>}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="flex w-72 flex-col gap-4">
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-2 p-0 text-xs font-semibold text-muted-foreground">Show</legend>
+            {KINDS.map((kind) => (
+              <label key={kind.id} className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
+                <Checkbox checked={state.kinds.has(kind.id)} onCheckedChange={() => focus.toggleKind(kind.id)} />
+                <KindGlyph kind={kind.glyph} className="text-muted-foreground" />
+                {kind.label}
+              </label>
+            ))}
+          </fieldset>
+          <Separator />
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={`${id}-levels`} className="text-sm text-foreground">Folder depth</label>
+            <Select value={String(state.levels)} onValueChange={(next) => focus.setLevels(parseLevels(next))}>
+              <SelectTrigger id={`${id}-levels`} className="h-8! w-[120px]! text-xs!"><SelectValue>{LEVELS.find((level) => level.id === state.levels)?.label}</SelectValue></SelectTrigger>
+              <SelectContent>
+                {LEVELS.map((level) => <SelectItem key={String(level.id)} value={String(level.id)}>{level.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={`${id}-aux`} className="text-sm text-foreground">Tests, docs and examples</label>
+            <Switch id={`${id}-aux`} checked={state.includeAuxiliary} onCheckedChange={(next) => focus.setIncludeAuxiliary(next)} />
+          </div>
+          {filters > 0 && (
+            <>
+              <Separator />
+              <Button type="button" variant="ghost" size="sm" className="self-start" onClick={focus.reset}>Reset filters</Button>
+            </>
+          )}
+        </PopoverContent>
+      </Popover>
+
+      {/* `loading`: o esqueleto da página usa esta mesma barra e só troca a frase, que ainda não se sabe */}
+      <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" role={loading ? undefined : "status"}>
+        {loading ? <Skeleton inline width={110} height={12} /> : summary(focus)}
+      </span>
     </section>
   );
 }

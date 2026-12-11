@@ -175,22 +175,21 @@ describe("the repositories skeleton matches the repositories page", () => {
 });
 
 describe("the canvas skeleton matches the canvas", () => {
-  it("uses the real toolbar, toolbox, inspector and diagram bar, so their sizes cannot differ", () => {
+  it("uses the real toolbar, view controls and component palette, so their sizes cannot differ", () => {
     const out = html(createElement(CanvasSkeleton));
-    for (const text of ["BUILD YOUR MODEL", "Drag elements onto the canvas", "NODE INSPECTOR", "Select a component to inspect its security findings.", "Main flow", "Choose components", "Whole diagram", "Include tests, docs and examples", "Overview", "Data Flow Diagram", "LIVE CANVAS", "Auto Layout", "Save Diagram", "Export SVG"]) {
+    for (const text of ["Data flow diagram", "Back to overview", "Main flow", "Everything", "Custom", "Filters", "Export SVG", "Saved", "Add process", "Add data store", "Add external entity"]) {
       expect(out, text).toContain(text);
     }
   });
 
   it("does not invent the sentence about how much of the diagram is shown", () => {
     const out = html(createElement(CanvasSkeleton));
-    expect(out).not.toContain("nothing to leave out");
-    expect(out).not.toContain("Main data flow:");
+    expect(out).not.toMatch(/\d+ of \d+ components/);
   });
 
   it("shows the branch from the address when there is one", () => {
     query = new URLSearchParams("branch=develop");
-    expect(html(createElement(CanvasSkeleton))).toContain('<span class="canvas-branch">develop</span>');
+    expect(html(createElement(CanvasSkeleton))).toMatch(/<span class="sr-only">Branch <\/span>develop<\/span>/);
     query = new URLSearchParams();
   });
 });

@@ -1,35 +1,44 @@
-import { ReactFlowProvider } from "@xyflow/react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { CanvasToolbar } from "./canvas-toolbar";
 
-const render = (saved?: boolean) =>
-  renderToStaticMarkup(
-    <ReactFlowProvider>
-      <CanvasToolbar repository="o/r" branch="main" dirty={false} saved={saved} onBack={() => {}} onLayout={() => {}} onSave={() => {}} onExport={() => {}} />
-    </ReactFlowProvider>,
+const show = (props: { dirty?: boolean; saved?: boolean; onSave?: () => void } = {}) =>
+  render(
+    <TooltipProvider>
+      <CanvasToolbar repository="o/r" branch="main" dirty={props.dirty ?? false} saved={props.saved} onBack={() => {}} onSave={props.onSave ?? (() => {})} onExport={() => {}} />
+    </TooltipProvider>,
   );
 
-describe("CanvasToolbar", () => {
-  it("is the live canvas by default", () => {
-    const out = render();
+afterEach(cleanup);
 
-    expect(out).toContain("LIVE CANVAS");
-    expect(out).not.toContain("SAVED COPY");
-    expect(out).toContain("Data Flow Diagram");
-    expect(out).toContain("Auto Layout");
-    expect(out).toContain("Save Diagram");
-    expect(out).toContain("Export SVG");
+describe("CanvasToolbar", () => {
+  it("says where you are: the diagram, the repository and the branch", () => {
+    show();
+    expect(screen.getByRole("heading", { name: "Data flow diagram" })).toBeTruthy();
+    expect(screen.getByText("o/r")).toBeTruthy();
+    expect(screen.getByText("main")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to overview" })).toBeTruthy();
+    expect(screen.queryByText("Saved copy")).toBeNull();
   });
 
-  it("says SAVED COPY, and keeps every other control, when the diagram is a saved analysis", () => {
-    const out = render(true);
+  it("marks a saved analysis, and keeps every other control", () => {
+    show({ saved: true });
+    expect(screen.getByText("Saved copy")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Export SVG/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Saved/ })).toBeTruthy();
+  });
 
-    expect(out).toContain("SAVED COPY");
-    expect(out).not.toContain("LIVE CANVAS");
-    expect(out).toContain("Data Flow Diagram");
-    expect(out).toContain("Auto Layout");
-    expect(out).toContain("Save Diagram");
-    expect(out).toContain("Export SVG");
+  it("only offers to save when there is something to save", () => {
+    const onSave = vi.fn();
+    show({ onSave });
+    const saved = screen.getByRole("button", { name: /Saved/ }) as HTMLButtonElement;
+    expect(saved.disabled).toBe(true);
+    cleanup();
+
+    show({ dirty: true, onSave });
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 });

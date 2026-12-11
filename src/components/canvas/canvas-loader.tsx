@@ -26,7 +26,7 @@ import type { CanvasView as CanvasViewType } from "./canvas-view";
 // `ssr: false` só é permitido num Client Component, por isso este ficheiro existe (a página é um Server Component).
 const CanvasView = dynamic(() => import("./canvas-view").then((m) => m.CanvasView), {
   ssr: false,
-  loading: () => <div className="canvas-app h-[calc(100vh-var(--nav-h))]!" aria-busy="true" />,
+  loading: () => <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden" aria-busy="true" />,
 });
 
 type CanvasLoaderProps = Omit<ComponentProps<typeof CanvasViewType>, "live" | "strideReport" | "linddunReport"> & { submodules?: boolean };
@@ -70,17 +70,17 @@ function LiveCanvas({ analysis, branch, submodules }: CanvasLoaderProps) {
     const m = attachStrideFindingsToDfdModel(rawModel, stride.report, effectiveFindings.filter((f) => f.framework === "STRIDE"));
     return attachLinddunFindingsToDfdModel(m, linddun.report, effectiveFindings.filter((f) => f.framework === "LINDDUN"));
   }, [rawModel, stride.report, linddun.report, effectiveFindings]);
-  // O React Flow só lê o diagrama inicial uma vez: quando o que se vê muda, desenha-se de novo
+  // O React Flow só lê o diagrama inicial uma vez: quando o que se vê muda, o canvas volta a desenhá-lo (ver viewKey em CanvasView)
   const viewKey = useMemo(() => `${focus.state.mode}:${focus.result.view.nodes.map((n) => n.id).join("|")}`, [focus.state.mode, focus.result.view]);
 
   const waitingForCode = dfd.status === "ready" && detailAvailable && (detail.status === "idle" || detail.status === "loading");
   if (dfd.status === "ready" && model && !waitingForCode) {
-    return <CanvasView key={viewKey} analysis={{ ...analysis, dfd: model, findings: effectiveFindings }} branch={branch} live fresh={focus.touched} strideReport={stride.report} linddunReport={linddun.report} topSlot={<FocusBar focus={focus} />} />;
+    return <CanvasView viewKey={viewKey} analysis={{ ...analysis, dfd: model, findings: effectiveFindings }} branch={branch} live fresh={focus.touched} strideReport={stride.report} linddunReport={linddun.report} viewControls={<FocusBar focus={focus} />} />;
   }
 
   const reading = dfd.status === "ready";
   return (
-    <div className="canvas-app h-[calc(100vh-var(--nav-h))]!" aria-busy={dfd.status === "loading" || waitingForCode}>
+    <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden" aria-busy={dfd.status === "loading" || waitingForCode}>
       <div className="m-6">
         {dfd.status === "error" ? (
           <div className="dfd-state" role="alert">
