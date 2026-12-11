@@ -355,8 +355,7 @@ details[open] > summary .disclosure-icon {
   color: var(--c-text-2);
 }
 
-.app-shell .threat-report-view,
-.app-shell .dfd-tab {
+.app-shell .threat-report-view {
   display: flex;
   flex-direction: column;
   gap: 28px;

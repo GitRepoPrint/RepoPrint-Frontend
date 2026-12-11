@@ -10,7 +10,6 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Inspector } from "@/components/canvas/inspector";
 import { Toolbox } from "@/components/canvas/toolbox";
 import { FocusBar } from "@/components/dfd/focus-bar";
-import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DfdFocus } from "@/hooks/use-dfd-focus";
@@ -199,16 +198,16 @@ function DfdTabSkeleton() {
   return (
     <div className="dfd-tab">
       <div className="dfd-tab-header">
+        <p className="dfd-notice">
+          <Icon name="info" size={15} />
+          {/* a nota a sério tem duas linhas */}
+          <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+            <Skeleton height={13} />
+            <Skeleton width="45%" height={13} />
+          </span>
+        </p>
         <button type="button" className="button dfd-edit-button" disabled tabIndex={-1}><Icon name="external" size={16} /> Edit DFD in Full Canvas</button>
       </div>
-      <p className="dfd-notice">
-        <Icon name="info" size={16} />
-        {/* a nota a sério tem duas linhas */}
-        <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
-          <Skeleton height={14} />
-          <Skeleton width="45%" height={14} />
-        </span>
-      </p>
       <section className="dfd-preview-section">
         <div className="dfd-layout">
           <div className="dfd-preview">
@@ -237,15 +236,16 @@ function DfdTabSkeleton() {
             </div>
           </div>
           <aside className="dfd-node-panel">
-            <div className="dfd-node-panel-head">
-              <span className="dfd-node-panel-kicker">Selected component</span>
-              <h3><Skeleton inline width={160} height={24} /></h3>
-              <p className="dfd-node-panel-meta"><Skeleton inline width={200} height={14} /></p>
-              <p className="dfd-node-panel-meta"><Skeleton inline width={130} height={14} /></p>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="dfd-node-panel-kicker">Selected component</span>
+                <h3><Skeleton inline width={160} height={24} /></h3>
+                <p className="dfd-node-panel-meta"><Skeleton inline width={260} height={14} /></p>
+              </div>
             </div>
-            <div>
-              <span className="dfd-node-panel-kicker">Where this comes from</span>
-              <Skeleton height={44} />
+            <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3">
+              <span className="font-mono text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Where this comes from</span>
+              <Skeleton height={20} />
             </div>
           </aside>
         </div>
@@ -281,29 +281,33 @@ export function DashboardSkeleton() {
       <Announce>{name ? `Loading ${name}` : "Loading the repository"}</Announce>
       <div className="dashboard-heading">
         <div className="dashboard-heading-primary">
-          <h1 className="dashboard-repository-title">
-            <button type="button" className="dashboard-back-button" aria-label="Back to repositories" title="Back to repositories" disabled tabIndex={-1}>
-              <Icon name="arrow" size={18} />
-            </button>
-            <Icon name="github" size={25} /> <span>{name ?? <Skeleton inline width={220} height={28} />}</span>
-          </h1>
+          <div className="dashboard-heading-title">
+            <h1 className="dashboard-repository-title">
+              <button type="button" className="dashboard-back-button" aria-label="Back to repositories" title="Back to repositories" disabled tabIndex={-1}>
+                <Icon name="arrow" size={18} />
+              </button>
+              <Icon name="github" size={25} /> <span>{name ?? <Skeleton inline width={220} height={28} />}</span>
+            </h1>
+            <div className="dashboard-controls">
+              <div className="dropdown-wrap">
+                <span className="branch-button"><Icon name="branch" size={14} /> <Skeleton inline width={44} height={14} /> <Icon name="chevron" size={13} /></span>
+              </div>
+            </div>
+          </div>
           <div className="dashboard-heading-actions">
             <div className="dashboard-action-buttons">
               <div className="scan-action">
+                <span className="scan-meta">
+                  <span className="scan-time"><Skeleton inline width={120} height={12} /></span>
+                  <span className="scan-history-link"><Icon name="clock" size={14} /> Analysis history</span>
+                </span>
                 <button type="button" className="button button-primary scan-now" disabled tabIndex={-1}><Icon name="bolt" size={16} /> Scan Now</button>
-                <span className="scan-time"><Skeleton inline width={120} height={12} /></span>
               </div>
               <button type="button" className="button button-outline export-report" disabled tabIndex={-1}>
                 <Icon name="download" size={17} /> Export PDF Report
               </button>
             </div>
           </div>
-        </div>
-        <div className="dashboard-controls">
-          <div className="dropdown-wrap">
-            <span className="branch-button"><Icon name="branch" size={14} /> <Skeleton inline width={44} height={14} /> <Icon name="chevron" size={13} /></span>
-          </div>
-          <Button variant="outline" disabled tabIndex={-1}><Icon name="clock" size={16} /> Analysis history</Button>
         </div>
       </div>
 

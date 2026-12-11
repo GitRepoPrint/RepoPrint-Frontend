@@ -356,12 +356,19 @@
   stroke: #71717a;
 }
 
+.app-shell .dfd-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
 .app-shell .dfd-tab-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 10px 16px;
 }
 
 .dfd-detail-controls {
@@ -369,7 +376,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-right: auto;
   color: var(--c-text-2);
   font-size: 14px;
 }
@@ -391,10 +397,10 @@
 }
 
 .app-shell .dfd-edit-button {
-  height: 44px;
+  height: 38px;
   flex: none;
-  padding: 0 18px;
-  border-radius: 10px;
+  padding: 0 14px;
+  border-radius: 8px;
   font-size: 14px;
 }
 
@@ -527,10 +533,9 @@
 }
 
 .dfd-node-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px 24px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--c-border);
@@ -559,71 +564,13 @@
   line-height: 1.6;
 }
 
-.dfd-node-panel-head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-
-@media (min-width: 900px) {
-  .dfd-node-panel {
-    grid-template-columns: 280px minmax(0, 1fr);
-  }
-}
-
-.dfd-node-findings {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dfd-node-findings li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  background: var(--c-surface);
-}
-
-.dfd-node-finding-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.dfd-node-finding-top strong {
-  color: var(--c-text);
-  font-size: 15px;
-}
-
-.dfd-node-findings li > span {
-  color: var(--c-text-2);
-  font-size: 14px;
-}
-
 .dfd-node-empty {
   margin: 0;
   color: var(--c-text-2);
   font-size: 15px;
 }
 
-.app-shell .dfd-node-open {
-  justify-content: center;
-  min-height: 44px;
-  margin-top: 4px;
-  font-size: 14px;
-}
-
-.dfd-node-panel code {
+.dfd-node-panel code:not([data-slot]) {
   padding: 2px 7px;
   border: 1px solid var(--c-border-strong);
   border-radius: 6px;
@@ -664,75 +611,22 @@
   border-color: #9b3d49;
 }
 
+/* Uma linha discreta ao lado dos botões, não uma caixa: o diagrama é o que importa */
 .dfd-notice {
   display: flex;
+  flex: 1 1 420px;
   align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  background: var(--c-surface-2);
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
   color: var(--c-text-2);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .dfd-notice svg {
   flex: none;
   margin-top: 2px;
-}
-
-.dfd-evidence {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dfd-evidence li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--c-border);
-  border-radius: 10px;
-  background: var(--c-surface);
-}
-
-.dfd-evidence a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.dfd-evidence a:hover code {
-  border-color: #8056cf;
-}
-
-.dfd-evidence li > span {
-  color: var(--c-text-2);
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.dfd-confidence {
-  font-weight: 700;
-  text-transform: capitalize;
-}
-
-.dfd-confidence.high {
-  color: #3fa56b;
-}
-
-.dfd-confidence.medium {
-  color: #c98a1a;
-}
-
-.dfd-confidence.low {
-  color: #c0506a;
 }
 
 /* O que o diagrama mostra: fluxo principal, componentes escolhidos ou o diagrama inteiro (components/dfd/focus-bar.tsx) */
@@ -959,9 +853,7 @@
 }
 
 .dfd-focus-caption {
-  margin: 0 0 12px;
   color: var(--c-text-2);
-  font-size: 14px;
 }
 
 .dfd-detail-progress {
