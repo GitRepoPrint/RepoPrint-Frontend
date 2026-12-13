@@ -54,7 +54,6 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
   const { names } = report;
   const [severity, setSeverity] = useState(ALL);
   const [category, setCategory] = useState(ALL);
-  const [type, setType] = useState(ALL);
 
   const active = report.threats.filter((t) => !falsePositives.has(threatKey(t)));
   const dismissed = report.threats.filter((t) => falsePositives.has(threatKey(t)));
@@ -66,14 +65,14 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
   const searchable = useMemo<Searchable[]>(
     () =>
       groups
-        .filter(({ rule }) => (severity === ALL || rule.severity === severity) && (category === ALL || rule.category === category) && (type === ALL || rule.finding_type === type))
+        .filter(({ rule }) => (severity === ALL || rule.severity === severity) && (category === ALL || rule.category === category))
         .map((group) => ({ group, text: group.threats.map((t) => searchText(t, names)).join(" ") })),
     // os grupos saem destes: refazê-los a cada render voltava a filtrar tudo
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [report, falsePositives, focus, severity, category, type],
+    [report, falsePositives, focus, severity, category],
   );
   const search = useThreatSearch(searchable, groupText, PER_PAGE);
-  const filtered = severity !== ALL || category !== ALL || type !== ALL || search.query !== "";
+  const filtered = severity !== ALL || category !== ALL || search.query !== "";
 
   const change = (set: (value: string) => void) => (value: string) => {
     set(value || ALL);
@@ -82,7 +81,6 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
   const clearFilters = () => {
     setSeverity(ALL);
     setCategory(ALL);
-    setType(ALL);
     search.setQuery("");
   };
   const placesOf = (group: StrideGroup) => {
@@ -139,14 +137,6 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
             <SelectContent>
               <SelectItem value={ALL}>All categories</SelectItem>
               {STRIDE_CATEGORIES.filter((c) => groups.some((g) => g.rule.category === c)).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={type} onValueChange={change(setType)}>
-            <SelectTrigger aria-label="Filter by type"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All types</SelectItem>
-              <SelectItem value="vulnerability">Vulnerabilities</SelectItem>
-              <SelectItem value="architectural_hardening">Hardening</SelectItem>
             </SelectContent>
           </Select>
         </div>

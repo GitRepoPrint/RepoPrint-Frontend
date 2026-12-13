@@ -90,7 +90,6 @@ export function StrideGroupRow({ group, places, ...actions }: Props) {
   const noun = rule.target_type === "data_flow" ? "flow" : "component";
   const count = `${threats.length} ${noun}${threats.length === 1 ? "" : "s"}`;
   const affected = places.length < threats.length ? `${places.length} of ${count} match` : count;
-  const hardening = rule.finding_type === "architectural_hardening";
   const mixed = group.confirmed > 0 && group.confirmed < threats.length;
   const visible = all ? places : places.slice(0, PLACES_SHOWN);
 
@@ -106,7 +105,6 @@ export function StrideGroupRow({ group, places, ...actions }: Props) {
             </button>
             <div className="mt-1 flex flex-wrap items-center gap-2 pl-[22px]">
               <span className="text-xs text-muted-foreground md:hidden">{rule.category} · {affected}</span>
-              {hardening && <Badge variant="outline">Hardening</Badge>}
               {group.confirmed > 0 && <Badge variant="outline">{group.confirmed} confirmed</Badge>}
             </div>
           </TableCell>
