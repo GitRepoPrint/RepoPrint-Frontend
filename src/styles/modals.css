@@ -1,0 +1,68 @@
+/* Modais: ícone, tipografia e ações do conteúdo (a caixa é o Dialog) */
+
+.modal-icon {
+  width: 44px;
+  height: 44px;
+  background: #3a3154;
+  color: #beaaff;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 25px;
+}
+
+.modal-card h2 {
+  font-family: "Space Grotesk";
+  font-size: 25px;
+  line-height: 1.2;
+  margin: 12px 0;
+}
+
+.modal-card p {
+  color: #a9a9b8;
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+
+.theme-light .modal-card h2 {
+  color: #26233a;
+}
+
+.theme-light .modal-card p {
+  color: #62687a;
+}
+
+.associate-actions {
+  display: flex;
+  gap: 9px;
+  justify-content: flex-end;
+  margin-top: 23px;
+}
+
+.modal-card .modal-error {
+  color: var(--c-danger);
+  font-weight: 600;
+  margin-bottom: 0;
+}
+
+.button-danger {
+  background: #ff8da1;
+  border: 1px solid #ff8da1;
+  color: #1a0b10;
+}
+
+.button-danger:hover {
+  background: #ffa3b3;
+}
+
+.theme-light .button-danger {
+  background: #be123c;
+  border-color: #be123c;
+  color: #fff;
+}
+
+.theme-light .button-danger:hover {
+  background: #a30f35;
+}
+

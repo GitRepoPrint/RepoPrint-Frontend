@@ -1,0 +1,642 @@
+{
+  "version": "2.0.0",
+  "categories": {
+    "Spoofing": {
+      "letter": "S",
+      "description": "Identity Spoofing - Impersonating legitimate users, services, or system components."
+    },
+    "Tampering": {
+      "letter": "T",
+      "description": "Data Tampering - Unauthorized modification of data at rest, data in transit, or code integrity."
+    },
+    "Repudiation": {
+      "letter": "R",
+      "description": "Repudiation - Performing actions without accountability, auditability, or non-repudiation tracing."
+    },
+    "Information Disclosure": {
+      "letter": "I",
+      "description": "Information Disclosure - Leakage, interception, or unauthorized access to sensitive or confidential data."
+    },
+    "Denial of Service": {
+      "letter": "D",
+      "description": "Denial of Service - Resource exhaustion, service disruption, or degradation of system availability."
+    },
+    "Elevation of Privilege": {
+      "letter": "E",
+      "description": "Elevation of Privilege - Gaining capabilities, access, or permissions beyond authorized levels."
+    }
+  },
+  "stride_per_element": {
+    "external_entity": [
+      "Spoofing",
+      "Repudiation"
+    ],
+    "data_flow": [
+      "Tampering",
+      "Information Disclosure",
+      "Denial of Service"
+    ],
+    "data_store": [
+      "Tampering",
+      "Repudiation",
+      "Information Disclosure",
+      "Denial of Service"
+    ],
+    "process": [
+      "Spoofing",
+      "Tampering",
+      "Repudiation",
+      "Information Disclosure",
+      "Denial of Service",
+      "Elevation of Privilege"
+    ]
+  },
+  "dfd_properties": {
+    "is_encrypted": "Encrypted communication channel in transit (e.g., TLS/HTTPS)",
+    "encrypted_at_rest": "Data encrypted at rest in persistent storage",
+    "sanitizes_input": "Sanitization and validation of untrusted input parameters",
+    "checks_input_bounds": "Strict verification of input buffer boundaries and payload sizes",
+    "provides_authentication": "Authentication mechanism implemented and enforced",
+    "validates_session_tokens": "Integrity validation and rotation of session tokens",
+    "enforces_authorization": "Role- or attribute-based access control (RBAC / ABAC)",
+    "has_rate_limiting": "Rate limiting and request throttling mechanisms",
+    "restricts_command_execution": "Restriction of arbitrary operating system command execution",
+    "masks_error_details": "Secure exception handling without leaking stack traces or internal runtime details",
+    "validates_resource_ownership": "Strict resource ownership validation on data access (BOLA/IDOR prevention)",
+    "validates_outgoing_urls": "Validation and restriction of outbound destination URLs (SSRF prevention)",
+    "manages_secrets_securely": "Use of dedicated secrets vaults without hardcoded or plaintext credentials",
+    "is_trusted_party": "External entity verified and belonging to a trusted domain",
+    "uses_safe_deserializers": "Exclusive use of safe serializers and parsers without arbitrary code execution",
+    "verifies_payload_signature": "Cryptographic signature validation on payloads and webhooks (e.g., HMAC)",
+    "filters_assignable_properties": "Strict filtering of assignable model attributes (Mass Assignment prevention)",
+    "sanitizes_file_paths": "Sanitization and canonical path resolution on filesystem access (Path Traversal prevention)",
+    "validates_file_types": "Strict validation of allowed extensions and magic bytes in file uploads"
+  },
+  "rules": [
+    {
+      "id": "STRIDE-S-01",
+      "category": "Spoofing",
+      "stride_letter": "S",
+      "applies_to": "process",
+      "title": "Unauthenticated Process or API Endpoint",
+      "description": "Endpoints or processes without enforced authentication allow untrusted adversaries to forge requests and impersonate legitimate clients.",
+      "conditions": {
+        "provides_authentication": false
+      },
+      "mitigation": "Enforce strong authentication mechanisms (OAuth 2.0, OpenID Connect, JWT or API Keys) before executing business logic.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-36",
+        "CWE-306",
+        "CWE-287"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-36",
+        "name": "Using Unpublished Interfaces or Functionality",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/36.html",
+        "likelihood_of_attack": "Medium",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-S-03",
+      "category": "Spoofing",
+      "stride_letter": "S",
+      "applies_to": "process",
+      "title": "Weak or Unvalidated Session Identifiers",
+      "description": "The process does not properly validate or rotate session identifiers, leaving it susceptible to session hijacking or fixation.",
+      "conditions": {
+        "validates_session_tokens": false
+      },
+      "mitigation": "Use cryptographically random session tokens, invalidate them on logout, and bind them securely to client context.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-61",
+        "CWE-384"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-61",
+        "name": "Session Fixation",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/61.html",
+        "likelihood_of_attack": "Medium",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-S-04",
+      "category": "Spoofing",
+      "stride_letter": "S",
+      "applies_to": "external_entity",
+      "title": "Untrusted External Entity Impersonation",
+      "description": "External interactors operating outside the organization trust zone can forge identity or origin headers unless verified as a trusted party.",
+      "conditions": {
+        "is_trusted_party": false
+      },
+      "mitigation": "Authenticate external clients via mutual TLS, signed API keys, or identity provider verification, and establish trust boundaries.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-21",
+        "CWE-290",
+        "OWASP pytm AA03"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-21",
+        "name": "Exploitation of Trusted Identifiers",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/21.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-T-01",
+      "category": "Tampering",
+      "stride_letter": "T",
+      "applies_to": "data_flow",
+      "title": "Unencrypted Dataflow Subject to In-Transit Tampering",
+      "description": "Data flowing over an unencrypted or unauthenticated transport channel can be altered or injected in transit by an adversary.",
+      "conditions": {
+        "is_encrypted": false
+      },
+      "mitigation": "Ensure data flows enforce TLS 1.3 encryption with cryptographic integrity verification (HMAC / AEAD).",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-94",
+        "CWE-319",
+        "CWE-300"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-94",
+        "name": "Adversary in the Middle (AiTM)",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/94.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "Very High"
+      }
+    },
+    {
+      "id": "STRIDE-T-02",
+      "category": "Tampering",
+      "stride_letter": "T",
+      "applies_to": "process",
+      "title": "Untrusted Input Sanitization and Injection Vulnerability",
+      "description": "Input from external sources is processed without strict sanitization, allowing SQL, Command, or Template Injection.",
+      "conditions": {
+        "sanitizes_input": false
+      },
+      "mitigation": "Implement strict input validation schemas, parameterized SQL queries, and context-aware output encoding.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-66",
+        "CWE-89",
+        "CWE-20"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-66",
+        "name": "SQL Injection",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/66.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-T-03",
+      "category": "Tampering",
+      "stride_letter": "T",
+      "applies_to": "process",
+      "title": "Missing Input Bounds and Memory Safety Checks",
+      "description": "Memory manipulation or payload processing lacks boundary checking, creating buffer overflow or payload mutation risks.",
+      "conditions": {
+        "checks_input_bounds": false
+      },
+      "mitigation": "Use memory-safe languages or enforce strict length and boundary checks on all inbound buffers and payloads.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-100",
+        "CWE-120",
+        "OWASP pytm INP02"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-100",
+        "name": "Overflow Buffers",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/100.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "Very High"
+      }
+    },
+    {
+      "id": "STRIDE-T-06",
+      "category": "Tampering",
+      "stride_letter": "T",
+      "applies_to": "process",
+      "title": "Insecure Object Deserialization",
+      "description": "Process deserializes untrusted data using unsafe deserializers (such as pickle or unsafe YAML loaders), allowing adversaries to alter internal execution graphs and execute arbitrary code.",
+      "conditions": {
+        "uses_safe_deserializers": false
+      },
+      "mitigation": "Use safe data-only serialization formats (JSON, Protobuf) or strictly enforce safe loaders (e.g. yaml.safe_load) without arbitrary class instantiation.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-586",
+        "CWE-502"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-586",
+        "name": "Object Injection",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/586.html",
+        "likelihood_of_attack": "Medium",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-T-07",
+      "category": "Tampering",
+      "stride_letter": "T",
+      "applies_to": "process",
+      "title": "Unverified Inbound Webhook Payload Ingestion",
+      "description": "Webhook ingestion endpoint processes incoming event notifications without validating cryptographic HMAC payload signatures, allowing payload forgery and tampering.",
+      "conditions": {
+        "verifies_payload_signature": false
+      },
+      "mitigation": "Verify HMAC signatures (e.g., Stripe-Signature, X-Hub-Signature) against shared secrets before processing webhook events.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-148",
+        "CWE-345",
+        "OWASP pytm AC05"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-148",
+        "name": "Content Spoofing",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/148.html",
+        "likelihood_of_attack": "Medium",
+        "typical_severity": "Medium"
+      }
+    },
+    {
+      "id": "STRIDE-I-01",
+      "category": "Information Disclosure",
+      "stride_letter": "I",
+      "applies_to": "data_flow",
+      "title": "Cleartext Sensitive Data in Transit",
+      "description": "Data transmission lacks transport layer encryption, exposing sensitive payloads and authentication tokens to network eavesdropping.",
+      "conditions": {
+        "is_encrypted": false
+      },
+      "mitigation": "Enforce HTTPS/TLS encryption across all network boundaries and disallow unencrypted legacy protocols.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-117",
+        "CWE-319"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-117",
+        "name": "Interception",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/117.html",
+        "likelihood_of_attack": "Low",
+        "typical_severity": "Medium"
+      }
+    },
+    {
+      "id": "STRIDE-I-02",
+      "category": "Information Disclosure",
+      "stride_letter": "I",
+      "applies_to": "data_store",
+      "title": "Unencrypted Sensitive Data at Rest",
+      "description": "The datastore does not enforce encryption at rest, exposing records if storage media, backups, or underlying instances are compromised.",
+      "conditions": {
+        "encrypted_at_rest": false
+      },
+      "mitigation": "Enable storage volume encryption (AES-256) and field-level encryption for high-sensitivity data.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-37",
+        "CWE-311"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-37",
+        "name": "Retrieve Embedded Sensitive Data",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/37.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "Very High"
+      }
+    },
+    {
+      "id": "STRIDE-I-03",
+      "category": "Information Disclosure",
+      "stride_letter": "I",
+      "applies_to": "data_flow",
+      "title": "Insecure Protocol Usage",
+      "description": "The data flow uses an inherently unencrypted or obsolete protocol such as HTTP, FTP, Telnet, or unencrypted WebSockets.",
+      "conditions": {
+        "protocol": [
+          "HTTP",
+          "FTP",
+          "TELNET",
+          "WS"
+        ]
+      },
+      "mitigation": "Upgrade protocol configuration to secure variants (HTTPS, SFTP, SSH, WSS).",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-117",
+        "CWE-319"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-117",
+        "name": "Interception",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/117.html",
+        "likelihood_of_attack": "Low",
+        "typical_severity": "Medium"
+      }
+    },
+    {
+      "id": "STRIDE-I-05",
+      "category": "Information Disclosure",
+      "stride_letter": "I",
+      "applies_to": "process",
+      "title": "Verbose Error Details and Stack Trace Disclosure",
+      "description": "Process does not mask internal runtime exceptions, exposing stack traces, framework versions, and database schemas in error responses.",
+      "conditions": {
+        "masks_error_details": false
+      },
+      "mitigation": "Implement centralized error-handling middleware that returns generic error messages to clients while logging stack traces internally.",
+      "finding_type": "architectural_hardening",
+      "references": [
+        "CAPEC-215",
+        "CWE-209",
+        "OWASP pytm INP18"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-215",
+        "name": "Fuzzing for application mapping",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/215.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "Low"
+      }
+    },
+    {
+      "id": "STRIDE-I-06",
+      "category": "Information Disclosure",
+      "stride_letter": "I",
+      "applies_to": "process",
+      "title": "Insecure Secrets Management and Credential Exposure",
+      "description": "Secrets, database credentials, or private keys are not managed via dedicated secrets vaults, risking exposure via source code, logs, or environment dumping.",
+      "conditions": {
+        "manages_secrets_securely": false
+      },
+      "mitigation": "Use dedicated secrets managers (HashiCorp Vault, Azure Key Vault, AWS Secrets Manager) and avoid storing credentials in plain environment variables.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-70",
+        "CWE-798"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-70",
+        "name": "Try Common or Default Usernames and Passwords",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/70.html",
+        "likelihood_of_attack": "Medium",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-I-07",
+      "category": "Information Disclosure",
+      "stride_letter": "I",
+      "applies_to": "process",
+      "title": "Server-Side Request Forgery (SSRF) Vulnerability",
+      "description": "Process fetches remote resources based on user-supplied URLs without restricting target IP addresses, enabling internal cloud metadata probing.",
+      "conditions": {
+        "validates_outgoing_urls": false
+      },
+      "mitigation": "Validate and whitelist target URLs, disable HTTP redirects on outbound clients, and block private IP address ranges (RFC 1918, link-local 169.254.169.254).",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-664",
+        "CWE-918"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-664",
+        "name": "Server Side Request Forgery",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/664.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-I-08",
+      "category": "Information Disclosure",
+      "stride_letter": "I",
+      "applies_to": "process",
+      "title": "Path Traversal and Arbitrary File Disclosure",
+      "description": "Process resolves file system paths using untrusted user input without canonicalization, enabling directory traversal to read arbitrary system files or application code.",
+      "conditions": {
+        "sanitizes_file_paths": false
+      },
+      "mitigation": "Validate input against an allowlist, use canonical path resolution (e.g., Path.resolve()), and verify paths stay within authorized base directories.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-126",
+        "CWE-22",
+        "OWASP pytm HA01"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-126",
+        "name": "Path Traversal",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/126.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "Very High"
+      }
+    },
+    {
+      "id": "STRIDE-D-01",
+      "category": "Denial of Service",
+      "stride_letter": "D",
+      "applies_to": "process",
+      "title": "Uncontrolled Resource Consumption and Missing Rate Limiting",
+      "description": "The process handles inbound traffic without rate limiting or request throttling, enabling denial of service via resource exhaustion.",
+      "conditions": {
+        "has_rate_limiting": false
+      },
+      "mitigation": "Implement rate limiting algorithms (token bucket, leaky bucket) at the API gateway or application layer.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-125",
+        "CWE-770",
+        "OWASP pytm DO01"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-125",
+        "name": "Flooding",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/125.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "Medium"
+      }
+    },
+    {
+      "id": "STRIDE-E-02",
+      "category": "Elevation of Privilege",
+      "stride_letter": "E",
+      "applies_to": "process",
+      "title": "Missing Authorization and Role-Based Access Control",
+      "description": "Operations and routes lack role-based authorization checks, allowing authenticated low-privilege users to access administrative features.",
+      "conditions": {
+        "enforces_authorization": false
+      },
+      "mitigation": "Enforce strict server-side authorization checks on every operation (Broken Object Level Authorization - BOLA prevention).",
+      "finding_type": "architectural_hardening",
+      "references": [
+        "CAPEC-1",
+        "CWE-285"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-1",
+        "name": "Accessing Functionality Not Properly Constrained by ACLs",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/1.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-E-03",
+      "category": "Elevation of Privilege",
+      "stride_letter": "E",
+      "applies_to": "process",
+      "title": "Unrestricted System Command Execution",
+      "description": "Process retains the ability to spawn subshells or run arbitrary system commands, opening doors to privilege escalation via shell escapes.",
+      "conditions": {
+        "restricts_command_execution": false
+      },
+      "mitigation": "Avoid invoking shell commands; use native programming libraries and restrict command execution via sandboxing or seccomp.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-88",
+        "CWE-78"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-88",
+        "name": "OS Command Injection",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/88.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "High"
+      }
+    },
+    {
+      "id": "STRIDE-E-04",
+      "category": "Elevation of Privilege",
+      "stride_letter": "E",
+      "applies_to": "process",
+      "title": "Broken Object Level Authorization (BOLA / IDOR)",
+      "description": "Process does not validate that the authenticated user possesses ownership or access rights over the requested object ID, enabling privilege escalation across tenants.",
+      "conditions": {
+        "validates_resource_ownership": false
+      },
+      "mitigation": "Enforce resource-level authorization checks validating caller ownership before retrieving or mutating records by ID.",
+      "finding_type": "vulnerability",
+      "references": [
+        "OWASP API1:2023",
+        "CWE-639",
+        "CWE-285"
+      ],
+      "rating_source": {
+        "kind": "owasp-api-top10",
+        "id": "API1:2023",
+        "name": "Broken Object Level Authorization",
+        "version": "2023",
+        "url": "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/",
+        "exploitability": "Easy",
+        "prevalence": "Widespread",
+        "detectability": "Easy",
+        "technical_impact": "Moderate"
+      }
+    },
+    {
+      "id": "STRIDE-E-05",
+      "category": "Elevation of Privilege",
+      "stride_letter": "E",
+      "applies_to": "process",
+      "title": "Mass Assignment via Unfiltered Object Properties",
+      "description": "Process binds client-supplied parameters directly to internal data models without property filtering, allowing attackers to escalate privileges by injecting unauthorized attributes.",
+      "conditions": {
+        "filters_assignable_properties": false
+      },
+      "mitigation": "Enforce strict Data Transfer Objects (DTOs) or Pydantic schemas that whitelist explicitly assignable fields for mutations.",
+      "finding_type": "vulnerability",
+      "references": [
+        "OWASP API3:2023",
+        "CWE-915"
+      ],
+      "rating_source": {
+        "kind": "owasp-api-top10",
+        "id": "API3:2023",
+        "name": "Broken Object Property Level Authorization",
+        "version": "2023",
+        "url": "https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/",
+        "exploitability": "Easy",
+        "prevalence": "Common",
+        "detectability": "Easy",
+        "technical_impact": "Moderate"
+      }
+    },
+    {
+      "id": "STRIDE-E-06",
+      "category": "Elevation of Privilege",
+      "stride_letter": "E",
+      "applies_to": "process",
+      "title": "Arbitrary File Upload and Execution Vulnerability",
+      "description": "Process accepts file uploads without verifying allowed file extensions or MIME magic numbers, enabling upload and execution of malicious server scripts.",
+      "conditions": {
+        "validates_file_types": false
+      },
+      "mitigation": "Validate file extensions and magic bytes against a strict whitelist, store files outside public web roots, and disable execution permissions.",
+      "finding_type": "vulnerability",
+      "references": [
+        "CAPEC-1",
+        "CWE-434"
+      ],
+      "rating_source": {
+        "kind": "capec",
+        "id": "CAPEC-1",
+        "name": "Accessing Functionality Not Properly Constrained by ACLs",
+        "version": "3.9",
+        "url": "https://capec.mitre.org/data/definitions/1.html",
+        "likelihood_of_attack": "High",
+        "typical_severity": "High"
+      }
+    }
+  ]
+}
