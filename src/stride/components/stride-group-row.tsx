@@ -59,7 +59,8 @@ function Place({ threat, mixed, names, onTriage, onShowInDiagram }: { threat: St
         {detail && <span className="font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>}
         {mixed && threat.verification === "confirmed" && <Badge variant="outline">Confirmed</Badge>}
       </div>
-      <div className="order-3 col-span-2 min-w-0 md:order-none md:col-span-1"><EvidenceList threat={threat} /></div>
+      {/* em ecrãs estreitos as provas ficam por baixo do caminho do componente: a barra distingue-as */}
+      <div className="order-3 col-span-2 min-w-0 border-l-2 border-border pl-2 md:order-none md:col-span-1 md:border-l-0 md:pl-0"><EvidenceList threat={threat} /></div>
       {(onTriage || onShowInDiagram) && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>

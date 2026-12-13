@@ -91,7 +91,7 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
   };
 
   return (
-    <div className="flex flex-col gap-3 [--muted-foreground:var(--c-text-2)] [&>.threat-report-pager]:mt-0">
+    <div className="flex flex-col gap-3 [--muted-foreground:var(--c-text-2)] [&>.threat-report-pager]:mt-0!">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 min-w-0 flex-1 basis-80 text-[13px] text-muted-foreground">
           <strong className="text-foreground">{plural(groups.length, "threat")}</strong> in {plural(inFocus.length, "place")}.{" "}
