@@ -5,11 +5,11 @@ import type { FormEvent } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ThemedLogo } from "@/components/ui/themed-logo";
 import { postAuth } from "@/lib/auth/auth-client";
 import { nextPathFromLocation } from "@/lib/auth/redirect";
 import { validateLogin } from "@/lib/auth/validation";
 import type { CredentialErrors } from "@/lib/auth/validation";
+import { AuthLogo } from "./auth-page";
 import { AuthSwitchLink } from "./auth-switch-link";
 import { FIELD_ERROR_CLASS } from "./form-styles";
 
@@ -66,7 +66,7 @@ export function LoginCard({ error }: { error?: string }) {
 
   return (
     <div className="login-card">
-      <ThemedLogo className="login-logo" />
+      <AuthLogo />
       <h1>Your architecture,<br /><span>all in one place.</span></h1>
       <p>Sign in to access your repositories, security insights, and interactive threat models.</p>
       <div className="login-providers">

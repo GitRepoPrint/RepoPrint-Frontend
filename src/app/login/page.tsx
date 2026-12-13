@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthPage } from "@/components/login/auth-page";
 import { LoginCard } from "@/components/login/login-card";
 
 export const metadata: Metadata = { title: "Sign in · RepoPrint" };
@@ -6,9 +7,8 @@ export const metadata: Metadata = { title: "Sign in · RepoPrint" };
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error }= await searchParams;
   return (
-    <main className="login-main">
-      <div className="login-glow" />
+    <AuthPage>
       <LoginCard error={error} />
-    </main>
+    </AuthPage>
   );
 }
