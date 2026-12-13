@@ -116,6 +116,17 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
     [isDemo, saved, liveDfdState, liveDetail, stride.status, stride.graph, stride.report, report, effectiveFindings],
   );
 
+  // O relatório é o que há no momento em que se imprime: espera-se pelas análises e pelos falsos positivos (que o relatório
+  // tira). Uma análise que falhou conta como acabada, porque o relatório diz que não correu.
+  const exportWaiting =
+    !isDemo &&
+    (stride.status === "loading" ||
+      status === "loading" ||
+      strideFalsePositives.loading ||
+      falsePositives.loading ||
+      reportDfd?.status === "loading" ||
+      (reportDfd?.status === "ready" && reportDfd.readingCode));
+
   const effectiveAnalysis = useMemo<RepositoryAnalysis>(
     () => ({
       ...analysis,
@@ -225,6 +236,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           onScan={saved ? undefined : scanNow}
           scanning={scanning}
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
+          exportWaiting={exportWaiting}
         />
 
         <Tabs

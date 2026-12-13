@@ -229,6 +229,16 @@ describe("header of a saved analysis", () => {
     expect(out).toContain("Export PDF Report");
   });
 
+  it("turns the export off while the analyses are still running", () => {
+    const button= (waiting: boolean) => renderToStaticMarkup(
+      <DashboardHeader repository="org/repo" lastScanned="now" branches={["main"]} branch="main" onBranchChange={() => undefined} onBack={() => undefined} onExport={() => undefined} exportWaiting={waiting} />,
+    ).match(/<button[^>]*export-report[^>]*>/)![0];
+
+    expect(button(true)).toContain('disabled=""');
+    expect(button(true)).toContain('aria-busy="true"');
+    expect(button(false)).not.toContain("disabled");
+  });
+
   it("names where the back button goes", () => {
     expect(render()).toContain('aria-label="Back to the history"');
     expect(render()).not.toContain("Back to repositories");

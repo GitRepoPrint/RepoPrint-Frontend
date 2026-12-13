@@ -462,6 +462,10 @@
   background: #fafafa;
 }
 
+.dashboard-heading-actions .export-report:disabled {
+  opacity: 0.55;
+}
+
 .dashboard-controls {
   display: flex;
   align-items: center;
