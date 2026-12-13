@@ -249,7 +249,8 @@ button:disabled {
 }
 
 .fingerprint-report .report-kpi-icon,
-.team-page .report-kpi-icon {
+.team-page .report-kpi-icon,
+.threats-page .report-kpi-icon {
   width: 34px;
   height: 34px;
   flex: none;

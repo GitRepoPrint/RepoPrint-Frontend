@@ -197,6 +197,13 @@ describe("deteções", () => {
     expect(repositoryLinddunFindings(r).some(isLinddunReview)).toBe(false);
   });
 
+  it("uma ameaça num fluxo do utilizador mostra-se no cliente e no processo", () => {
+    const a = api("POST /users");
+    const r = analyzeLinddun(webApp("POST /users"));
+    const i1 = r.threats.find((t) => t.threat_id === "I1")!;
+    expect(i1.node_ids).toEqual([client.id, a.id]);
+  });
+
   it("cada ameaça fica num elemento do hotspot da carta", () => {
     const a = api("GET /items/exists");
     const pg = store("postgresql");
