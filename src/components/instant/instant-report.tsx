@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
 import { useAuth } from "@/lib/auth/auth-provider";
@@ -90,14 +92,40 @@ function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, uni
 /** Caixa de cada análise: um tom acima do painel, para se ver onde acaba uma e começa a outra. */
 const ANALYSIS_BOX = "flex flex-col gap-3 rounded-2xl border border-border bg-[var(--c-surface-2)] p-3 sm:p-5";
 
-/** O título de cada análise, com o ícone e a cor do cartão do topo. */
-function AnalysisTitle({ icon, tone, title, method }: { icon: IconName; tone: "red" | "orange"; title: string; method: string }) {
+/** O botão que abre e fecha uma secção, com a mesma seta dos cartões do topo. */
+function SectionToggle({ open, title }: { open: boolean; title: string }) {
   return (
-    <h4 className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-3 font-['Space_Grotesk'] text-xl font-bold text-foreground">
-      <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span>
-      {title}
-      <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-[var(--c-text-2)]">{method}</span>
-    </h4>
+    <CollapsibleTrigger className="section-toggle disclosure-pill" aria-label={`${open ? "Hide" : "Show"} ${title}`} title={open ? "Hide" : "Show"}>
+      <span className="disclosure-icon"><Icon name="chevron" size={16} /></span>
+    </CollapsibleTrigger>
+  );
+}
+
+/** Uma análise (STRIDE ou LINDDUN) que se pode recolher: o título fica sempre à vista. */
+function AnalysisSection({ icon, tone, title, method, open, onOpenChange, children }: {
+  icon: IconName;
+  tone: "red" | "orange";
+  title: string;
+  method: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange} className={`${ANALYSIS_BOX} group/analysis`}>
+      <div className="flex items-center gap-3 border-b border-border pb-3 group-data-[state=closed]/analysis:border-b-0 group-data-[state=closed]/analysis:pb-0">
+        <h4 className="m-0 flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 font-['Space_Grotesk'] text-xl font-bold text-foreground">
+          <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span>
+          {title}
+          <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-[var(--c-text-2)]">{method}</span>
+        </h4>
+        <SectionToggle open={open} title={title} />
+      </div>
+      {/* forceMount: fechada, a análise fica escondida mas guarda os filtros e a página em que estava */}
+      <CollapsibleContent forceMount className="flex flex-col gap-3 data-[state=closed]:hidden">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -141,15 +169,20 @@ export function InstantReport({
   // ligação entre o diagrama e a tabela, como nos separadores do dashboard
   const [focus, setFocus] = useState<ThreatFocus | null>(null);
   const [target, setTarget] = useState<DiagramTarget | null>(null);
+  // as secções vêm abertas; quem as fecha pode voltar a abri-las
+  const [open, setOpen] = useState({ diagram: true, stride: true, linddun: true });
+  const openSection = (section: keyof typeof open) => (value: boolean) => setOpen((current) => ({ ...current, [section]: value }));
   const diagramRef = useRef<HTMLElement>(null);
   const findingsRef = useRef<HTMLElement>(null);
   const goTo = (element: HTMLElement | null) => element?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   const openThreats = (next: ThreatFocus) => {
     setFocus(next);
+    openSection("stride")(true);
     goTo(findingsRef.current);
   };
   const showInDiagram = (findingId: string) => {
     setTarget({ findingId });
+    openSection("diagram")(true);
     goTo(diagramRef.current);
   };
   // Os dois motores analisam o mesmo DFD (loadDfd): carregam e falham juntos
@@ -210,24 +243,32 @@ export function InstantReport({
         <ActivityCard activity={report.activity} />
       </div>
 
-      <section ref={diagramRef} className="report-panel architecture-panel dfd-area">
-        <div className="report-panel-heading">
-          <div>
-            <span className="section-kicker">SEMI-AUTOMATED DFD</span>
-            <h3>Architecture preview</h3>
+      <Collapsible asChild open={open.diagram} onOpenChange={openSection("diagram")}>
+        <section ref={diagramRef} className="report-panel architecture-panel dfd-area">
+          <div className="report-panel-heading">
+            <div>
+              <span className="section-kicker">SEMI-AUTOMATED DFD</span>
+              <h3>Architecture preview</h3>
+            </div>
+            <div className="report-panel-heading-end">
+              <span className="schema-preview">DFD · PREVIEW</span>
+              <SectionToggle open={open.diagram} title="Architecture preview" />
+            </div>
           </div>
-          <span className="schema-preview">DFD · PREVIEW</span>
-        </div>
-        <InstantDfd
-          key={report.repository}
-          repository={report.repository}
-          analysisGraph={analysisGraph}
-          strideReport={strideReport}
-          linddunReport={linddunReport}
-          target={target}
-          onOpenThreats={openThreats}
-        />
-      </section>
+          {/* forceMount: fechado, o diagrama fica escondido mas guarda o zoom e o componente escolhido */}
+          <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+            <InstantDfd
+              key={report.repository}
+              repository={report.repository}
+              analysisGraph={analysisGraph}
+              strideReport={strideReport}
+              linddunReport={linddunReport}
+              target={target}
+              onOpenThreats={openThreats}
+            />
+          </CollapsibleContent>
+        </section>
+      </Collapsible>
 
       <section ref={findingsRef} className="report-panel threats-panel findings-area">
         <div className="report-panel-heading">
@@ -243,16 +284,14 @@ export function InstantReport({
         {status === "ready" ? (
           <div className="flex flex-col gap-6">
             {strideReport && (
-              <div className={ANALYSIS_BOX}>
-                <AnalysisTitle icon="warning" tone="red" title="Security threats" method="STRIDE" />
+              <AnalysisSection icon="warning" tone="red" title="Security threats" method="STRIDE" open={open.stride} onOpenChange={openSection("stride")}>
                 <StrideResults report={strideReport} focus={focus} onClearFocus={() => setFocus(null)} onShowInDiagram={showInDiagram} />
-              </div>
+              </AnalysisSection>
             )}
             {linddunReport && (
-              <div className={ANALYSIS_BOX}>
-                <AnalysisTitle icon="lock" tone="orange" title="Privacy threats" method="LINDDUN GO" />
+              <AnalysisSection icon="lock" tone="orange" title="Privacy threats" method="LINDDUN GO" open={open.linddun} onOpenChange={openSection("linddun")}>
                 <LinddunResults report={linddunReport} />
-              </div>
+              </AnalysisSection>
             )}
           </div>
         ) : status === "loading" ? (
