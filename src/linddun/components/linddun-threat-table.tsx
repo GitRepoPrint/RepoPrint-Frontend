@@ -13,7 +13,7 @@ import { catalog } from "@/linddun/engine/engine";
 import { LINDDUN_CATEGORIES } from "@/linddun/engine/types";
 import type { LinddunEvidence, LinddunReport, LinddunReview, LinddunThreat } from "@/linddun/engine/types";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
-import { evidenceText, threatKey } from "@/linddun/findings";
+import { DETECTED_MEANS, evidenceText, reviewWithHints, threatKey } from "@/linddun/findings";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -179,7 +179,7 @@ export function LinddunThreatTable({ report, falsePositives = new Map(), onTriag
 
   const active = report.threats.filter((t) => !falsePositives.has(threatKey(t)));
   const dismissed = report.threats.filter((t) => falsePositives.has(threatKey(t)));
-  const needsReview = report.review.filter((r) => r.hints.length > 0);
+  const needsReview = reviewWithHints(report);
   const rows: Row[] = [
     ...active.map((threat) => ({ kind: "detected" as const, threat })),
     ...needsReview.map((review) => ({ kind: "review" as const, review })),
@@ -206,6 +206,7 @@ export function LinddunThreatTable({ report, falsePositives = new Map(), onTriag
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 min-w-0 flex-1 basis-80 text-[13px] text-muted-foreground">
           <strong className="text-foreground">{plural(active.length, "privacy threat")} detected</strong>, {plural(needsReview.length, "card")} to review.
+          {active.length > 0 && <> {DETECTED_MEANS}</>}
         </p>
         {rows.length > 0 && <ThreatSearch value={search.query} onChange={search.setQuery} label="Search LINDDUN threats" />}
       </div>

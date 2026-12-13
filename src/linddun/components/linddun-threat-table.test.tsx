@@ -13,6 +13,11 @@ describe("tabela LINDDUN da análise sem login", () => {
     expect(html).not.toContain("Needs review");
   });
 
+  it("diz o que \"Detected\" quer dizer só quando há ameaças detetadas", () => {
+    expect(renderToStaticMarkup(<LinddunThreatTable report={analyzeLinddun(webApp("POST /users"))} />)).toContain("confirm each one before acting on it");
+    expect(renderToStaticMarkup(<LinddunThreatTable report={analyzeLinddun(webApp("GET /"))} />)).not.toContain("confirm each one");
+  });
+
   it("uma linha por ameaça detetada e por carta para rever com pistas, com o estado, a carta, a categoria e o componente", () => {
     const report = analyzeLinddun(webApp("POST /users"));
     const html = renderToStaticMarkup(<LinddunThreatTable report={report} />);

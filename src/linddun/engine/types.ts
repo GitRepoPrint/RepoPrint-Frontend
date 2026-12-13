@@ -75,6 +75,7 @@ export interface LinddunReport {
   catalog_version: string;
   /** "code": DFD com o código lido. "configuration": só ficheiros de configuração, vê menos. */
   scope: "code" | "configuration";
+  /** to_review: só as cartas para rever com pistas no repositório (as que a interface e o PDF mostram). */
   summary: { total_findings: number; to_review: number; not_applicable: number; by_category: Record<LinddunCategory, number> };
   threats: LinddunThreat[];
   review: LinddunReview[];

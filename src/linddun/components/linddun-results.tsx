@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { ThreatPager, ThreatSearch, useThreatSearch } from "@/components/threats/threat-list-controls";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { catalog } from "@/linddun/engine/engine";
-import { evidenceText, threatKey } from "@/linddun/findings";
+import { evidenceText, reviewWithHints, threatKey } from "@/linddun/findings";
 import type { LinddunReport, LinddunReview, LinddunThreat } from "@/linddun/engine/types";
 
 type Props = {
@@ -62,7 +62,7 @@ export function LinddunResults({ report, falsePositives = new Map(), onTriage, o
   const [filter, setFilter] = useState<Filter>("all");
   const active = report.threats.filter((t) => !falsePositives.has(threatKey(t)));
   const dismissed = report.threats.filter((t) => falsePositives.has(threatKey(t)));
-  const needsReview = report.review.filter((r) => r.hints.length > 0);
+  const needsReview = reviewWithHints(report);
 
   const rows: Row[] = [
     ...active.map((threat) => ({ kind: "detected" as const, threat })),

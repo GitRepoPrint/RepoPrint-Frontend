@@ -1,7 +1,7 @@
 # RepoPrint — Frontend
 
 Frontend do RepoPrint: a "impressão digital" de um repositório GitHub, com threat modeling (STRIDE),
-riscos de privacidade (LINDDUN/RGPD), Data Flow Diagram e métricas da equipa.
+riscos de privacidade (LINDDUN GO), Data Flow Diagram e métricas da equipa.
 
 Quase todos os dados vêm de mocks em `src/lib/api/mock/` e o login é simulado. As exceções são o bloco Git da
 análise instantânea (`/`) e o diagrama (DFD) dos repositórios reais: vêm do GitHub a sério, chamado pelo próprio

@@ -1,10 +1,20 @@
 import type { Finding } from "@/lib/api/types";
-import type { LinddunEvidence, LinddunReport, LinddunThreat } from "./engine/types";
+import type { LinddunEvidence, LinddunReport, LinddunReview, LinddunThreat } from "./engine/types";
 
 /** Identifica a mesma ameaça de uma análise para a outra: a carta e o sítio. */
 export const threatKey = (t: Pick<LinddunThreat, "threat_id" | "component_id">) => `${t.threat_id}|${t.component_id}`;
 const ID_PREFIX = "linddun-";
 export const findingId = (t: LinddunThreat) => `${ID_PREFIX}${threatKey(t)}`;
+
+/**
+ * As cartas para rever que se mostram (na página, no cartão e no PDF): as que têm pistas no repositório.
+ * As outras só têm as perguntas genéricas do baralho, iguais para qualquer sistema.
+ */
+export const reviewWithHints = (report: Pick<LinddunReport, "review">): LinddunReview[] => report.review.filter((r) => r.hints.length > 0);
+export const reviewWithoutHints = (report: Pick<LinddunReport, "review">): LinddunReview[] => report.review.filter((r) => r.hints.length === 0);
+
+/** As deteções vêm de nomes de rotas, classes e serviços: a página e o PDF dizem-no. */
+export const DETECTED_MEANS = "Detected means that names of routes, classes or services in the repository match the card: confirm each one before acting on it.";
 
 export const evidenceText = (e: LinddunEvidence) => (e.file ? `${e.detail} (${e.file}${e.line ? `:${e.line}` : ""})` : e.detail);
 

@@ -1,18 +1,20 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import flask from "@/lib/dfd/__fixtures__/flask-detail.json";
 import voting from "@/lib/dfd/__fixtures__/voting-detail.json";
 import { toGitAnalysis } from "@/lib/api/git-analysis";
 import type { BackendActivity } from "@/lib/api/git-analysis";
 import type { InstantReport } from "@/lib/api/types";
 import { analyzable } from "@/lib/dfd/analysis-graph";
 import type { DfdGraph } from "@/lib/dfd/schema";
-import { analyzeLinddun, repositoryLinddunFindings } from "@/linddun";
+import { analyzeLinddun, repositoryLinddunFindings, reviewWithHints, reviewWithoutHints } from "@/linddun";
 import { analyzeStride, repositoryStrideFindings } from "@/stride";
 import { groupByRule } from "@/stride/findings";
 import { DashboardReportDocument } from "./dashboard-report-document";
 import { InstantReportDocument } from "./instant-report-document";
 import { reportDfdForDashboard, reportDfdFromGraph, reportDfdFromHook } from "./report-dfd";
+import { LinddunFindings } from "./report-engines";
 import { ReportPageStyle } from "./report-parts";
 import { ReportTeam } from "./report-team";
 import { cappedNames, PLACES_IN_REPORT, StrideOverview, StrideThreats } from "./report-threats";
@@ -27,6 +29,9 @@ const groups = groupByRule(stride.threats);
 const linddun = analyzeLinddun(analyzable(graph), new Date("2026-11-15T10:30:00Z"));
 const findings = [...repositoryStrideFindings(stride), ...repositoryLinddunFindings(linddun)];
 const dfd = reportDfdFromGraph(graph, { strideReport: stride, linddunReport: linddun, findings });
+// O voting não tem ameaças LINDDUN detetadas (os CDNs são pistas): para a tabela de ameaças usa-se o tutorial do flask
+// (sem analyzable, que tirava a pasta examples/)
+const linddunPrinted = renderToStaticMarkup(<LinddunFindings report={analyzeLinddun(flask as unknown as DfdGraph)} />);
 
 const BODY: BackendActivity = {
   default_branch: "main",
@@ -88,7 +93,8 @@ describe("dashboard report of a real repository", () => {
     expect(printed).toContain(groups[0].rule.mitigation);
     // a correção está em cada ameaça, e não numa secção própria
     expect(printed).not.toContain("Recommended Mitigations");
-    expect(printed).toContain("have no automatic mitigation");
+    expect(linddunPrinted).toContain("have no automatic mitigation");
+    expect(linddunPrinted).toContain("confirm each one before acting on it");
   });
 
   it("names only the first places of a threat and counts the others", () => {
@@ -121,7 +127,12 @@ describe("dashboard report of a real repository", () => {
 
   it("lists the LINDDUN threats and the cards to review", () => {
     for (const t of linddun.threats) expect(printed).toContain(`[${t.threat_id}] ${t.title}`);
-    if (linddun.review.length) expect(printed).toContain(`LINDDUN GO cards to review (${linddun.review.length})`);
+    // como a página: só as cartas com pistas no repositório; as outras ficam numa linha, pelo id
+    const toReview = reviewWithHints(linddun);
+    expect(toReview.length).toBeGreaterThan(0);
+    expect(printed).toContain(`LINDDUN GO cards to review (${toReview.length})`);
+    expect(printed).toContain(`${toReview.length} card${toReview.length === 1 ? "" : "s"} to review.`);
+    for (const r of reviewWithoutHints(linddun)) expect(printed).not.toContain(`<strong>[${r.card.id}] ${r.card.title}</strong>`);
   });
 
   it("draws the inferred DFD and lists its components and flows", () => {
@@ -247,7 +258,7 @@ describe("instant report", () => {
   it("has the same threat sections as the dashboard report", () => {
     expect(printed).toContain("formal-overview");
     expect(printed).toContain("formal-threat");
-    expect(printed).toContain("formal-cards");
+    expect(linddunPrinted).toContain("formal-cards");
     expect(printed).toContain("formal-questions");
     expect(printed).toContain("@bottom-left");
     expect(printed).not.toContain("Recommended Mitigations");
@@ -272,5 +283,10 @@ describe("instant report", () => {
     expect(printed).toContain(stride.threats[0].mitigation);
     expect(printed).toContain("31 commits in the last 90 days");
     expect(printed).toContain("Apache License 2.0");
+  });
+
+  it("does not promise GDPR content it does not have", () => {
+    // as cartas LINDDUN GO não têm artigos do RGPD, por isso o relatório não fala dele
+    expect(printed).not.toContain("GDPR");
   });
 });

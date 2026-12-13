@@ -73,14 +73,17 @@ describe("cada carta acaba de uma só forma", () => {
 describe("repositórios reais", () => {
   it("flask: o login e o registo do tutorial, com o ficheiro e a linha", () => {
     const r = analyzeLinddun(flask as unknown as DfdGraph);
-    expect(detected(flask as unknown as DfdGraph)).toEqual(["DD5", "I1", "I5", "L1", "L4", "Nr1"]);
+    expect(detected(flask as unknown as DfdGraph)).toEqual(["I1", "I5", "L1", "L4"]);
+    // o login e os CDNs ficam como pistas, nas cartas para rever
+    expect(r.review.find((x) => x.card.id === "Nr1")?.hints.length).toBeGreaterThan(0);
     expect(r.threats.find((t) => t.threat_id === "I1")?.evidence).toEqual([{ detail: "POST /register", file: "examples/tutorial/flaskr/auth.py", line: 47 }]);
     expect(r.threats.map((t) => t.component_id).join()).not.toContain("templates/blog");
   });
 
-  it("voting: os CDNs que a página contacta", () => {
+  it("voting: os CDNs que a página contacta são pistas, não ameaças", () => {
     const r = analyzeLinddun(voting as unknown as DfdGraph);
-    expect(r.threats.map((t) => t.threat_id)).toEqual(["DD5", "DD5", "DD5"]);
+    expect(r.threats).toEqual([]);
+    expect(r.review.find((x) => x.card.id === "DD5")?.hints).toHaveLength(3);
     expect(r.review.find((x) => x.card.id === "Nc4")?.hints[0].detail).toContain("http://code.jquery.com");
   });
 
@@ -89,7 +92,7 @@ describe("repositórios reais", () => {
     const overview = buildOverview({ owner: "o", repo: "r", files, now: "x" });
     expect(analyzeLinddun(overview).scope).toBe("configuration");
     const both = analyzeLinddun(combineGraphs(overview, voting as unknown as DfdGraph));
-    expect([both.scope, both.threats.length]).toEqual(["code", 3]);
+    expect([both.scope, both.review.find((x) => x.card.id === "DD5")?.hints.length]).toEqual(["code", 3]);
   });
 
   it("o resultado não depende da ordem do DFD", () => {
@@ -101,8 +104,9 @@ describe("repositórios reais", () => {
 
 describe("deteções", () => {
   it.each([
-    ["POST /login", ["L1", "Nr1"]],
-    ["POST /auth/sign-in", ["L1", "Nr1"]],
+    ["POST /login", ["L1"]],
+    ["POST /auth/sign-in", ["L1"]],
+    ["POST /auth", ["L1"]],
     ["POST /users", ["I1", "I5", "L4"]],
     ["GET /users/{id}", ["I4", "L4"]],
     ["GET /orders/:customerId", ["I4", "L4"]],
@@ -112,7 +116,7 @@ describe("deteções", () => {
     ["GET /username-available", ["D1"]],
     ["GET /items/exists", ["D4"]],
     ["GET /prescriptions", ["D2"]],
-    ["POST /messages/mark-read", ["I3", "Nr3"]],
+    ["POST /messages/mark-read", ["Nr3"]],
     ["POST /contracts/signature", ["Nr2"]],
   ])("%s", (route, cards) => expect(detected(webApp(route))).toEqual(cards));
 
@@ -126,10 +130,12 @@ describe("deteções", () => {
     expect(detected(graph([a, docs], [edge(a, docs, "calls")]))).toEqual([]);
   });
 
-  it("emails, autenticação por biblioteca e registos que só crescem", () => {
+  it("emails, autenticação por biblioteca e registos que só crescem: só o login é ameaça, o resto são pistas", () => {
     const a = process("app");
     const [mail, auth, kafka] = [thirdParty("SMTP", "sendgrid-smtp"), thirdParty("Auth", "auth-oauth-jwt"), store("kafka", ["queue"])];
-    expect(detected(graph([client, a, mail, auth, kafka], [edge(client, a, "HTTP requests"), edge(a, mail, "calls"), edge(a, auth, "calls"), edge(a, kafka, "publishes/consumes")]))).toEqual(["D3", "L1", "Nr1", "Nr4"]);
+    const r = analyzeLinddun(graph([client, a, mail, auth, kafka], [edge(client, a, "HTTP requests"), edge(a, mail, "calls"), edge(a, auth, "calls"), edge(a, kafka, "publishes/consumes")]));
+    expect([...new Set(r.threats.map((t) => t.threat_id))]).toEqual(["L1"]);
+    for (const id of ["D3", "Nr1", "Nr4"]) expect(r.review.find((x) => x.card.id === id)?.hints.length).toBeGreaterThan(0);
   });
 
   it("sabendo que bases de dados a rota usa, só conta essas", () => {
@@ -138,7 +144,71 @@ describe("deteções", () => {
     const r = analyzeLinddun(graph([client, a, pg, redis], [edge(client, a, "HTTP requests"), edge(a, pg, "writes"), edge(a, redis, "reads")], {
       flows: [{ process: a.id, route: "POST /users", resources: [{ id: pg.id }] }],
     }));
-    expect(r.threats.filter((t) => t.threat_id === "L4").map((t) => t.component_id)).toEqual([pg.id]);
+    expect(r.threats.filter((t) => t.threat_id === "I5").map((t) => t.component_id)).toEqual([pg.id]);
+    // L4 ("Storing/retrieving") fica na ligação à base de dados, que é o hotspot da carta
+    expect(r.threats.filter((t) => t.threat_id === "L4").map((t) => t.component_id)).toEqual([`${a.id}->${pg.id}:writes`]);
+  });
+
+  it("uma rota que o DFD não liga a nenhuma base de dados usa as do processo, em vez de perder a prova", () => {
+    const a = api("POST /users");
+    const pg = store("postgresql");
+    const r = analyzeLinddun(graph([client, a, pg], [edge(client, a, "HTTP requests"), edge(a, pg, "writes")], {
+      flows: [{ process: a.id, route: "GET /other", resources: [{ id: pg.id }] }],
+    }));
+    expect(r.threats.filter((t) => t.threat_id === "I5").map((t) => t.component_id)).toEqual([pg.id]);
+  });
+
+  it("uma rota que o DFD diz que só usa uma fila não põe ameaças na base de dados, mas a prova fica como pista", () => {
+    const a = api("POST /users");
+    const [pg, queue] = [store("postgresql"), store("rabbitmq", ["queue"])];
+    const r = analyzeLinddun(graph([client, a, pg, queue], [edge(client, a, "HTTP requests"), edge(a, pg, "writes"), edge(a, queue, "publishes")], {
+      flows: [{ process: a.id, route: "POST /users", resources: [{ id: queue.id }] }],
+    }));
+    expect(r.threats.filter((t) => ["L4", "I5"].includes(t.threat_id))).toEqual([]);
+    expect(r.review.find((x) => x.card.id === "I5")?.hints.map((h) => h.detail)).toEqual(["POST /users"]);
+  });
+
+  it("um sinal que não cabe no hotspot da carta fica como pista, e não se perde", () => {
+    // a rota usa o PostgreSQL, a que o processo só escreve; há leituras, mas de outra base de dados
+    const a = api("GET /items/exists");
+    const [pg, redis] = [store("postgresql"), store("redis")];
+    const r = analyzeLinddun(graph([client, a, pg, redis], [edge(client, a, "HTTP requests"), edge(a, pg, "writes", { operations: ["write"] }), edge(a, redis, "reads", { operations: ["read"] })], {
+      flows: [{ process: a.id, route: "GET /items/exists", resources: [{ id: pg.id }] }],
+    }));
+    expect(r.threats.filter((t) => t.threat_id === "D4")).toEqual([]);
+    expect(r.review.find((x) => x.card.id === "D4")?.hints.map((h) => h.detail)).toEqual(["GET /items/exists"]);
+  });
+
+  it("apagar ou exportar a conta é pista para os direitos de acesso e apagamento", () => {
+    const r = analyzeLinddun(webApp("DELETE /accounts/{account_id}", "GET /account/export"));
+    expect(r.review.find((x) => x.card.id === "U5")?.hints).toHaveLength(1);
+    expect(r.review.find((x) => x.card.id === "U4")?.hints).toHaveLength(1);
+  });
+
+  it("cada ameaça fica num elemento do hotspot da carta", () => {
+    const a = api("GET /items/exists");
+    const pg = store("postgresql");
+    const r = analyzeLinddun(graph([client, a, pg], [edge(client, a, "HTTP requests"), edge(a, pg, "reads", { operations: ["read"] })]));
+    // D4 tem o hotspot "Retrieving": a leitura da base de dados, e não o pedido do utilizador
+    expect(r.threats.filter((t) => t.threat_id === "D4").map((t) => t.component_id)).toEqual([`${a.id}->${pg.id}:reads`]);
+  });
+
+  it("um pedido por cliente, e não só o do primeiro", () => {
+    const a = api("POST /login");
+    const mobile = { ...client, id: "external_entity:mobile", name: "Mobile app" };
+    const r = analyzeLinddun(graph([client, mobile, a], [edge(client, a, "HTTP requests"), edge(client, a, "submits form"), edge(mobile, a, "HTTP requests")]));
+    expect(r.threats.filter((t) => t.threat_id === "L1").map((t) => t.component_id).sort()).toEqual([`${client.id}->${a.id}:HTTP requests`, `${mobile.id}->${a.id}:HTTP requests`]);
+  });
+
+  it("um serviço de tracking pelo endereço, mesmo quando o nó tem um nome amigável", () => {
+    const [a, ga] = [process("web"), thirdParty("Google Analytics")];
+    expect(detected(graph([a, ga], [edge(a, ga, "loads script", { extra: { via: ["https://www.googletagmanager.com/gtag/js"] } })]))).toEqual(["DD3", "DD5", "L5"]);
+  });
+
+  it("palavras ambíguas de texto livre são só pista", () => {
+    const r = analyzeLinddun(webApp("POST /reviews"));
+    expect(r.threats).toEqual([]);
+    expect(r.review.find((x) => x.card.id === "I3")?.hints).toEqual([{ detail: "POST /reviews", file: "api/main.py", line: 1 }]);
   });
 
   it("ter exportação e apagamento de dados é só uma pista: as cartas continuam para rever", () => {
@@ -152,7 +222,7 @@ describe("palavras inteiras", () => {
     expect(words("userProfiles/user_id-Address")).toEqual(["user", "profile", "user", "id", "address"]);
   });
 
-  it.each(["GET /blog", "POST /catalog", "POST /zip", "GET /namespaces/{id}", "GET /authors", "GET /research", "GET /health", "POST /logout", "POST /users/logout", "GET /recipes/{id}", "POST /design", "GET /postgres"])("%s não diz nada", (route) => {
+  it.each(["GET /blog", "POST /catalog", "POST /zip", "GET /namespaces/{id}", "GET /authors", "GET /research", "GET /health", "POST /logout", "POST /users/logout", "GET /recipes/{id}", "POST /design", "GET /postgres", "GET /auth/callback", "POST /auth/refresh", "GET /oauth/callback", "GET /auth/status", "GET /accounts/{account_id}", "POST /accounts"])("%s não diz nada", (route) => {
     const [method, path] = route.split(" ");
     expect(routeSignals(method, path)).toEqual([]);
   });
@@ -163,7 +233,7 @@ describe("palavras inteiras", () => {
 
   it("modelos de pessoas", () => {
     expect(["class User", "class UserProfile", "class Customer"].every(isPersonModel)).toBe(true);
-    expect(["class UserService", "function user", "class TestUser", "class UserProfileView"].some(isPersonModel)).toBe(false);
+    expect(["class UserService", "function user", "class TestUser", "class UserProfileView", "class Account"].some(isPersonModel)).toBe(false);
   });
 });
 
@@ -189,7 +259,7 @@ describe("na interface", () => {
     const g = webApp("POST /login");
     const inside = analyzeLinddun({ ...g, nodes: [process("service"), ...g.nodes.map((n) => (n.id === "process:api" ? { ...n, parent: "process:service" } : n))] });
     const marked = attachLinddunFindingsToDfdModel(model("process:web", "process:service"), inside, repositoryLinddunFindings(inside));
-    expect(marked.nodes.map((n) => n.findingIds.length)).toEqual([0, 2]);
+    expect(marked.nodes.map((n) => n.findingIds.length)).toEqual([0, 1]);
   });
 
   it("um diagrama guardado fica com as ameaças de agora, e as do STRIDE não mudam", () => {

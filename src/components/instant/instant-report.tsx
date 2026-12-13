@@ -207,7 +207,7 @@ export function InstantReport({
   const linddunStatus = linddunResult?.status ?? "idle";
   const strideCardSummary = strideReport ? strideSummary(strideReport) : null;
   // as cartas para rever que a tabela mostra: as que têm pistas no repositório (as outras são só as perguntas do baralho)
-  const linddunToReview = linddunReport?.review.filter((r) => r.hints.length > 0).length ?? 0;
+  const linddunToReview = linddunReport?.summary.to_review ?? 0;
 
   // ligação entre o diagrama e a tabela, como nos separadores do dashboard
   const [focus, setFocus] = useState<ThreatFocus | null>(null);

@@ -16,27 +16,50 @@ function distinct(evidence: LinddunEvidence[]): LinddunEvidence[] {
   return [...new Map(evidence.map((e) => [`${e.detail}|${e.file}|${e.line}`, e])).values()];
 }
 
-/** As bases de dados onde ficam os dados do sinal: as que a rota usa, se se souber; senão, as que o processo usa. */
+/**
+ * As bases de dados onde ficam os dados do sinal: as que a rota usa, se se souber; senão, as que o processo usa.
+ * Se o DFD conhece rotas do processo mas não esta (ou não lhe sabe os recursos), vale o processo: perder a prova seria
+ * esconder a ameaça.
+ */
 function storesOf(signal: Signal, graph: DfdGraph, flows: Flows): string[] {
   const isDatabase = (id: string) => {
     const node = flows.nodes.get(id);
     return node?.kind === "data_store" && !node.tags?.includes("queue") && node.technology !== "file-storage";
   };
   const routes = Array.isArray(graph.extra?.flows) ? (graph.extra.flows as { process?: string; route?: string; resources?: { id: string }[] }[]) : [];
-  const ofProcess = routes.filter((r) => r.process === signal.process);
-  if (signal.route && ofProcess.length) {
-    return ofProcess.filter((r) => r.route === signal.route).flatMap((r) => (r.resources ?? []).map((x) => x.id)).filter(isDatabase);
+  if (signal.route) {
+    // Se o DFD sabe o que a rota usa, vale isso, mesmo que não seja nenhuma base de dados (só uma fila, por exemplo)
+    const known = routes.filter((r) => r.process === signal.process && r.route === signal.route).flatMap((r) => (r.resources ?? []).map((x) => x.id));
+    if (known.length) return [...new Set(known.filter(isDatabase))];
   }
-  return flows.store.filter((e) => e.source === signal.process).map((e) => e.target).filter(isDatabase);
+  return [...new Set(flows.store.filter((e) => e.source === signal.process).map((e) => e.target).filter(isDatabase))];
 }
 
-/** Os elementos do DFD onde a ameaça de um sinal fica. */
+/** Os pedidos dos utilizadores ao processo: um por cliente, de preferência o "HTTP requests" (um processo pode ter também "submits form"). */
+function userRequests(process: string | undefined, flows: Flows): string[] {
+  const byClient = new Map<string, string>();
+  for (const e of flows.user.filter((x) => x.target === process)) {
+    if (!byClient.has(e.source) || e.label === "HTTP requests") byClient.set(e.source, e.id);
+  }
+  return [...byClient.values()];
+}
+
+/** Os elementos do DFD onde a ameaça de um sinal fica (ainda por filtrar pelo hotspot da carta). */
 function elementsFor({ place }: Detection, signal: Signal, graph: DfdGraph, flows: Flows): string[] {
-  if (place === "element") return signal.element ? [signal.element] : [];
-  if (place === "store") return storesOf(signal, graph, flows);
-  const edges = flows.user.filter((e) => e.target === signal.process);
-  const requests = edges.filter((e) => e.label === "HTTP requests"); // um processo pode ter também "submits form"
-  return (requests.length ? requests : edges).slice(0, 1).map((e) => e.id);
+  switch (place) {
+    case "element":
+      return signal.element ? [signal.element] : [];
+    case "process":
+      return signal.process ? [signal.process] : [];
+    case "store":
+      return storesOf(signal, graph, flows);
+    case "store-flow": {
+      const stores = new Set(storesOf(signal, graph, flows));
+      return flows.store.filter((e) => e.source === signal.process && stores.has(e.target)).map((e) => e.id);
+    }
+    case "user":
+      return userRequests(signal.process, flows);
+  }
 }
 
 function threat(card: LinddunCard, element: string, evidence: LinddunEvidence[], flows: Flows): LinddunThreat {
@@ -69,7 +92,9 @@ export function analyzeLinddun(graph: DfdGraph, now: Date = new Date()): Linddun
   const notApplicable: string[] = [];
 
   for (const card of catalog.cards) {
-    if (hotspotElements(card.hotspot, flows).length === 0) {
+    // A ameaça fica sempre num elemento do hotspot da carta: é o que a carta diz que se deve olhar
+    const hotspot = new Set(hotspotElements(card.hotspot, flows));
+    if (hotspot.size === 0) {
       notApplicable.push(card.id);
       continue;
     }
@@ -77,7 +102,7 @@ export function analyzeLinddun(graph: DfdGraph, now: Date = new Date()): Linddun
     for (const rule of DETECTIONS.filter((r) => r.card === card.id)) {
       const byElement = new Map<string, LinddunEvidence[]>();
       for (const signal of signals.filter((s) => rule.signals.includes(s.kind))) {
-        for (const element of elementsFor(rule, signal, graph, flows)) byElement.set(element, [...(byElement.get(element) ?? []), signal.evidence]);
+        for (const element of elementsFor(rule, signal, graph, flows).filter((e) => hotspot.has(e))) byElement.set(element, [...(byElement.get(element) ?? []), signal.evidence]);
       }
       for (const [element, evidence] of byElement) found.push(threat(card, element, distinct(evidence), flows));
     }
@@ -85,7 +110,10 @@ export function analyzeLinddun(graph: DfdGraph, now: Date = new Date()): Linddun
       threats.push(...found);
       continue;
     }
-    const hints = distinct(HINTS.filter((h) => h.card === card.id).flatMap((h) => signals.filter((s) => h.signals.includes(s.kind)).map((s) => s.evidence)));
+    // Um sinal de deteção que não coube no hotspot (por exemplo, uma rota que só escreve, numa carta de leitura) não se
+    // perde: fica como pista, para quem rever a carta
+    const rules = [...HINTS, ...DETECTIONS].filter((h) => h.card === card.id);
+    const hints = distinct(rules.flatMap((h) => signals.filter((s) => h.signals.includes(s.kind)).map((s) => s.evidence)));
     review.push({ card, hints });
   }
 
@@ -95,7 +123,7 @@ export function analyzeLinddun(graph: DfdGraph, now: Date = new Date()): Linddun
     analyzed_at: now.toISOString(),
     catalog_version: catalog.version,
     scope: graph.level === "detail" ? "code" : "configuration",
-    summary: { total_findings: threats.length, to_review: review.length, not_applicable: notApplicable.length, by_category: byCategory },
+    summary: { total_findings: threats.length, to_review: review.filter((r) => r.hints.length > 0).length, not_applicable: notApplicable.length, by_category: byCategory },
     threats,
     review,
     not_applicable: notApplicable,

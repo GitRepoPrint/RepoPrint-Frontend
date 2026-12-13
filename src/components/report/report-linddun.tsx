@@ -1,4 +1,5 @@
 import type { LinddunReview, LinddunThreat } from "@/linddun/engine/types";
+import { evidenceText } from "@/linddun/findings";
 import { cappedNames } from "./report-threats";
 
 // LINDDUN no relatório formal: uma linha por carta, e não por sítio.
@@ -29,14 +30,15 @@ export function LinddunSummaryTable({ threats }: { threats: LinddunThreat[] }) {
   );
 }
 
-/** As cartas por responder, em duas colunas: só a pergunta. */
+/** As cartas por responder, em duas colunas: a primeira pergunta e a pista que o repositório deu. */
 export function LinddunQuestions({ review }: { review: LinddunReview[] }) {
   return (
     <ul className="formal-questions">
-      {review.map(({ card }) => (
+      {review.map(({ card, hints }) => (
         <li key={card.id}>
           <strong>[{card.id}] {card.title}</strong>
           <span>{card.elicitation_questions[0] ?? card.description}</span>
+          {hints.length > 0 && <span>Signal: {cappedNames(hints.map(evidenceText), 2)}</span>}
         </li>
       ))}
     </ul>
