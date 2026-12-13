@@ -1416,3 +1416,74 @@
   }
 }
 
+
+/* Página sem login: Inter, desenhada para ecrã, nos pesos que são mesmo carregados.
+   O IBM Plex Mono a 700 não vinha da Google Fonts e o browser engrossava-o à força, o que borrava o texto.
+   Os títulos (Space Grotesk), os números grandes dos cartões e o código (monoespaçado) ficam como estavam.
+   A classe repetida dá a especificidade para ganhar às regras de fonte dos componentes, carregadas depois. */
+.hero-content,
+.fingerprint-report {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.hero-content.hero-content :is(p, input, button, span, div, label):not(h1 *),
+.fingerprint-report.fingerprint-report,
+.fingerprint-report.fingerprint-report *:not(h1, h2, h3, code, code *, pre, pre *, kbd, .report-kpi-value, svg, svg *) {
+  font-family: "Inter", "DM Sans", sans-serif;
+}
+
+.fingerprint-report.fingerprint-report .report-heading,
+.fingerprint-report.fingerprint-report .framework-cards {
+  font-feature-settings: "tnum";
+}
+
+/* o texto a seguir ao número grande herdava a Space Grotesk do número */
+.fingerprint-report.fingerprint-report .report-kpi-value small {
+  font-family: "Inter", "DM Sans", sans-serif;
+}
+
+.fingerprint-report .report-repo strong {
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.fingerprint-report .report-heading .report-branch {
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.fingerprint-report .framework-cards .report-kpi-label {
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.fingerprint-report .framework-cards .report-kpi-value small,
+.fingerprint-report .framework-cards .report-kpi-foot {
+  font-weight: 500;
+}
+
+.fingerprint-report .framework-cards .report-kpi-foot strong,
+.fingerprint-report .framework-cards .activity-count {
+  font-weight: 700;
+}
+
+.fingerprint-report .framework-cards .category-chart-label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.fingerprint-report .framework-cards .category-chart-count {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fingerprint-report .framework-cards .category-chart-list li.is-empty .category-chart-label,
+.fingerprint-report .framework-cards .category-chart-list li.is-empty .category-chart-count {
+  font-weight: 400;
+}
