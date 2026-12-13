@@ -19,7 +19,7 @@
   height: 330px;
   top: 30px;
   left: calc(50% - 325px);
-  background: radial-gradient(ellipse, #5b448b26, transparent 70%);
+  background: radial-gradient(ellipse, #7a5ad83d, transparent 70%);
 }
 
 .ambient-two {
@@ -27,7 +27,7 @@
   height: 260px;
   top: 460px;
   left: calc(50% - 325px);
-  background: radial-gradient(ellipse, #57408a13, transparent 70%);
+  background: radial-gradient(ellipse, #7a5ad833, transparent 70%);
 }
 
 .hero-content {
@@ -182,7 +182,7 @@
 }
 
 .theme-light .ambient-two {
-  background: radial-gradient(ellipse, #e9e2ff8c, transparent 70%);
+  background: radial-gradient(ellipse, #dcd1fb91, transparent 70%);
 }
 
 .theme-light .hero-content h1 {
@@ -190,7 +190,7 @@
 }
 
 .theme-light .hero-content h1 span:not(.hero-period) {
-  background: linear-gradient(100deg, #5d43b7, #9465dd);
+  background: linear-gradient(100deg, #2a2350 5%, #7350d6 62%, #9a78f2);
   background-clip: text;
   color: transparent;
 }
