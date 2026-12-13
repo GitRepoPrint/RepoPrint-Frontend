@@ -41,10 +41,12 @@ describe("instant analysis markup", () => {
     expect(page).toMatchSnapshot();
     expect(page).not.toContain("SHA");
     expect(page.match(/N\/A <small>Findings<\/small>/g)?.length).toBe(2);
-    expect(page).toContain("THREAT MODELING");
-    expect(page).toContain("PRIVACY");
+    expect(page).toContain("SECURITY THREATS - STRIDE");
+    expect(page).toContain("PRIVACY THREATS - LINDDUN");
     expect(page).toContain("REPOSITORY ACTIVITY");
-    expect(page).toContain("SEMI-AUTOMATED DFD");
+    expect(page).toContain("Architecture preview");
+    expect(page).not.toContain("SEMI-AUTOMATED DFD");
+    expect(page).not.toContain("DFD · PREVIEW");
     expect(page).toContain("N/A FINDINGS");
     expect(page).not.toContain("Code Owners");
     expect(page).not.toContain("Grade");

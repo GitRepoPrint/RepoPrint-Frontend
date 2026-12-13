@@ -114,15 +114,6 @@
   margin-top: 15px;
 }
 
-.search-caption svg {
-  color: #9b8ae2;
-}
-
-.search-caption span {
-  margin: 0 5px;
-  color: #494e5a;
-}
-
 .finding-card {
   border-radius: 7px;
   padding: 12px;
@@ -220,8 +211,7 @@
   color: #999dac;
 }
 
-.theme-light .search-icon,
-.theme-light .search-caption svg {
+.theme-light .search-icon {
   color: #7b61c7;
 }
 
@@ -932,43 +922,12 @@
   font-weight: var(--fw-bold);
 }
 
-.framework-card-tag {
-  display: inline-flex;
-  gap: 8px;
-}
-
 .fingerprint-report .report-kpi-detail,
 .team-page .report-kpi-detail {
   margin: 10px 0 0;
   color: var(--c-text-2);
   font-size: var(--fs-sm);
   line-height: 1.5;
-}
-
-.framework-card-more {
-  margin-top: 14px;
-}
-
-.framework-card-more summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.framework-card-more summary::-webkit-details-marker {
-  display: none;
-}
-
-.framework-card-more summary .report-kpi-detail {
-  flex: 1;
-  margin: 0;
-}
-
-.framework-card-more summary:hover .disclosure-pill {
-  border-color: var(--c-text-2);
 }
 
 .category-chart-list {
@@ -1014,7 +973,8 @@
 }
 
 .category-chart-bar.linddun {
-  background: var(--c-linddun);
+  /* o laranja do ícone e da faixa do cartão LINDDUN */
+  background: var(--c-warn);
 }
 
 .category-chart-count {
@@ -1515,4 +1475,93 @@
 
 .fingerprint-report .report-panel[data-state="closed"] > .report-panel-heading {
   margin-bottom: 0;
+}
+
+/* sem o kicker, o título do diagrama fica alinhado com o botão de recolher */
+.fingerprint-report .dfd-area > .report-panel-heading {
+  align-items: center;
+}
+
+.fingerprint-report .dfd-area > .report-panel-heading h3 {
+  margin: 0;
+}
+
+/* Os três cartões do topo: a mesma altura, uma faixa com a cor de cada um, e o botão de abrir sempre ao fundo.
+   O que o botão abre fica dentro do cartão e empurra a página para baixo. Os outros cartões guardam a altura que
+   tinham fechados (--card-h, medida em useCloseCardMenus), para não esticarem. */
+.fingerprint-report .framework-cards {
+  align-items: stretch;
+}
+
+.fingerprint-report .framework-cards:has(details[open]) {
+  align-items: start;
+}
+
+.fingerprint-report .framework-cards > * {
+  min-height: var(--card-h, auto);
+}
+
+.fingerprint-report .framework-cards > * {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* os de STRIDE e LINDDUN são report-panel (22px) e o da atividade report-kpi (20px) */
+  padding: 20px;
+  box-shadow:
+    inset 0 3px 0 var(--card-accent, transparent),
+    0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.fingerprint-report .framework-cards > .tone-red { --card-accent: var(--c-danger); }
+.fingerprint-report .framework-cards > .tone-orange { --card-accent: var(--c-warn); }
+.fingerprint-report .framework-cards > .tone-blue { --card-accent: var(--c-info); }
+
+.fingerprint-report .framework-cards > * > details {
+  margin-top: auto;
+}
+
+.fingerprint-report .framework-cards > * > :has(+ details) {
+  margin-bottom: 14px;
+}
+
+.fingerprint-report .framework-cards > * > :has(+ details[open]) {
+  margin-bottom: var(--menu-gap, 14px);
+}
+
+/* STRIDE e LINDDUN: o número grande, e ao lado o que conta e onde */
+.fingerprint-report .framework-card-figure {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.fingerprint-report .framework-card-total {
+  color: var(--c-text);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.fingerprint-report .framework-card-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fingerprint-report .framework-card-unit strong {
+  color: var(--c-text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.fingerprint-report .framework-card-unit span {
+  color: var(--c-text-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
 }

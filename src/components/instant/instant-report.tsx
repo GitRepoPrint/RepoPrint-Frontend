@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/icon";
@@ -23,6 +23,8 @@ import { InstantDfd } from "./instant-dfd";
 import type { DiagramTarget } from "./instant-dfd";
 import { UnavailableFrameworkCard, UnavailablePanel } from "./unavailable-card";
 
+const plural = (n: number, word: string) => `${n === 1 ? word : `${word}s`}`;
+
 type FrameworkCardProps = {
   label: string;
   icon: IconName;
@@ -31,16 +33,16 @@ type FrameworkCardProps = {
   status: UseLinddunResult["status"];
   summary: { total_findings: number; by_category: Record<string, number> } | null;
   analyzing: string;
-  /** O que o número conta. */
-  unit?: string;
+  /** Uma linha por baixo de "findings": onde estão (STRIDE) ou o que falta rever (LINDDUN). */
+  detail?: string;
 };
 
 /** O resumo de uma análise (STRIDE ou LINDDUN): total, as categorias com mais ameaças e o gráfico por categoria. */
-function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, unit = "Findings" }: FrameworkCardProps) {
+function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, detail }: FrameworkCardProps) {
   if (!summary) {
     if (status !== "loading") return <UnavailableFrameworkCard label={label} icon={icon} iconTone={tone} />;
     return (
-      <section className="report-panel framework-card">
+      <section className={`report-panel framework-card tone-${tone}`}>
         <div className="report-kpi-label">
           <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span> {label}
         </div>
@@ -51,28 +53,21 @@ function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, uni
   }
   const max = Math.max(1, ...Object.values(summary.by_category));
   return (
-    <section className="report-panel framework-card">
+    <section className={`report-panel framework-card tone-${tone}`}>
       <div className="report-kpi-label">
         <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span> {label}
       </div>
-      <div className="report-kpi-value">{summary.total_findings} <small>{unit}</small></div>
-      <div className="report-kpi-foot">
-        {Object.entries(summary.by_category)
-          .filter(([, count]) => count > 0)
-          .slice(0, 3)
-          .map(([cat, count]) => (
-            <span key={cat} className="framework-card-tag">
-              <span className="framework-card-sep">·</span>
-              <span>{count} {cat}</span>
-            </span>
-          ))}
+      {/* o número conta as linhas da tabela de cada análise, por isso os dois cartões dizem o mesmo: "findings" */}
+      <div className="framework-card-figure">
+        <span className="framework-card-total">{summary.total_findings}</span>
+        <span className="framework-card-unit">
+          <strong>{plural(summary.total_findings, "finding")}</strong>
+          {detail && <span>{detail}</span>}
+        </span>
       </div>
-
-      <details className="framework-card-more">
-        <summary aria-label={`${label}: show breakdown by category`}>
-          <span className="report-kpi-detail">Breakdown by category</span>
-          <span className="disclosure-pill"><span className="disclosure-icon"><Icon name="chevron" size={16} /></span></span>
-        </summary>
+      {/* o mesmo botão do "Repository details" do cartão da atividade */}
+      <details className="activity-more framework-card-more">
+        <summary aria-label={`${label}: show breakdown by category`}>Breakdown by category</summary>
         <ul className="category-chart-list">
           {Object.entries(summary.by_category).map(([cat, count]) => (
             <li key={cat} className={count === 0 ? "is-empty" : undefined}>
@@ -87,6 +82,58 @@ function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, uni
       </details>
     </section>
   );
+}
+
+/**
+ * Os menus dos cartões do topo ("Breakdown by category", "Repository details") fecham com um clique fora ou com Esc.
+ * Guarda também a altura dos cartões fechados (--card-h) e onde está o botão de cada um (--menu-gap): com um aberto,
+ * os outros não esticam e o botão do aberto não sobe.
+ */
+function useCloseCardMenus() {
+  const cards = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = cards.current;
+    if (!container) return;
+    const measure = () => {
+      if (container.querySelector("details[open]")) return;
+      container.style.removeProperty("--card-h");
+      const height = Math.max(0, ...[...container.children].map((card) => (card as HTMLElement).offsetHeight));
+      if (height) container.style.setProperty("--card-h", `${height}px`);
+      // o espaço que empurra o botão para o fundo: ao abrir, fica, para o botão não subir
+      for (const card of container.children) {
+        const menu = card.querySelector<HTMLElement>(":scope > details");
+        const above = menu?.previousElementSibling as HTMLElement | null;
+        if (menu && above) (card as HTMLElement).style.setProperty("--menu-gap", `${menu.offsetTop - (above.offsetTop + above.offsetHeight)}px`);
+      }
+    };
+    const close = (keep?: Node) => {
+      for (const menu of container.querySelectorAll("details[open]")) if (!keep || !menu.contains(keep)) menu.removeAttribute("open");
+    };
+    // antes de um menu abrir (o pointerdown e o keydown vêm antes do clique), com todos fechados, mede-se outra vez
+    const onPointer = (event: PointerEvent) => {
+      close(event.target as Node);
+      measure();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+      measure();
+    };
+    measure();
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    // os cartões mudam quando cada análise acaba, e a largura com a janela
+    const changes = new MutationObserver(measure);
+    changes.observe(container, { childList: true, subtree: true, characterData: true });
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure); // jsdom, nos testes, não tem
+    resize?.observe(container);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      changes.disconnect();
+      resize?.disconnect();
+    };
+  }, []);
+  return cards;
 }
 
 /** Caixa de cada análise: um tom acima do painel, para se ver onde acaba uma e começa a outra. */
@@ -129,18 +176,12 @@ function AnalysisSection({ icon, tone, title, method, open, onOpenChange, childr
   );
 }
 
-const plural = (n: number, word: string) => `${n === 1 ? word : `${word}s`}`;
-
 /** O cartão do STRIDE conta como a tabela: ameaças (uma por regra) e não cada sítio afetado. */
-function strideCard(report: StrideReport) {
+function strideSummary(report: StrideReport) {
   const groups = groupByRule(report.threats);
-  const places = report.threats.length;
   return {
-    summary: {
-      total_findings: groups.length,
-      by_category: Object.fromEntries(Object.keys(report.summary.by_category).map((c) => [c, groups.filter((g) => g.rule.category === c).length])),
-    },
-    unit: `${plural(groups.length, "threat")} in ${places} ${plural(places, "place")}`,
+    total_findings: groups.length,
+    by_category: Object.fromEntries(Object.keys(report.summary.by_category).map((c) => [c, groups.filter((g) => g.rule.category === c).length])),
   };
 }
 
@@ -164,7 +205,7 @@ export function InstantReport({
   const strideReport = strideResult?.report ?? null;
   const linddunReport = linddunResult?.report ?? null;
   const linddunStatus = linddunResult?.status ?? "idle";
-  const card = strideReport ? strideCard(strideReport) : null;
+  const strideCardSummary = strideReport ? strideSummary(strideReport) : null;
 
   // ligação entre o diagrama e a tabela, como nos separadores do dashboard
   const [focus, setFocus] = useState<ThreatFocus | null>(null);
@@ -173,6 +214,7 @@ export function InstantReport({
   const [open, setOpen] = useState({ diagram: true, stride: true, linddun: true });
   const openSection = (section: keyof typeof open) => (value: boolean) => setOpen((current) => ({ ...current, [section]: value }));
   const diagramRef = useRef<HTMLElement>(null);
+  const cardsRef = useCloseCardMenus();
   const findingsRef = useRef<HTMLElement>(null);
   const goTo = (element: HTMLElement | null) => element?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   const openThreats = (next: ThreatFocus) => {
@@ -219,24 +261,25 @@ export function InstantReport({
         </div>
       </div>
 
-      <div className="framework-cards">
+      <div ref={cardsRef} className="framework-cards">
         <FrameworkCard
-          label="THREAT MODELING · STRIDE"
+          label="SECURITY THREATS - STRIDE"
           icon="warning"
           tone="red"
           bar="stride"
           status={strideResult?.status ?? "idle"}
-          summary={card?.summary ?? null}
-          unit={card?.unit}
+          summary={strideCardSummary}
+          detail={strideReport ? `in ${strideReport.threats.length} ${plural(strideReport.threats.length, "place")}` : undefined}
           analyzing="Analyzing security threats…"
         />
         <FrameworkCard
-          label="PRIVACY · LINDDUN / GDPR"
+          label="PRIVACY THREATS - LINDDUN"
           icon="lock"
           tone="orange"
           bar="linddun"
           status={linddunStatus}
           summary={linddunReport?.summary ?? null}
+          detail={linddunReport?.summary.to_review ? `${linddunReport.summary.to_review} ${plural(linddunReport.summary.to_review, "card")} to review` : undefined}
           analyzing="Analyzing privacy threats…"
         />
 
@@ -246,12 +289,8 @@ export function InstantReport({
       <Collapsible asChild open={open.diagram} onOpenChange={openSection("diagram")}>
         <section ref={diagramRef} className="report-panel architecture-panel dfd-area">
           <div className="report-panel-heading">
-            <div>
-              <span className="section-kicker">SEMI-AUTOMATED DFD</span>
-              <h3>Architecture preview</h3>
-            </div>
+            <h3>Architecture preview</h3>
             <div className="report-panel-heading-end">
-              <span className="schema-preview">DFD · PREVIEW</span>
               <SectionToggle open={open.diagram} title="Architecture preview" />
             </div>
           </div>
