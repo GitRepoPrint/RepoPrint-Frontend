@@ -467,6 +467,57 @@ function toThreat(rule: StrideRule, component: Rec, isFlow: boolean, verificatio
   };
 }
 
+/**
+ * Caixa de fora -> a parte dentro dela com o mesmo caminho. É o mesmo código visto duas vezes: a configuração vê a aplicação
+ * inteira (".") e a análise do código vê a pasta raiz (".") dentro dela.
+ */
+function sameCodeParts(elements: Rec[]): Map<string, string> {
+  const byId = new Map(elements.map((e) => [e.id as string, e]));
+  const parts = new Map<string, string>();
+  for (const e of elements) {
+    const outer = byId.get(e.parent as string);
+    if (outer && outer !== e && truthy(e.path) && outer.path === e.path) parts.set(outer.id as string, e.id as string);
+  }
+  return parts;
+}
+
+/**
+ * A mesma regra na caixa de fora e na parte de dentro conta uma vez: fica a de dentro (ou a confirmada, se só a outra o for),
+ * com as provas das duas. O que só disparou na de fora fica, para nada se perder.
+ */
+function withoutRepeats(threats: StrideThreat[], parts: Map<string, string>): StrideThreat[] {
+  if (parts.size === 0) return threats;
+  const inner = (id: string) => {
+    const seen = new Set<string>(); // um DFD mau pode ter ciclos
+    while (parts.has(id) && !seen.has(id)) {
+      seen.add(id);
+      id = parts.get(id)!;
+    }
+    return id;
+  };
+  const isOuter = (t: StrideThreat) => t.node_ids.some((id) => parts.has(id));
+  const keyOf = (t: StrideThreat) =>
+    t.source && t.target ? `${t.threat_id}|${inner(t.source)}|${inner(t.target)}|${t.component_name}` : `${t.threat_id}|${inner(t.component_id)}`;
+
+  const groups = new Map<string, StrideThreat[]>();
+  for (const t of threats) groups.set(keyOf(t), [...(groups.get(keyOf(t)) ?? []), t]);
+
+  const kept = new Map<StrideThreat, StrideThreat>();
+  for (const group of groups.values()) {
+    const own = group.filter((t) => !isOuter(t));
+    const repeated = group.filter(isOuter);
+    if (own.length === 0 || repeated.length === 0) {
+      for (const t of group) kept.set(t, t);
+      continue;
+    }
+    const confirmed = (list: StrideThreat[]) => list.filter((t) => t.verification === "confirmed");
+    const stay = confirmed(own).length === 0 && confirmed(repeated).length > 0 ? confirmed(repeated) : own;
+    const evidence = [...new Map(group.flatMap((t) => t.evidence).map((e) => [`${e.detail}|${e.file}|${e.line}`, e])).values()].slice(0, MAX_EVIDENCE);
+    for (const t of stay) kept.set(t, { ...t, evidence });
+  }
+  return threats.flatMap((t) => kept.get(t) ?? []);
+}
+
 function repositoryName(repository: unknown): string {
   if (isDict(repository)) {
     return truthy(get(repository, "owner")) ? `${str(get(repository, "owner", ""))}/${str(get(repository, "repo", ""))}` : str(get(repository, "repo", "unknown"));
@@ -485,7 +536,7 @@ export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): Str
   const { filterAuxiliary = true, includeRecommendations = true, now = new Date() } = options;
   const [elements, flows] = normalize(graph);
   const context = graphContext(elements, flows);
-  const threats: StrideThreat[] = [];
+  const found: StrideThreat[] = [];
 
   for (const elem of elements) {
     if (filterAuxiliary && isAuxiliaryOrTest(elem)) continue;
@@ -494,7 +545,7 @@ export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): Str
       if (rule.applies_to !== get(elem, "type")) continue;
       if (!appliesToElement(rule, elem, props, context)) continue;
       const verification = matches(conditionsOf(rule), props);
-      if (verification) threats.push(toThreat(rule, elem, false, verification));
+      if (verification) found.push(toThreat(rule, elem, false, verification));
     }
   }
 
@@ -506,9 +557,11 @@ export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): Str
       if (rule.applies_to !== "data_flow") continue;
       if (!appliesToFlow(rule, flow, props, context)) continue;
       const verification = matches(conditionsOf(rule), props);
-      if (verification) threats.push(toThreat(rule, flow, true, verification));
+      if (verification) found.push(toThreat(rule, flow, true, verification));
     }
   }
+
+  const threats = withoutRepeats(found, sameCodeParts(elements));
 
   const matrix: Record<string, StrideCategory[]> = {};
   for (const t of threats) {
