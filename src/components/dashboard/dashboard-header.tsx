@@ -25,6 +25,8 @@ type DashboardHeaderProps = {
   /** O que diz o botão de voltar (onde vai depende de quem mostra o dashboard). */
   backLabel?: string;
   onExport: () => void;
+  /** Ainda falta alguma análise: o relatório sairia incompleto, por isso o botão fica desligado. */
+  exportWaiting?: boolean;
 };
 
 export function DashboardHeader(p: DashboardHeaderProps) {
@@ -70,7 +72,14 @@ export function DashboardHeader(p: DashboardHeaderProps) {
               </span>
               {p.onScan && <button type="button" className="button button-primary scan-now" onClick={p.onScan} disabled={p.scanning} aria-busy={p.scanning || undefined}><Icon name="bolt" size={16} /> Scan Now</button>}
             </div>
-            <button type="button" className="button button-outline export-report" onClick={p.onExport}>
+            <button
+              type="button"
+              className="button button-outline export-report"
+              onClick={p.onExport}
+              disabled={p.exportWaiting}
+              aria-busy={p.exportWaiting || undefined}
+              title={p.exportWaiting ? "The report can be exported when the analyses finish" : undefined}
+            >
               <Icon name="download" size={17} /> Export PDF Report
             </button>
           </div>

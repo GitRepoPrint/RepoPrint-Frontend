@@ -7,11 +7,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ThemedLogo } from "@/components/ui/themed-logo";
 import { postAuth } from "@/lib/auth/auth-client";
 import { nextPathFromLocation } from "@/lib/auth/redirect";
 import { validateConsent, validateSignUp } from "@/lib/auth/validation";
 import type { SignUpErrors, SignUpField, SignUpValues } from "@/lib/auth/validation";
+import { AuthLogo } from "./auth-page";
 import { AuthSwitchLink } from "./auth-switch-link";
 import { FIELD_ERROR_CLASS } from "./form-styles";
 
@@ -134,7 +134,7 @@ export function SignUpCard() {
 
   return (
     <div className="login-card">
-      <ThemedLogo className="login-logo" />
+      <AuthLogo />
       <h1>Start mapping<br /><span>your threats.</span></h1>
       <p>Create an account to save analyses, audit private repositories, and track risk over time.</p>
 

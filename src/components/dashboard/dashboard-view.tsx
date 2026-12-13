@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState, useTransition } from "react";
 import { AnalysisRecorder } from "@/components/history/analysis-recorder";
 import { SavedBanner } from "@/components/history/saved-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
-import { reportDfdFromHook } from "@/components/report/report-dfd";
+import { reportDfdForDashboard } from "@/components/report/report-dfd";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,6 +36,7 @@ import { FalsePositiveModal } from "@/components/threats/false-positive-modal";
 import { NotAvailableCard } from "./not-available-card";
 import { TeamTab } from "./team-tab";
 import { ThreatsTab } from "./threats-tab";
+import type { ThreatFocus } from "@/stride/components/stride-results";
 
 type Tab = "threats" | "dfd" | "team";
 
@@ -108,9 +109,23 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   );
   const { dfd: liveDfdState, detail: liveDetail } = liveDfd;
   const reportDfd = useMemo(
-    () => (isDemo ? undefined : reportDfdFromHook({ dfd: liveDfdState, detail: liveDetail }, { strideReport: stride.report, linddunReport: report, findings: effectiveFindings })),
-    [isDemo, liveDfdState, liveDetail, stride.report, report, effectiveFindings],
+    () =>
+      isDemo
+        ? undefined
+        : reportDfdForDashboard({ dfd: liveDfdState, detail: liveDetail }, { status: stride.status, graph: stride.graph }, saved !== null, { strideReport: stride.report, linddunReport: report, findings: effectiveFindings }),
+    [isDemo, saved, liveDfdState, liveDetail, stride.status, stride.graph, stride.report, report, effectiveFindings],
   );
+
+  // O relatório é o que há no momento em que se imprime: espera-se pelas análises e pelos falsos positivos (que o relatório
+  // tira). Uma análise que falhou conta como acabada, porque o relatório diz que não correu.
+  const exportWaiting =
+    !isDemo &&
+    (stride.status === "loading" ||
+      status === "loading" ||
+      strideFalsePositives.loading ||
+      falsePositives.loading ||
+      reportDfd?.status === "loading" ||
+      (reportDfd?.status === "ready" && reportDfd.readingCode));
 
   const effectiveAnalysis = useMemo<RepositoryAnalysis>(
     () => ({
@@ -132,6 +147,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const [savingTriage, setSavingTriage] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
   const [nodeId, setNodeId] = useState("");
+  const [threatFocus, setThreatFocus] = useState<ThreatFocus | null>(null);
+  const [diagramTarget, setDiagramTarget] = useState<string | null>(null);
   const [scan, setScan]= useState(0);
   const [refreshing, startRefresh]= useTransition();
 
@@ -219,9 +236,19 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           onScan={saved ? undefined : scanNow}
           scanning={scanning}
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
+          exportWaiting={exportWaiting}
         />
 
-        <Tabs value={tab} onValueChange={(next) => selectTab(next as Tab)} activationMode="manual">
+        <Tabs
+          value={tab}
+          onValueChange={(next) => {
+            // mudar de separador à mão larga o que se trazia do outro
+            setThreatFocus(null);
+            setDiagramTarget(null);
+            selectTab(next as Tab);
+          }}
+          activationMode="manual"
+        >
           <TabsList className="dashboard-tabs" aria-label="Dashboard analysis sections">
             {TABS.map(({ id, label }) => (
               <TabsTrigger key={id} value={id} className="dashboard-tab">
@@ -279,15 +306,18 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                     strideReport={stride.report}
                     linddunReport={report}
                     risks={risks}
-                    nodeId={activeNodeId}
+                    focus={threatFocus}
+                    onClearFocus={() => setThreatFocus(null)}
                     falsePositives={falsePositives.byThreat}
                     onTriage={triageLinddun}
                     onUndoTriage={undoTriage}
                     strideFalsePositives={strideFalsePositives.byThreat}
                     onTriageStride={triageStride}
                     onUndoStrideTriage={undoStrideTriage}
-                    onSelectNode={setNodeId}
-                    onShowInDiagram={(id) => openNode("dfd", id)}
+                    onShowInDiagram={(findingId) => {
+                      setDiagramTarget(findingId);
+                      selectTab("dfd");
+                    }}
                   />
                 )
               )}
@@ -296,12 +326,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   analysis={effectiveAnalysis}
                   linddunReport={report}
                   risks={risks}
-                  nodeId={activeNodeId}
                   falsePositives={falsePositives.byThreat}
                   onTriage={triageLinddun}
                   onUndoTriage={undoTriage}
-                  onSelectNode={setNodeId}
-                  onShowInDiagram={(id) => openNode("dfd", id)}
                 />
               )}
             </TabsContent>
@@ -319,7 +346,11 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   linddunReport={report}
                   nodeId={activeNodeId}
                   onSelectNode={setNodeId}
-                  onOpenThreats={(id) => openNode("threats", id)}
+                  targetFinding={diagramTarget}
+                  onOpenThreats={(id, focus) => {
+                    setThreatFocus(focus ?? null);
+                    openNode("threats", id);
+                  }}
                   onEdit={() => router.push(canvasUrl)}
                 />
               )}

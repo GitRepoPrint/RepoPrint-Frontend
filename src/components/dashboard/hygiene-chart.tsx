@@ -3,29 +3,14 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { TeamStats } from "@/lib/api/types";
+import { average, DAY_NAMES, DAY_ORDER, formatHour, HOUR_MARKS, MERGE_TARGET_HOURS, summarize } from "@/lib/team-summary";
+import type { TeamView } from "@/lib/team-summary";
 
-type View = "commits" | "merge" | "activity";
-
-const VIEWS: { id: View; label: string }[] = [
+const VIEWS: { id: TeamView; label: string }[] = [
   { id: "commits", label: "Commits per week" },
   { id: "merge", label: "PR merge time" },
   { id: "activity", label: "Activity by day and hour" },
 ];
-
-const MERGE_TARGET_HOURS = 8;
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-const HOUR_MARKS = [0, 6, 12, 18];
-
-function formatHour(hour: number) {
-  return `${String(hour).padStart(2, "0")}:00`;
-}
-
-function median(values: number[]) {
-  const sorted= [...values].sort((a, b) => a - b);
-  const middle= Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
 
 function Bars({ values, labels, lineAt, limit, warnAbove, caption, unit }: {
   values: number[];
@@ -105,38 +90,16 @@ function Heatmap({ punchCard }: { punchCard: number[][] }) {
   );
 }
 
-function summarize(view: View, team: TeamStats) {
-  if (view === "commits") {
-    const weeks = team.weeklyCommits;
-    if (!weeks?.length) return null;
-    const average = Math.round(weeks.reduce((sum, n) => sum + n, 0) / weeks.length);
-    return `Average of ${average} commits per week over the last ${weeks.length} weeks. Busiest week: ${Math.max(...weeks)} commits.`;
-  }
-  if (view === "merge") {
-    const prs = team.recentPrs;
-    if (!prs?.length) return null;
-    const typical= median(prs.map((pr) => pr.hours));
-    const slow = prs.filter((pr) => pr.hours > MERGE_TARGET_HOURS).length;
-    return `Median of ${typical.toFixed(1)}h from opened to merged. ${slow} of the last ${prs.length} pull requests took more than ${MERGE_TARGET_HOURS}h.`;
-  }
-  const card = team.punchCard;
-  if (!card) return null;
-  const perDay = card.map((hours) => hours.reduce((sum, n) => sum + n, 0));
-  const perHour = Array.from({ length: 24 }, (_, hour) => card.reduce((sum, day) => sum + day[hour], 0));
-  const zone = team.timeZone ? ` ${team.timeZone}` : "";
-  return `Most commits land on ${DAY_NAMES[perDay.indexOf(Math.max(...perDay))]}s, around ${formatHour(perHour.indexOf(Math.max(...perHour)))}${zone}.`;
-}
-
 export function HygieneChart({ team }: { team: TeamStats }) {
-  const [view, setView] = useState<View>("commits");
+  const [view, setView] = useState<TeamView>("commits");
 
   const weeks = team.weeklyCommits?.length ? team.weeklyCommits : null;
   const prs = team.recentPrs?.length ? [...team.recentPrs].sort((a, b) => a.number - b.number) : null;
-  const average = weeks ? Math.round(weeks.reduce((sum, n) => sum + n, 0) / weeks.length) : 0;
+  const mean = weeks ? average(weeks) : 0;
   const summary = summarize(view, team);
 
   return (
-    <Tabs asChild value={view} onValueChange={(next) => setView(next as View)}>
+    <Tabs asChild value={view} onValueChange={(next) => setView(next as TeamView)}>
       <section className="hygiene-chart" aria-labelledby="hygiene-chart-title">
         <header className="hygiene-chart-header">
           <h4 id="hygiene-chart-title">Git activity</h4>
@@ -155,9 +118,9 @@ export function HygieneChart({ team }: { team: TeamStats }) {
             <Bars
               values={weeks}
               labels={[`${weeks.length} weeks ago`, "This week"]}
-              lineAt={average}
-              limit={average}
-              caption={`Average, ${average} commits per week`}
+              lineAt={mean}
+              limit={mean}
+              caption={`Average, ${mean} commits per week`}
               unit="commits"
             />
           )}

@@ -477,3 +477,45 @@ describe("o que só o motor TypeScript dá", () => {
     expect(r.threats.every((t) => t.component_name === "proc_x")).toBe(true);
   });
 });
+
+describe("a mesma pasta numa caixa de fora e numa parte dentro dela", () => {
+  const app = { id: "process:application", kind: "process", name: "shop", path: ".", extra: {} };
+  const root = { id: "process:.", kind: "process", name: "(root)", path: ".", parent: "process:application", extra: { route_count: 1 } };
+  const client = { id: "external_entity:client", kind: "external_entity", name: "Client" };
+  const http = (target: string) => ({ id: `client->${target}`, source: client.id, target, label: "HTTP requests", protocol: "http" });
+  const of = (threats: StrideThreat[], id: string) => threats.filter((t) => t.component_id === id);
+
+  it("cada regra conta uma vez, na parte de dentro", () => {
+    const alone = analyze({ nodes: [{ ...root, parent: null }] }).threats;
+    const { threats, summary } = analyze({ nodes: [{ ...app, extra: root.extra }, root] });
+    expect(of(threats, app.id)).toEqual([]);
+    expect(of(threats, root.id).map((t) => t.threat_id)).toEqual(alone.map((t) => t.threat_id));
+    expect(summary.total_findings).toBe(threats.length);
+  });
+
+  it("a ligação do cliente às duas também conta uma vez", () => {
+    const { threats } = analyze({ nodes: [client, app, root], edges: [http(app.id), http(root.id)] });
+    const flows = threats.filter((t) => t.target_type === "data_flow");
+    expect(flows.length).toBeGreaterThan(0);
+    expect(new Set(flows.map((t) => t.target))).toEqual(new Set([root.id]));
+    expect(new Set(flows.map((t) => t.threat_id)).size).toBe(flows.length);
+  });
+
+  it("uma ameaça que só a de fora tem não se perde", () => {
+    const { threats } = analyze({ nodes: [client, app, root], edges: [http(app.id)] });
+    expect(threats.filter((t) => t.target_type === "data_flow").map((t) => t.target)).toContain(app.id);
+  });
+
+  it("um componente com uma confirmada só na de fora fica com a confirmada", () => {
+    const open = { ...app, extra: { route_count: 1, provides_authentication: false } };
+    const found = analyze({ nodes: [open, root] }).threats.filter((t) => t.threat_id === "STRIDE-S-01");
+    expect(found.map((t) => [t.component_id, t.verification])).toEqual([[app.id, "confirmed"]]);
+  });
+
+  it("pastas diferentes continuam a contar cada uma", () => {
+    const sub = { ...root, id: "process:api", name: "api", path: "api" };
+    const { threats } = analyze({ nodes: [{ ...app, extra: root.extra }, sub] });
+    expect(of(threats, app.id).length).toBeGreaterThan(0);
+    expect(of(threats, sub.id).length).toBeGreaterThan(0);
+  });
+});

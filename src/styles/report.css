@@ -3,8 +3,26 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 15mm 14mm;
+    margin: 15mm 14mm 18mm;
+
+    /* o texto do lado esquerdo depende do repositório: ReportPageStyle */
+    @bottom-left {
+      color: #71717a;
+      font: 7.5pt "DM Sans", sans-serif;
+    }
+
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      color: #71717a;
+      font: 7.5pt "DM Sans", sans-serif;
+    }
   }
+
+  /* o next-themes põe color-scheme: dark no <html>, e as margens da folha saíam pretas */
+  html {
+    color-scheme: light !important;
+  }
+
   .topbar,
   .export-report,
   [data-sonner-toaster] {
@@ -27,7 +45,7 @@
   padding: 48px 58px;
   background: #fff;
   color: #09090b;
-  font-family: "IBM Plex Sans", "DM Sans", sans-serif;
+  font-family: "DM Sans", sans-serif;
   font-size: 12px;
   line-height: 1.55;
   box-shadow: 0 8px 40px #0002;
@@ -326,5 +344,290 @@
   .formal-live-dfd {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+}
+
+/* Ameaças STRIDE: um bloco por ameaça */
+
+.formal-note {
+  padding: 8px 11px;
+  border-left: 3px solid #a16207;
+  background: #fefce8;
+}
+
+.formal-threat {
+  padding: 8px 0;
+  border-top: 1px solid #d4d4d8;
+}
+
+.formal-threat header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.formal-threat h3 {
+  margin: 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 13px;
+  line-height: 1.3;
+  color: #09090b;
+}
+
+.formal-threat header > span:last-child {
+  font-size: 9px;
+  color: #71717a;
+}
+
+.formal-severity {
+  display: inline-block;
+  padding: 0 7px;
+  border: 1px solid #a1a1aa;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #3f3f46;
+}
+
+.formal-severity.critical {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #fff;
+}
+
+.formal-severity.high {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.formal-severity.medium {
+  border-color: #fcd34d;
+  background: #fffbeb;
+  color: #a16207;
+}
+
+.formal-threat dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 5px 0 0;
+}
+
+.formal-threat dt {
+  font-size: 9px;
+  font-weight: 700;
+  color: #6d4fc4;
+}
+
+.formal-threat dd {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #27272a;
+}
+
+.formal-threat p {
+  margin: 5px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #3f3f46;
+  overflow-wrap: anywhere;
+}
+
+.formal-threat p code {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 9px;
+  color: #71717a;
+}
+
+.formal-overview {
+  margin-top: 12px;
+}
+
+.formal-overview th:nth-child(1) {
+  width: 11%;
+}
+
+.formal-overview th:nth-child(2) {
+  width: 50%;
+}
+
+.formal-overview th:nth-child(3) {
+  width: 23%;
+}
+
+.formal-cards + p {
+  margin-top: 10px;
+}
+
+.formal-dfd-figure > p {
+  margin: 0 0 10px;
+}
+
+.formal-cards th:nth-child(1) {
+  width: 27%;
+}
+
+.formal-cards th:nth-child(2) {
+  width: 36%;
+}
+
+.formal-questions {
+  columns: 2;
+  column-gap: 22px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.formal-questions li {
+  padding: 4px 0;
+  border-top: 1px solid #ececef;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.formal-questions strong,
+.formal-questions span {
+  display: block;
+}
+
+@media print {
+  /* a equipa fica inteira numa página */
+  .formal-report-section.formal-team {
+    margin-top: 0;
+    break-before: page;
+  }
+
+  .formal-dfd-flows,
+  .formal-threat,
+  .formal-questions li,
+  .formal-cards tr,
+  .formal-overview,
+  .formal-note,
+  .formal-dfd-figure {
+    break-inside: avoid;
+  }
+
+  .formal-note,
+  .formal-long > p {
+    break-after: avoid;
+  }
+
+  .formal-live-dfd > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 79mm;
+  }
+}
+
+/* Equipa: números, gráficos e tabelas */
+
+.formal-team-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.formal-team-stats > div {
+  padding: 9px 11px;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+}
+
+.formal-team-stats strong {
+  display: block;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 19px;
+  color: #09090b;
+}
+
+.formal-team-stats span,
+.formal-team-stats small {
+  display: block;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #3f3f46;
+}
+
+.formal-team-stats small {
+  color: #71717a;
+}
+
+.formal-charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 22px;
+}
+
+.formal-chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.formal-chart.wide {
+  grid-column: 1 / -1;
+}
+
+.formal-chart h3 {
+  margin: 0 0 6px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 12px;
+  color: #18181b;
+}
+
+.formal-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.formal-team-note,
+.formal-chart figcaption p {
+  margin: 4px 0 0;
+  font-size: 10px;
+  color: #52525b;
+}
+
+@media print {
+  .formal-team-stats,
+  .formal-chart,
+  .formal-team-block {
+    break-inside: avoid;
+  }
+
+  .formal-live-dfd .formal-dfd-legend {
+    font-size: 10px;
+  }
+
+  .formal-overview th,
+  .formal-overview td,
+  .formal-cards th,
+  .formal-cards td,
+  .formal-dfd-tables .formal-table th,
+  .formal-dfd-tables .formal-table td,
+  .formal-team-block .formal-table th,
+  .formal-team-block .formal-table td {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .formal-dfd-tables .formal-table th,
+  .formal-dfd-tables .formal-table td {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .formal-dfd-tables .formal-subheading {
+    margin-top: 10px;
+  }
+
+  /* o rodapé não fica sozinho numa página */
+  .formal-report-footer {
+    break-before: avoid;
   }
 }

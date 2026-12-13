@@ -20,16 +20,18 @@ export function forgetDfd(repository: string, scope?: DfdScope): void {
 }
 
 async function load(owner: string, repo: string, code: boolean, signedIn: boolean, scope?: DfdScope): Promise<DfdGraph> {
-  const { graph } = await (scope?.ref ? overviewFor(owner, repo, signedIn, undefined, scope.ref) : overviewFor(owner, repo, signedIn));
+  const { graph, partial } = await (scope?.ref ? overviewFor(owner, repo, signedIn, undefined, scope.ref) : overviewFor(owner, repo, signedIn));
+  // Faltaram ficheiros: vai no grafo, para o relatório em PDF o poder dizer
+  const marked = (g: DfdGraph): DfdGraph => (partial ? { ...g, meta: { ...g.meta, partial: true } } : g);
   // Com sessão, pelo proxy: só assim o backend lê o código de um repositório privado (token da App)
   const backendUrl = signedIn ? SESSION_BACKEND : BACKEND_URL;
-  if (!code || !backendUrl) return graph;
+  if (!code || !backendUrl) return marked(graph);
   try {
-    return combineGraphs(graph, await getDetail(owner, repo, { backendUrl, ...(scope?.ref ? { ref: scope.ref } : {}), ...(scope?.submodules ? { submodules: true } : {}) }));
+    return marked(combineGraphs(graph, await getDetail(owner, repo, { backendUrl, ...(scope?.ref ? { ref: scope.ref } : {}), ...(scope?.submodules ? { submodules: true } : {}) })));
   } catch (error) {
     // Sem o DFD do código analisa-se o da configuração; o relatório diz qual foi (`scope`).
     console.warn("Threat analysis: code-level DFD unavailable", error);
-    return graph;
+    return marked(graph);
   }
 }
 

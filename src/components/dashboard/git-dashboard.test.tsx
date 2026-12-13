@@ -184,13 +184,16 @@ describe("header and report with GitHub data", () => {
     const report= renderToStaticMarkup(<DashboardReportDocument analysis={analysis} branch="main" />);
 
     expect(report).toContain("a3f89c1");
-    expect(report.match(/<p[^>]*>Not available<\/p>/g)?.length).toBe(4);
+    expect(report.match(/<p[^>]*>Not available<\/p>/g)?.length).toBe(3);
     expect(report).toContain("47 commits in the last 30 days");
-    expect(report).toContain("Contributor 1 (40 commits), Contributor 2 (12 commits). Names are withheld in exported reports.");
+    expect(report).toContain("<strong>Contributor 1</strong></td><td>40</td>");
+    expect(report).toContain("<strong>Contributor 2</strong></td><td>12</td>");
+    expect(report).toContain("Names are withheld in exported reports.");
     expect(report).not.toContain("ana-dev");
     expect(report).toContain("CI checks failing on the latest completed run");
     expect(report).not.toContain("Auth Gateway");
-    expect(report).not.toContain("<svg");
+    // os gráficos da equipa são SVG; o que não há é diagrama
+    expect(report).not.toContain("formal-live-dfd");
   });
 
   it("renders the Not available card", () => {
@@ -224,6 +227,16 @@ describe("header of a saved analysis", () => {
     expect(out).not.toContain("Scan Now");
     expect(out).toContain("Last scanned at 10:30 UTC");
     expect(out).toContain("Export PDF Report");
+  });
+
+  it("turns the export off while the analyses are still running", () => {
+    const button= (waiting: boolean) => renderToStaticMarkup(
+      <DashboardHeader repository="org/repo" lastScanned="now" branches={["main"]} branch="main" onBranchChange={() => undefined} onBack={() => undefined} onExport={() => undefined} exportWaiting={waiting} />,
+    ).match(/<button[^>]*export-report[^>]*>/)![0];
+
+    expect(button(true)).toContain('disabled=""');
+    expect(button(true)).toContain('aria-busy="true"');
+    expect(button(false)).not.toContain("disabled");
   });
 
   it("names where the back button goes", () => {

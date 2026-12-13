@@ -43,9 +43,67 @@
   display: block;
   width: 60px;
   height: auto;
-  margin: 0 auto 24px;
+  margin: 0 auto;
   object-fit: contain;
   filter: drop-shadow(0 10px 22px rgba(124, 99, 184, 0.35));
+}
+
+.login-logo-link {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 24px;
+  border-radius: 8px;
+}
+
+.login-home {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #b4b6c5;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+
+.login-home:hover {
+  background: #252834;
+  color: #f0edf8;
+}
+
+.login-home:focus-visible,
+.login-logo-link:focus-visible {
+  outline: 2px solid #9b82e4;
+  outline-offset: 2px;
+}
+
+.theme-light .login-home {
+  color: #5d6374;
+}
+
+.theme-light .login-home:hover {
+  background: #efebfa;
+  color: #313244;
+}
+
+/* em ecrãs estreitos o cartão ocupa a largura toda: fica por baixo do link */
+@media (max-width: 720px) {
+  .login-main {
+    padding-top: 76px;
+  }
+
+  .login-home {
+    top: 16px;
+    left: 12px;
+  }
 }
 
 .login-card h1 {

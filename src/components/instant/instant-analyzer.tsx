@@ -39,6 +39,9 @@ export function InstantAnalyzer({ children }: { children: ReactNode }) {
     return reportDfdFromGraph(analysisDfd.graph, { strideReport: stride.report, linddunReport: linddun.report, findings });
   }, [analysisDfd.status, analysisDfd.graph, analysisDfd.error, stride.report, linddun.report]);
 
+  // Como no dashboard: o PDF é o que há no momento, por isso espera-se pelas análises (uma que falhou conta como acabada)
+  const exportWaiting = stride.status === "loading" || linddun.status === "loading" || reportDfd?.status === "loading";
+
   async function run(input: string) {
     const trimmed = input.trim();
     const repository = trimmed ? parseGithubRepository(trimmed) : null;
@@ -81,11 +84,11 @@ export function InstantAnalyzer({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {state.status === "done" && <InstantReport report={state.report} strideResult={stride} linddunResult={linddun} />}
+        {state.status === "done" && <InstantReport report={state.report} strideResult={stride} linddunResult={linddun} analysisGraph={analysisDfd.graph} exportWaiting={exportWaiting} />}
       </main>
 
       {/* Escondido no ecrã e mostrado só na impressão (classes Tailwind dentro do próprio componente) */}
-      {state.status === "done" && <InstantReportDocument report={state.report} strideReport={stride.report} linddunReport={linddun.report} dfd={reportDfd} />}
+      {state.status === "done" && <InstantReportDocument report={state.report} stride={stride} linddun={linddun} dfd={reportDfd} />}
     </>
   );
 }

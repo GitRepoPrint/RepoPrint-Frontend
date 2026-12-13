@@ -6,7 +6,67 @@ export const threatKey = (t: Pick<StrideThreat, "threat_id" | "component_id">) =
 const ID_PREFIX = "stride-";
 export const findingId = (t: StrideThreat) => `${ID_PREFIX}${threatKey(t)}`;
 
-export const evidenceText = (e: StrideEvidence) => (e.file ? `${e.detail} (${e.file}${e.line ? `:${e.line}` : ""})` : e.detail);
+/** "detalhe (ficheiro:linha)", sem repetir o ficheiro quando o detalhe já é ele. */
+export function evidenceText({ detail, file, line }: StrideEvidence): string {
+  if (!file) return detail;
+  const where = `${file}${line ? `:${line}` : ""}`;
+  return detail === file || detail === where ? where : `${detail} (${where})`;
+}
+
+export const STRIDE_LEVELS: readonly Level[] = ["Critical", "High", "Medium", "Low"];
+
+/** Uma regra do catálogo e todos os sítios onde se aplica. O texto da regra é o mesmo em todos. */
+export interface StrideGroup {
+  threatId: string;
+  /** A ameaça mais grave do grupo: dela vêm a categoria, o texto, a severidade e a justificação. */
+  rule: StrideThreat;
+  threats: StrideThreat[];
+  confirmed: number;
+}
+
+const rank = (t: StrideThreat) => STRIDE_LEVELS.indexOf(t.severity);
+
+/** Uma entrada por regra: as mais graves primeiro, depois as confirmadas e as que afetam mais sítios. */
+export function groupByRule(threats: readonly StrideThreat[]): StrideGroup[] {
+  const byRule = new Map<string, StrideThreat[]>();
+  for (const t of threats) byRule.set(t.threat_id, [...(byRule.get(t.threat_id) ?? []), t]);
+  return [...byRule]
+    .map(([threatId, found]) => {
+      // as confirmadas primeiro dentro do grupo (a ordenação é estável)
+      const ordered = [...found].sort((a, b) => Number(b.verification === "confirmed") - Number(a.verification === "confirmed"));
+      return {
+        threatId,
+        rule: ordered.reduce((worst, t) => (rank(t) < rank(worst) ? t : worst)),
+        threats: ordered,
+        confirmed: ordered.filter((t) => t.verification === "confirmed").length,
+      };
+    })
+    .sort((a, b) => rank(a.rule) - rank(b.rule) || b.confirmed - a.confirmed || b.threats.length - a.threats.length || a.threatId.localeCompare(b.threatId));
+}
+
+/** As referências CWE e CAPEC têm página no MITRE; as outras ficam como texto. */
+export function referenceUrl(reference: string): string | null {
+  const match = /^(CWE|CAPEC)-(\d+)$/.exec(reference);
+  return match ? `https://${match[1].toLowerCase()}.mitre.org/data/definitions/${match[2]}.html` : null;
+}
+
+/** "24 components" ou "1 flow": quantos sítios a ameaça afeta. */
+export function affectedText({ rule, threats }: StrideGroup): string {
+  const noun = rule.target_type === "data_flow" ? "flow" : "component";
+  return `${threats.length} ${noun}${threats.length === 1 ? "" : "s"}`;
+}
+
+const withoutKind = (id: string) => id.replace(/^[a-z_]+:/, "");
+
+/** Como se chama o sítio de uma ameaça (componente ou ligação) e, se acrescentar algo ao nome, o caminho ou o protocolo. */
+export function placeOf(t: StrideThreat, names: Record<string, string> = {}): { name: string; detail: string | null } {
+  if (t.source && t.target) {
+    const end = (id: string) => names[id] ?? withoutKind(id);
+    return { name: `${end(t.source)} → ${end(t.target)}`, detail: [t.component_name, t.protocol].filter(Boolean).join(" · ") || null };
+  }
+  const path = t.file_path;
+  return { name: t.component_name, detail: path && path !== "." && path !== t.component_name ? path : null };
+}
 
 /** Critical e High ficam "high": a interface só tem três níveis. */
 export function mapSeverity(severity: Level): Severity {

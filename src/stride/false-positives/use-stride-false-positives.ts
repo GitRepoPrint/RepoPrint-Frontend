@@ -42,5 +42,5 @@ export function useStrideFalsePositives(repository: string) {
     change((items) => items.filter((i) => i.id !== id));
   }, [change]);
 
-  return { byThreat, failed: current?.failed ?? false, mark, remove };
+  return { byThreat, loading: repository !== "" && current === null, failed: current?.failed ?? false, mark, remove };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import type { ThreatFocus } from "@/stride/components/stride-results";
 import { DfdScene, KIND_LABEL } from "@/components/dfd/dfd-scene";
 import { InstallAppButton } from "@/components/dfd/install-app-button";
 import { Icon } from "@/components/ui/icon";
@@ -34,20 +35,23 @@ type DfdTabProps = {
   linddunReport?: LinddunReport | null;
   nodeId: string;
   onSelectNode: (id: string) => void;
-  onOpenThreats: (id: string) => void;
+  /** `focus`: as ameaças do componente, para a tabela mostrar só essas. */
+  onOpenThreats: (id: string, focus?: ThreatFocus) => void;
+  /** Vindo da tabela: a ameaça cujo componente se quer selecionado. */
+  targetFinding?: string | null;
   onEdit: () => void;
 };
 
-export function DfdTab({ repository, demoModel, liveDfd, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit }: DfdTabProps) {
+export function DfdTab({ repository, demoModel, liveDfd, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit, targetFinding }: DfdTabProps) {
   if (isDemoRepository(repository) || !liveDfd) {
     return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
   }
-  return <LiveDfdTab repository={repository} liveDfd={liveDfd} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
+  return <LiveDfdTab repository={repository} liveDfd={liveDfd} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} targetFinding={targetFinding} />;
 }
 
-type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit"> & { liveDfd: RepositoryDfdHook };
+type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit" | "targetFinding"> & { liveDfd: RepositoryDfdHook };
 
-function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onOpenThreats, onEdit }: LiveDfdTabProps) {
+function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onOpenThreats, onEdit, targetFinding }: LiveDfdTabProps) {
   const { dfd, retry, detail, loadDetail, detailAvailable } = liveDfd;
   const [selected, setSelected] = useState<string | null>(null);
   // null = ainda não mexeu: aberto por defeito fica o "Application" (quando é só ele), para se ver o que tem dentro
@@ -102,17 +106,22 @@ function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport
 
   // Ao abrir, o primeiro processo: é onde a arquitetura começa a fazer sentido (as entidades externas vêm antes na lista)
   const first = model.nodes.find((n) => n.kind === "process") ?? model.nodes[0];
+  // a prévia pode não ter o componente (mostra 10 no máximo): diz-se, em vez de selecionar outro sem aviso
+  const holding = targetFinding ? model.nodes.filter((n) => n.findingIds.includes(targetFinding)) : [];
+  const target = holding.find((n) => n.kind === "process") ?? holding[0];
+  const missing = targetFinding && !target && selected === null ? "The component of that threat is not in this overview. Open the full diagram to find it." : "";
+  const overflow = focused && focused.shown < focused.total ? `The overview shows the ${focused.shown} components the data flows through most, out of ${focused.total}. Open the full diagram to see the rest.` : "";
   return (
     <DfdPanel
       repository={repository}
       model={model}
       findings={findings}
-      nodeId={selected ?? first?.id ?? ""}
+      nodeId={selected ?? target?.id ?? first?.id ?? ""}
       onSelectNode={setSelected}
       onOpenThreats={onOpenThreats}
       onEdit={onEdit}
       onToggleExpand={toggle}
-      caption={focused && focused.shown < focused.total ? `The overview shows the ${focused.shown} components the data flows through most, out of ${focused.total}. Open the full diagram to see the rest.` : undefined}
+      caption={[missing, overflow].filter(Boolean).join(" ") || undefined}
       detail={{
         available: detailAvailable,
         state: detail,
@@ -135,7 +144,7 @@ type DetailControls = {
   onLoad: () => void;
 };
 
-type PanelProps = Omit<DfdTabProps, "demoModel" | "strideReport" | "linddunReport" | "onEdit"> & {
+type PanelProps = Omit<DfdTabProps, "demoModel" | "strideReport" | "linddunReport" | "onEdit" | "targetFinding"> & {
   model: DfdModel;
   onEdit?: () => void;
   inferred?: { partial: boolean; files: number; fallback?: string; codeRead?: string };
@@ -258,7 +267,7 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
                     </Button>
                   ) : null}
                   {nodeFindings.length > 0 && (
-                    <Button type="button" onClick={() => onOpenThreats(node.id)}>Open in Threat Modeling</Button>
+                    <Button type="button" onClick={() => onOpenThreats(node.id, { label: node.title, findingIds: nodeFindings.map((f) => f.id) })}>Open in Threat Modeling</Button>
                   )}
                 </div>
               )}
