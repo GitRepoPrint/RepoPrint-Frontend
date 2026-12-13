@@ -54,16 +54,14 @@ type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideRepo
 function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onOpenThreats, onEdit, targetFinding }: LiveDfdTabProps) {
   const { dfd, retry, detail, loadDetail, detailAvailable } = liveDfd;
   const [selected, setSelected] = useState<string | null>(null);
-  // null = ainda não mexeu: aberto por defeito fica o "Application" (quando é só ele), para se ver o que tem dentro
-  const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
 
   // Com a análise do código junta-se ao overview; sem ela, o overview é o que há. O que está aberto decide o que se vê.
   const overview = dfd.status === "ready" ? dfd.graph : null;
-  const initiallyOpen = useMemo<ReadonlySet<string>>(() => (overview ? openAtStart(overview) : new Set()), [overview]);
-  const expanded = chosen ?? initiallyOpen;
+  // A prévia é um resumo e não se abre à mão (isso faz-se no canvas completo). Só o "Application", quando é o único componente,
+  // vem aberto, para se ver o que tem dentro em vez de um círculo sozinho.
+  const expanded = useMemo<ReadonlySet<string>>(() => (overview ? openAtStart(overview) : new Set()), [overview]);
   // A prévia é um resumo: sem testes, documentação nem exemplos (num repositório grande são a maior parte das pastas)
   const graph = useMemo(() => (overview ? previewGraph(overview, detail.status === "ready" ? detail.graph : null) : null), [overview, detail]);
-  // Selecionar um componente não muda a prévia; abrir um muda (ver lib/dfd/preview.ts)
   const focused = useMemo(() => (graph ? previewModel(graph, expanded) : null), [graph, expanded]);
   const rawModel = focused?.model ?? null;
   const model = useMemo(() => {
@@ -96,12 +94,6 @@ function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport
     return <LoadingPanel title="Reading the source code" detail={detail.progress ? describeProgress(detail.progress) : "Starting…"} progress={detail.fraction} />;
   }
 
-  const toggle = (id: string) =>
-    setChosen((current) => {
-      const next = new Set(current ?? initiallyOpen);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
   const stats = detail.status === "ready" ? (graph.meta.stats as CodeStats | undefined) : undefined;
 
   // Ao abrir, o primeiro processo: é onde a arquitetura começa a fazer sentido (as entidades externas vêm antes na lista)
@@ -120,7 +112,6 @@ function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport
       onSelectNode={setSelected}
       onOpenThreats={onOpenThreats}
       onEdit={onEdit}
-      onToggleExpand={toggle}
       caption={[missing, overflow].filter(Boolean).join(" ") || undefined}
       detail={{
         available: detailAvailable,
@@ -149,6 +140,7 @@ type PanelProps = Omit<DfdTabProps, "demoModel" | "strideReport" | "linddunRepor
   onEdit?: () => void;
   inferred?: { partial: boolean; files: number; fallback?: string; codeRead?: string };
   detail?: DetailControls;
+  /** Abrir e fechar os componentes com partes. Só a prévia sem canvas completo (a análise instantânea) o usa; no dashboard isso faz-se no canvas. */
   onToggleExpand?: (id: string) => void;
   /** Quanto do diagrama se está a ver, por baixo do aviso. */
   caption?: string;
@@ -246,7 +238,7 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
       )}
       <section className="dfd-preview-section" aria-label="Inferred Architecture and Data Flow Diagram">
         <div className="dfd-layout">
-          <DfdScene model={model} risk={summary} selected={node.id} onSelect={onSelectNode} fit={Boolean(inferred)} />
+          <DfdScene model={model} risk={summary} selected={node.id} onSelect={onSelectNode} fit={Boolean(inferred)} showParts={Boolean(onToggleExpand)} />
           <aside className="dfd-node-panel" aria-live="polite" aria-labelledby="dfd-node-title">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
               <div className="flex min-w-0 flex-col gap-1.5">
