@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState, useTransition } from "react";
 import { AnalysisRecorder } from "@/components/history/analysis-recorder";
 import { SavedBanner } from "@/components/history/saved-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
-import { reportDfdFromHook } from "@/components/report/report-dfd";
+import { reportDfdForDashboard } from "@/components/report/report-dfd";
 import { Icon } from "@/components/ui/icon";
 import { LoadingPanel } from "@/components/ui/loading-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -109,8 +109,11 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   );
   const { dfd: liveDfdState, detail: liveDetail } = liveDfd;
   const reportDfd = useMemo(
-    () => (isDemo ? undefined : reportDfdFromHook({ dfd: liveDfdState, detail: liveDetail }, { strideReport: stride.report, linddunReport: report, findings: effectiveFindings })),
-    [isDemo, liveDfdState, liveDetail, stride.report, report, effectiveFindings],
+    () =>
+      isDemo
+        ? undefined
+        : reportDfdForDashboard({ dfd: liveDfdState, detail: liveDetail }, { status: stride.status, graph: stride.graph }, saved !== null, { strideReport: stride.report, linddunReport: report, findings: effectiveFindings }),
+    [isDemo, saved, liveDfdState, liveDetail, stride.status, stride.graph, stride.report, report, effectiveFindings],
   );
 
   const effectiveAnalysis = useMemo<RepositoryAnalysis>(

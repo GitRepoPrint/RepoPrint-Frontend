@@ -61,15 +61,56 @@ export function reportDfdFromGraph(graph: DfdGraph, reports: Reports): ReportDfd
   return { status: "ready", ...build(graph, null, reports), partial: false, codeRead: stats ? codeReadSummary(stats) : undefined, readingCode: false };
 }
 
+/**
+ * O DFD do relatório do dashboard. Tem de ser o grafo que o STRIDE analisou (useStride: a configuração já junta com o
+ * código), senão o diagrama não bate certo com as ameaças. Numa análise guardada desenha-se o diagrama que se guardou.
+ */
+export function reportDfdForDashboard(
+  hook: Pick<RepositoryDfdHook, "dfd" | "detail">,
+  stride: { status: "idle" | "loading" | "ready" | "error"; graph: DfdGraph | null },
+  saved: boolean,
+  reports: Reports,
+): ReportDfd {
+  if (saved) return reportDfdFromHook(hook, reports);
+  if (stride.status === "loading") return { status: "loading" };
+  if (!stride.graph) return reportDfdFromHook(hook, reports);
+  const built = reportDfdFromGraph(stride.graph, reports);
+  return built.status === "ready" ? { ...built, partial: hook.dfd.status === "ready" && hook.dfd.partial } : built;
+}
+
 const kindName = (kind: keyof typeof KIND_LABEL) => KIND_LABEL[kind].replace(/^./, (c) => c.toUpperCase());
+
+/** Só a área onde há componentes (com folga para as formas e os contadores), para o diagrama se ler maior no papel. */
+function contentBox({ nodes, viewBox }: DfdModel) {
+  if (nodes.length === 0) return `0 0 ${viewBox?.width ?? 1000} ${viewBox?.height ?? 320}`;
+  const xs = nodes.map((n) => n.x);
+  const ys = nodes.map((n) => n.y);
+  const x = Math.min(...xs) - 90;
+  const y = Math.min(...ys) - 45;
+  return `${x} ${y} ${Math.max(...xs) + 90 - x} ${Math.max(...ys) + 45 - y}`;
+}
+
+/** Os fluxos juntos por origem e destino: "de A: para B (protocolo, protocolo); para C". */
+function flowsBySource(edges: DfdModel["edges"], titles: Map<string, string>) {
+  const sources = new Map<string, Map<string, Set<string>>>();
+  for (const edge of edges) {
+    const targets = sources.get(edge.source) ?? new Map<string, Set<string>>();
+    const key = `${titles.get(edge.target) ?? edge.target}${edge.bidirectional ? " (both ways)" : ""}`;
+    const labels = targets.get(key) ?? new Set<string>();
+    if (edge.label) labels.add(edge.label.toLowerCase());
+    sources.set(edge.source, targets.set(key, labels));
+  }
+  return [...sources].map(([source, targets]) => ({
+    source: titles.get(source) ?? source,
+    to: [...targets].map(([target, labels]) => (labels.size ? `${target} (${[...labels].join(", ")})` : target)).join("; "),
+  }));
+}
 
 function Diagram({ model, findings }: { model: DfdModel; findings: Finding[] }) {
   const risk = new Map(risksByNode(model, findings).map((r) => [r.node.id, r]));
-  const width = model.viewBox?.width ?? 1000;
-  const height = model.viewBox?.height ?? 320;
   return (
     <div className="formal-live-dfd">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Inferred data flow diagram of the repository">
+      <svg viewBox={contentBox(model)} role="img" aria-label="Inferred data flow diagram of the repository">
         <defs>
           <marker id="formal-live-dfd-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#52525b" /></marker>
           <marker id="formal-live-dfd-arrow-start" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="#52525b" /></marker>
@@ -138,50 +179,54 @@ export function ReportDfdSection({ dfd, findings }: { dfd: ReportDfd | undefined
 
   return (
     <>
-      <p>{notice(dfd)}</p>
-      <Diagram model={model} findings={findings} />
+      <div className="formal-dfd-figure">
+        <p>{notice(dfd)}</p>
+        <Diagram model={model} findings={findings} />
+      </div>
 
-      <h3 className="formal-subheading">Components</h3>
-      <table className="formal-table">
-        <thead>
-          <tr><th>Component</th><th>Type</th><th>Classification</th><th>Technology / facts</th><th>Findings</th></tr>
-        </thead>
-        <tbody>
-          {model.nodes.map((node) => {
-            const r = risks.get(node.id);
-            const count = r?.findings.length ?? 0;
-            return (
-              <tr key={node.id}>
-                <td><strong>{node.title}</strong> <code>{node.code}</code></td>
-                <td>{kindName(node.kind)}</td>
-                <td>{node.classification}</td>
-                <td>{[node.technology, ...(node.facts ?? [])].filter(Boolean).join(" · ") || "—"}</td>
-                <td className={r?.severity ? `formal-${r.severity}` : ""}>
-                  {count === 0 ? "None" : r?.severity ? `${count} (highest ${SEVERITY_LABEL[r.severity]})` : String(count)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      <h3 className="formal-subheading">Data flows</h3>
-      {flows.length === 0 ? <p>No data flows between the components shown.</p> : (
+      <div className="formal-dfd-tables">
+        <h3 className="formal-subheading">Components</h3>
         <table className="formal-table">
           <thead>
-            <tr><th>From</th><th>To</th><th>Data / protocol</th></tr>
+            <tr><th>Component</th><th>Type</th><th>Technology / facts</th><th>Findings</th></tr>
           </thead>
           <tbody>
-            {flows.map((edge) => (
-              <tr key={edge.id}>
-                <td>{titles.get(edge.source) ?? edge.source}</td>
-                <td>{titles.get(edge.target) ?? edge.target}{edge.bidirectional ? " (both ways)" : ""}</td>
-                <td>{edge.label || "—"}</td>
-              </tr>
-            ))}
+            {model.nodes.map((node) => {
+              const r = risks.get(node.id);
+              const count = r?.findings.length ?? 0;
+              return (
+                <tr key={node.id}>
+                  <td><strong>{node.title}</strong> <code>{node.code}</code></td>
+                  <td>{kindName(node.kind)}</td>
+                  <td>{[node.technology, ...(node.facts ?? [])].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className={r?.severity ? `formal-${r.severity}` : ""}>
+                    {count === 0 ? "None" : r?.severity ? `${count} (highest ${SEVERITY_LABEL[r.severity]})` : String(count)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-      )}
+
+        <div className="formal-dfd-flows">
+          <h3 className="formal-subheading">Data flows</h3>
+          {flows.length === 0 ? <p>No data flows between the components shown.</p> : (
+            <table className="formal-table">
+              <thead>
+                <tr><th>From</th><th>To (data / protocol)</th></tr>
+              </thead>
+              <tbody>
+                {flowsBySource(flows, titles).map(({ source, to }) => (
+                  <tr key={source}>
+                    <td><strong>{source}</strong></td>
+                    <td>{to}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
     </>
   );
 }

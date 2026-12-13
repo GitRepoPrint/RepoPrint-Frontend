@@ -44,6 +44,18 @@ export function groupByRule(threats: readonly StrideThreat[]): StrideGroup[] {
     .sort((a, b) => rank(a.rule) - rank(b.rule) || b.confirmed - a.confirmed || b.threats.length - a.threats.length || a.threatId.localeCompare(b.threatId));
 }
 
+/** As referências CWE e CAPEC têm página no MITRE; as outras ficam como texto. */
+export function referenceUrl(reference: string): string | null {
+  const match = /^(CWE|CAPEC)-(\d+)$/.exec(reference);
+  return match ? `https://${match[1].toLowerCase()}.mitre.org/data/definitions/${match[2]}.html` : null;
+}
+
+/** "24 components" ou "1 flow": quantos sítios a ameaça afeta. */
+export function affectedText({ rule, threats }: StrideGroup): string {
+  const noun = rule.target_type === "data_flow" ? "flow" : "component";
+  return `${threats.length} ${noun}${threats.length === 1 ? "" : "s"}`;
+}
+
 const withoutKind = (id: string) => id.replace(/^[a-z_]+:/, "");
 
 /** Como se chama o sítio de uma ameaça (componente ou ligação) e, se acrescentar algo ao nome, o caminho ou o protocolo. */

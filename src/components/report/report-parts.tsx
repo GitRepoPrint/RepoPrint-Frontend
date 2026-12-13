@@ -28,6 +28,13 @@ export function ReportHeader({ repository, branch, commit, date }: ReportHeaderP
   );
 }
 
+/** O que é igual em todas as páginas e depende do repositório: o rodapé. O resto da página está em report.css. */
+export function ReportPageStyle({ repository, date }: { repository: string; date: string }) {
+  // vai dentro de uma string de CSS: só os caracteres que um nome de repositório e uma data têm
+  const text = `${repository} · ${date}`.replace(/[^\p{L}\p{N} ·./_-]/gu, "");
+  return <style dangerouslySetInnerHTML={{ __html: `@media print { @page { @bottom-left { content: "${text}"; } } }` }} />;
+}
+
 type ReportSectionProps = {
   number: string;
   title: string;

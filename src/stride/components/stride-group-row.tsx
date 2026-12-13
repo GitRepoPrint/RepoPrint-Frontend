@@ -9,7 +9,7 @@ import { Icon } from "@/components/ui/icon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { Level, StrideThreat } from "@/stride/engine/types";
-import { evidenceText, findingId, placeOf, threatKey } from "@/stride/findings";
+import { affectedText, evidenceText, findingId, placeOf, referenceUrl, threatKey } from "@/stride/findings";
 import type { StrideGroup } from "@/stride/findings";
 import { cn } from "@/lib/utils";
 
@@ -17,12 +17,6 @@ const SEVERITY_BADGE = { Critical: "critical", High: "high", Medium: "medium", L
 /** Quantos sítios e quantas provas se mostram antes de se pedir o resto. */
 const PLACES_SHOWN = 10;
 const EVIDENCE_SHOWN = 3;
-
-/** As referências CWE e CAPEC têm página no MITRE; as outras ficam como texto. */
-function referenceUrl(reference: string): string | null {
-  const match = /^(CWE|CAPEC)-(\d+)$/.exec(reference);
-  return match ? `https://${match[1].toLowerCase()}.mitre.org/data/definitions/${match[2]}.html` : null;
-}
 
 export type PlaceActions = {
   names?: Record<string, string>;
@@ -88,8 +82,7 @@ export function StrideGroupRow({ group, places, ...actions }: Props) {
   const [all, setAll] = useState(false);
   const panelId = useId();
   const { rule, threats } = group;
-  const noun = rule.target_type === "data_flow" ? "flow" : "component";
-  const count = `${threats.length} ${noun}${threats.length === 1 ? "" : "s"}`;
+  const count = affectedText(group);
   const affected = places.length < threats.length ? `${places.length} of ${count} match` : count;
   const mixed = group.confirmed > 0 && group.confirmed < threats.length;
   const visible = all ? places : places.slice(0, PLACES_SHOWN);
