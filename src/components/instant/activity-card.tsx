@@ -48,7 +48,7 @@ export function ActivityCard({ activity }: { activity: InstantActivity }) {
   }, []);
 
   return (
-    <article className="report-kpi framework-card activity-card tone-blue">
+    <article className="report-kpi framework-card activity-card">
       <div className="report-kpi-label">
         <span className="report-kpi-icon blue"><Icon name="branch" size={18} /></span> REPOSITORY ACTIVITY
         <button ref={trigger} type="button" className="activity-info" aria-label="What the activity statuses mean" onClick={() => setOpen(true)}>

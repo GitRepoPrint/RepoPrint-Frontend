@@ -11,7 +11,7 @@ import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import type { InstantReport as Report } from "@/lib/api/types";
 import type { DfdGraph } from "@/lib/dfd/schema";
-import { LinddunResults } from "@/linddun/components/linddun-results";
+import { LinddunThreatTable } from "@/linddun/components/linddun-threat-table";
 import type { UseLinddunResult } from "@/linddun";
 import { StrideResults } from "@/stride/components/stride-results";
 import type { ThreatFocus } from "@/stride/components/stride-results";
@@ -42,7 +42,7 @@ function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, det
   if (!summary) {
     if (status !== "loading") return <UnavailableFrameworkCard label={label} icon={icon} iconTone={tone} />;
     return (
-      <section className={`report-panel framework-card tone-${tone}`}>
+      <section className="report-panel framework-card">
         <div className="report-kpi-label">
           <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span> {label}
         </div>
@@ -53,7 +53,7 @@ function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, det
   }
   const max = Math.max(1, ...Object.values(summary.by_category));
   return (
-    <section className={`report-panel framework-card tone-${tone}`}>
+    <section className="report-panel framework-card">
       <div className="report-kpi-label">
         <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span> {label}
       </div>
@@ -206,6 +206,8 @@ export function InstantReport({
   const linddunReport = linddunResult?.report ?? null;
   const linddunStatus = linddunResult?.status ?? "idle";
   const strideCardSummary = strideReport ? strideSummary(strideReport) : null;
+  // as cartas para rever que a tabela mostra: as que têm pistas no repositório (as outras são só as perguntas do baralho)
+  const linddunToReview = linddunReport?.review.filter((r) => r.hints.length > 0).length ?? 0;
 
   // ligação entre o diagrama e a tabela, como nos separadores do dashboard
   const [focus, setFocus] = useState<ThreatFocus | null>(null);
@@ -230,7 +232,8 @@ export function InstantReport({
   // Os dois motores analisam o mesmo DFD (loadDfd): carregam e falham juntos
   const status = strideReport || linddunReport ? "ready" : strideResult?.status === "loading" || linddunStatus === "loading" ? "loading" : strideResult?.status === "error" || linddunStatus === "error" ? "error" : "idle";
   const error = strideResult?.error ?? linddunResult?.error;
-  const total = strideReport || linddunReport ? (strideReport?.summary.total_findings ?? 0) + (linddunReport?.summary.total_findings ?? 0) : null;
+  // a mesma conta dos cartões: as ameaças STRIDE agrupadas por regra (não os sítios) mais as ameaças LINDDUN
+  const total = strideReport || linddunReport ? (strideCardSummary?.total_findings ?? 0) + (linddunReport?.summary.total_findings ?? 0) : null;
   const retry = () => {
     strideResult?.refetch();
     linddunResult?.refetch();
@@ -279,7 +282,7 @@ export function InstantReport({
           bar="linddun"
           status={linddunStatus}
           summary={linddunReport?.summary ?? null}
-          detail={linddunReport?.summary.to_review ? `${linddunReport.summary.to_review} ${plural(linddunReport.summary.to_review, "card")} to review` : undefined}
+          detail={linddunToReview ? `${linddunToReview} ${plural(linddunToReview, "card")} to review` : undefined}
           analyzing="Analyzing privacy threats…"
         />
 
@@ -312,8 +315,7 @@ export function InstantReport({
       <section ref={findingsRef} className="report-panel threats-panel findings-area">
         <div className="report-panel-heading">
           <div>
-            <span className="section-kicker">THREATS &amp; PRIVACY BREAKDOWN</span>
-            <h3>Findings</h3>
+            <h3>Findings Breakdown</h3>
           </div>
           <span className="findings-count">
             {total !== null ? `${String(total).padStart(2, "0")} FINDINGS` : "N/A FINDINGS"}
@@ -322,14 +324,20 @@ export function InstantReport({
 
         {status === "ready" ? (
           <div className="flex flex-col gap-6">
+            {/* o âmbito diz-se uma vez aqui, para as duas análises */}
+            <p className="m-0 -mb-2 text-[13px] text-(--c-text-2)">
+              {[strideReport, linddunReport].every((r) => !r || r.scope === "code")
+                ? "Based on the source code and configuration."
+                : "Configuration only: quick analysis based on configuration files, threats that only show in the code are not detected."}
+            </p>
             {strideReport && (
               <AnalysisSection icon="warning" tone="red" title="Security threats" method="STRIDE" open={open.stride} onOpenChange={openSection("stride")}>
-                <StrideResults report={strideReport} focus={focus} onClearFocus={() => setFocus(null)} onShowInDiagram={showInDiagram} />
+                <StrideResults report={strideReport} showScope={false} focus={focus} onClearFocus={() => setFocus(null)} onShowInDiagram={showInDiagram} />
               </AnalysisSection>
             )}
             {linddunReport && (
-              <AnalysisSection icon="lock" tone="orange" title="Privacy threats" method="LINDDUN GO" open={open.linddun} onOpenChange={openSection("linddun")}>
-                <LinddunResults report={linddunReport} />
+              <AnalysisSection icon="lock" tone="orange" title="Privacy threats" method="LINDDUN" open={open.linddun} onOpenChange={openSection("linddun")}>
+                <LinddunThreatTable report={linddunReport} />
               </AnalysisSection>
             )}
           </div>

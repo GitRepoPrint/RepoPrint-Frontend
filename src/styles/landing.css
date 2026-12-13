@@ -1507,14 +1507,8 @@
   flex-direction: column;
   /* os de STRIDE e LINDDUN são report-panel (22px) e o da atividade report-kpi (20px) */
   padding: 20px;
-  box-shadow:
-    inset 0 3px 0 var(--card-accent, transparent),
-    0 1px 3px rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 }
-
-.fingerprint-report .framework-cards > .tone-red { --card-accent: var(--c-danger); }
-.fingerprint-report .framework-cards > .tone-orange { --card-accent: var(--c-warn); }
-.fingerprint-report .framework-cards > .tone-blue { --card-accent: var(--c-info); }
 
 .fingerprint-report .framework-cards > * > details {
   margin-top: auto;

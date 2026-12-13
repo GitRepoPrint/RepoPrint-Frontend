@@ -5,7 +5,7 @@ type UnavailableCardProps = { label: string; icon: IconName; iconTone: "red" | "
 
 export function UnavailableFrameworkCard({ label, icon, iconTone }: UnavailableCardProps) {
   return (
-    <section className={`report-panel framework-card tone-${iconTone}`}>
+    <section className="report-panel framework-card">
       <div className="report-kpi-label">
         <span className={`report-kpi-icon ${iconTone}`}><Icon name={icon} size={17} /></span> {label}
       </div>
