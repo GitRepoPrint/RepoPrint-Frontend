@@ -94,10 +94,12 @@ type DfdSceneProps = {
   onSelect: (id: string) => void;
   /** O desenho encolhe para caber inteiro na caixa e começa assim (100%); os botões de zoom afastam e aproximam a partir daí, e a caixa desloca-se. Usa-se na prévia dos repositórios reais. */
   fit?: boolean;
+  /** Mostra o "+N" dos componentes com partes lá dentro. Só quando se podem abrir aqui; no dashboard vêem-se no canvas completo. */
+  showParts?: boolean;
 };
 
 /** Prévia interativa (zoom e seleção de nós) do DFD no dashboard. O canvas editável será outro componente. */
-export function DfdScene({ model, risk, selected, onSelect, fit = false }: DfdSceneProps) {
+export function DfdScene({ model, risk, selected, onSelect, fit = false, showParts = false }: DfdSceneProps) {
   const [zoom, setZoom] = useState(100);
   const { boundary, viewBox } = model;
   const range = fit ? FIT_ZOOM : DEMO_ZOOM;
@@ -159,7 +161,7 @@ export function DfdScene({ model, risk, selected, onSelect, fit = false }: DfdSc
               const { severity, count } = risk[node.id] ?? { severity: null, count: 0 };
               const badge = badgePosition(node);
               const findingsLabel = count ? `${count} ${count === 1 ? "finding" : "findings"}, highest ${severity}` : "no findings";
-              const label = node.expandable ? `${findingsLabel}, ${node.expanded ? "showing" : "has"} ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}` : findingsLabel;
+              const label = showParts && node.expandable ? `${findingsLabel}, ${node.expanded ? "showing" : "has"} ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}` : findingsLabel;
               const more = expandBadgePosition(node);
               return (
                 <g
@@ -173,7 +175,7 @@ export function DfdScene({ model, risk, selected, onSelect, fit = false }: DfdSc
                   onKeyDown={(event) => onKey(event, node.id)}
                 >
                   <NodeShape node={node} />
-                  {node.expandable && !node.expanded ? (
+                  {showParts && node.expandable && !node.expanded ? (
                     <g className="dfd-node-expand" aria-hidden="true">
                       <circle cx={more.x} cy={more.y} r="11" />
                       <text x={more.x} y={more.y + 4} textAnchor="middle">+{node.expandable}</text>
