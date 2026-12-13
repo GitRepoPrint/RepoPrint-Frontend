@@ -39,7 +39,7 @@ describe("instant analysis markup", () => {
 
   it("keeps the whole layout, with N/A where the code would be analyzed", () => {
     expect(page).toMatchSnapshot();
-    expect(page).toContain("SHA <b>N/A</b>");
+    expect(page).not.toContain("SHA");
     expect(page.match(/N\/A <small>Findings<\/small>/g)?.length).toBe(2);
     expect(page).toContain("THREAT MODELING");
     expect(page).toContain("PRIVACY");

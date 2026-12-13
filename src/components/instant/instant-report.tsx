@@ -169,7 +169,6 @@ export function InstantReport({
           <div className="report-repo">
             <Icon name="github" size={18} />
             <strong>{report.repository}</strong>
-            <span className="report-mono">SHA <b>N/A</b></span>
             <span className="report-branch"><Icon name="branch" size={14} /> {report.branch}</span>
           </div>
         </div>

@@ -523,12 +523,6 @@
   color: var(--c-text-2);
 }
 
-.request-log .score-table td:first-child,
-.request-log .score-table td:nth-child(2) {
-  font-family: "IBM Plex Mono", monospace;
-  overflow-wrap: anywhere;
-}
-
 .report-panel-heading {
   display: flex;
   justify-content: space-between;
@@ -676,19 +670,9 @@
   gap: 10px;
 }
 
-.report-repo strong,
-.report-mono {
+.report-repo strong {
   font-family: "IBM Plex Mono", monospace;
   font-size: 13px;
-}
-
-.report-mono {
-  color: #9698a7;
-}
-
-.report-mono b {
-  color: #c6bddc;
-  font-weight: 500;
 }
 
 .report-actions {
@@ -755,14 +739,6 @@
   font-size: 13px;
 }
 
-.theme-light .report-mono {
-  color: #6f7381;
-}
-
-.theme-light .report-mono b {
-  color: #42385e;
-}
-
 .theme-light .report-actions .button:disabled {
   background: #f1f1f5;
   color: #797b87;
@@ -821,17 +797,6 @@
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
   overflow-wrap: anywhere;
-}
-
-.fingerprint-report .report-mono {
-  color: var(--c-text-3);
-  font-family: "IBM Plex Mono", monospace;
-  font-size: var(--fs-sm);
-}
-
-.fingerprint-report .report-mono b {
-  color: var(--c-text);
-  font-weight: var(--fw-bold);
 }
 
 .fingerprint-report .report-branch {
@@ -1451,6 +1416,3 @@
   }
 }
 
-.fingerprint-report .request-log {
-  margin-top: 20px;
-}
