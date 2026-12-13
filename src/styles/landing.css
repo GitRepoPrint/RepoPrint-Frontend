@@ -907,6 +907,13 @@
   margin-top: 20px;
 }
 
+/* em ecrãs estreitos as molduras umas dentro das outras deixavam a lista de ameaças do componente sem largura */
+@media (max-width: 640px) {
+  .fingerprint-report .dfd-area { padding: 16px 10px; }
+  .fingerprint-report .dfd-area .dfd-preview-section { padding: 8px; }
+  .fingerprint-report .dfd-area .dfd-node-panel { padding: 10px; }
+}
+
 .fingerprint-report .report-kpi-icon.red,
 .team-page .report-kpi-icon.red {
   background: var(--c-danger-soft);

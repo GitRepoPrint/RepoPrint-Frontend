@@ -81,7 +81,7 @@ export function InstantAnalyzer({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {state.status === "done" && <InstantReport report={state.report} strideResult={stride} linddunResult={linddun} />}
+        {state.status === "done" && <InstantReport report={state.report} strideResult={stride} linddunResult={linddun} analysisGraph={analysisDfd.graph} />}
       </main>
 
       {/* Escondido no ecrã e mostrado só na impressão (classes Tailwind dentro do próprio componente) */}

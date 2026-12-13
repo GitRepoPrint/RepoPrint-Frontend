@@ -40,11 +40,20 @@ const stride = analyzeStride({
 afterEach(cleanup);
 
 describe("STRIDE na análise instantânea", () => {
-  it("mostra as vulnerabilidades agrupadas, sem ações", () => {
+  it("mostra as vulnerabilidades agrupadas, sem falsos positivos", () => {
     render(<InstantReport report={report} strideResult={{ status: "ready", report: stride, graph: null, error: null, refetch: () => undefined }} />);
     const [group] = groupByRule(stride.threats);
     fireEvent.click(screen.getByRole("button", { name: group.rule.title }));
     expect(screen.getByRole("list", { name: `Affected by ${group.rule.title}` }).children).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: /^Actions for/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Actions for/ }), { key: "Enter" });
+    expect(screen.getByRole("menuitem", { name: "Show in diagram" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Mark as False Positive" })).toBeNull();
+  });
+
+  it("conta no cartão as ameaças e os sítios, como a tabela", () => {
+    render(<InstantReport report={report} strideResult={{ status: "ready", report: stride, graph: null, error: null, refetch: () => undefined }} />);
+    const groups = groupByRule(stride.threats).length;
+    const card = screen.getByText("THREAT MODELING · STRIDE", { exact: false }).closest("section")!;
+    expect(card.querySelector(".report-kpi-value")!.textContent).toBe(`${groups} threats in ${stride.threats.length} places`);
   });
 });
