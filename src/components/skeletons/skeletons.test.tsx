@@ -152,7 +152,7 @@ describe("the diagram tab skeleton matches the diagram tab", () => {
   it("uses only classes the real diagram panel uses", () => {
     query = new URLSearchParams("tab=dfd");
     const skeleton = html(createElement(DashboardSkeleton));
-    const real = html(createElement(DfdPanel, { repository: "pallets/flask", model: mockAnalysis.dfd, findings: mockAnalysis.findings, nodeId: "", onSelectNode() {}, onOpenThreats() {}, onEdit() {}, inferred: { partial: false, files: 1 } }));
+    const real = html(createElement(DfdPanel, { repository: "pallets/flask", model: mockAnalysis.dfd, findings: mockAnalysis.findings, nodeId: "", onSelectNode() {}, onEdit() {}, inferred: { partial: false, files: 1 } }));
     expect(sharedWith(skeleton.slice(skeleton.indexOf("dfd-tab")), real)).toEqual([]);
     query = new URLSearchParams();
   });

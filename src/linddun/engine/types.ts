@@ -67,6 +67,8 @@ export interface LinddunReview {
   card: LinddunCard;
   /** Pistas encontradas, que ajudam a responder mas não chegam para concluir. */
   hints: LinddunEvidence[];
+  /** Nós do DFD de onde vêm as pistas: é onde o diagrama mostra a carta. Vazio quando não há pistas. */
+  node_ids: string[];
 }
 
 export interface LinddunReport {

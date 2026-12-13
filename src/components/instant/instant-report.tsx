@@ -219,11 +219,6 @@ export function InstantReport({
   const cardsRef = useCloseCardMenus();
   const findingsRef = useRef<HTMLElement>(null);
   const goTo = (element: HTMLElement | null) => element?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  const openThreats = (next: ThreatFocus) => {
-    setFocus(next);
-    openSection("stride")(true);
-    goTo(findingsRef.current);
-  };
   const showInDiagram = (findingId: string) => {
     setTarget({ findingId });
     openSection("diagram")(true);
@@ -306,7 +301,6 @@ export function InstantReport({
               strideReport={strideReport}
               linddunReport={linddunReport}
               target={target}
-              onOpenThreats={openThreats}
             />
           </CollapsibleContent>
         </section>

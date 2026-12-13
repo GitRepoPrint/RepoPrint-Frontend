@@ -91,7 +91,7 @@ describe("demo dashboard markup", () => {
 
   it("dfd tab", () => {
     const html= renderToStaticMarkup(
-      <DfdTab repository={analysis.repository} demoModel={analysis.dfd} findings={analysis.findings} nodeId={risks[0].node.id} onSelectNode={noop} onOpenThreats={noop} onEdit={noop} />,
+      <DfdTab repository={analysis.repository} demoModel={analysis.dfd} findings={analysis.findings} nodeId={risks[0].node.id} onSelectNode={noop} onEdit={noop} />,
     );
     expect(html).toMatchSnapshot();
   });

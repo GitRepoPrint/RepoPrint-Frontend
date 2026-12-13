@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import type { ThreatFocus } from "@/stride/components/stride-results";
 import { DfdScene, KIND_LABEL } from "@/components/dfd/dfd-scene";
 import { InstallAppButton } from "@/components/dfd/install-app-button";
 import { Icon } from "@/components/ui/icon";
@@ -18,7 +17,7 @@ import { NodeFindings } from "@/components/dfd/node-findings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { attachLinddunFindingsToDfdModel } from "@/linddun";
+import { attachLinddunFindingsToDfdModel, attachLinddunReviewToDfdModel, linddunReviewFindings } from "@/linddun";
 import type { LinddunReport } from "@/linddun";
 import { attachStrideFindingsToDfdModel } from "@/stride";
 import type { StrideReport } from "@/stride";
@@ -35,23 +34,21 @@ type DfdTabProps = {
   linddunReport?: LinddunReport | null;
   nodeId: string;
   onSelectNode: (id: string) => void;
-  /** `focus`: as ameaças do componente, para a tabela mostrar só essas. */
-  onOpenThreats: (id: string, focus?: ThreatFocus) => void;
   /** Vindo da tabela: a ameaça cujo componente se quer selecionado. */
   targetFinding?: string | null;
   onEdit: () => void;
 };
 
-export function DfdTab({ repository, demoModel, liveDfd, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit, targetFinding }: DfdTabProps) {
+export function DfdTab({ repository, demoModel, liveDfd, findings, strideReport, linddunReport, nodeId, onSelectNode, onEdit, targetFinding }: DfdTabProps) {
   if (isDemoRepository(repository) || !liveDfd) {
-    return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
+    return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onEdit={onEdit} />;
   }
-  return <LiveDfdTab repository={repository} liveDfd={liveDfd} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} targetFinding={targetFinding} />;
+  return <LiveDfdTab repository={repository} liveDfd={liveDfd} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onEdit={onEdit} targetFinding={targetFinding} />;
 }
 
-type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit" | "targetFinding"> & { liveDfd: RepositoryDfdHook };
+type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onEdit" | "targetFinding"> & { liveDfd: RepositoryDfdHook };
 
-function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onOpenThreats, onEdit, targetFinding }: LiveDfdTabProps) {
+function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onEdit, targetFinding }: LiveDfdTabProps) {
   const { dfd, retry, detail, loadDetail, detailAvailable } = liveDfd;
   const [selected, setSelected] = useState<string | null>(null);
   // null = ainda não mexeu: aberto por defeito fica o "Application" (quando é só ele), para se ver o que tem dentro
@@ -69,8 +66,11 @@ function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport
   const model = useMemo(() => {
     if (!rawModel) return null;
     const withStride = attachStrideFindingsToDfdModel(rawModel, strideReport, findings.filter((f) => f.framework === "STRIDE"));
-    return attachLinddunFindingsToDfdModel(withStride, linddunReport, findings.filter((f) => f.framework === "LINDDUN"));
+    const withLinddun = attachLinddunFindingsToDfdModel(withStride, linddunReport, findings.filter((f) => f.framework === "LINDDUN"));
+    // as cartas LINDDUN para rever também ficam no componente de onde vêm as pistas
+    return attachLinddunReviewToDfdModel(withLinddun, linddunReport);
   }, [rawModel, findings, strideReport, linddunReport]);
+  const withReview = useMemo(() => [...findings, ...linddunReviewFindings(linddunReport)], [findings, linddunReport]);
 
   if (dfd.status === "loading") return <LoadingPanel title="Inferring the architecture" detail="Reading the configuration…" />;
 
@@ -115,10 +115,9 @@ function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport
     <DfdPanel
       repository={repository}
       model={model}
-      findings={findings}
+      findings={withReview}
       nodeId={selected ?? target?.id ?? first?.id ?? ""}
       onSelectNode={setSelected}
-      onOpenThreats={onOpenThreats}
       onEdit={onEdit}
       onToggleExpand={toggle}
       caption={[missing, overflow].filter(Boolean).join(" ") || undefined}
@@ -210,7 +209,7 @@ function DetailBox({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, onOpenThreats, onEdit, inferred, detail, onToggleExpand, caption }: PanelProps) {
+export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, onEdit, inferred, detail, onToggleExpand, caption }: PanelProps) {
   const risks = risksByNode(model, findings);
   const current = risks.find((risk) => risk.node.id === nodeId) ?? risks[0];
   const summary = Object.fromEntries(risks.map((risk) => [risk.node.id, { severity: risk.severity, count: risk.findings.length }]));
@@ -259,18 +258,13 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
                   {node.technology && <Badge variant="outline">{node.technology}</Badge>}
                 </div>
               </div>
-              {(Boolean(node.expandable && onToggleExpand) || nodeFindings.length > 0) && (
+              {node.expandable && onToggleExpand ? (
                 <div className="flex flex-wrap gap-2">
-                  {node.expandable && onToggleExpand ? (
-                    <Button type="button" variant="outline" onClick={() => onToggleExpand(node.id)} aria-expanded={node.expanded}>
-                      {node.expanded ? "Collapse parts" : `Show ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}`}
-                    </Button>
-                  ) : null}
-                  {nodeFindings.length > 0 && (
-                    <Button type="button" onClick={() => onOpenThreats(node.id, { label: node.title, findingIds: nodeFindings.map((f) => f.id) })}>Open in Threat Modeling</Button>
-                  )}
+                  <Button type="button" variant="outline" onClick={() => onToggleExpand(node.id)} aria-expanded={node.expanded}>
+                    {node.expanded ? "Collapse parts" : `Show ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}`}
+                  </Button>
                 </div>
-              )}
+              ) : null}
             </div>
             {(node.evidence || (node.facts && node.facts.length > 0)) && (
               <div className={cn("grid gap-3", node.evidence && node.facts && node.facts.length > 0 && "md:grid-cols-2")}>

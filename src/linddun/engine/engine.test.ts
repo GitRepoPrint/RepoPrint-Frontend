@@ -9,7 +9,7 @@ import type { DfdGraph } from "@/lib/dfd/schema";
 import type { DfdModel } from "@/lib/api/types";
 import { risksByNode } from "@/lib/findings";
 import { analyzeLinddun, catalog } from "./engine";
-import { attachLinddunFindingsToDfdModel, findingId, refreshLinddunFindings, repositoryLinddunFindings, threatKey } from "../findings";
+import { attachLinddunFindingsToDfdModel, attachLinddunReviewToDfdModel, findingId, isLinddunReview, linddunReviewFindings, refreshLinddunFindings, repositoryLinddunFindings, threatKey } from "../findings";
 import { api, client, edge, graph, process, store, thirdParty, webApp } from "./fixture";
 import { DETECTIONS, HINTS } from "./rules";
 import { isPersonModel, routeSignals, words } from "./signals";
@@ -183,6 +183,18 @@ describe("deteções", () => {
     const r = analyzeLinddun(webApp("DELETE /accounts/{account_id}", "GET /account/export"));
     expect(r.review.find((x) => x.card.id === "U5")?.hints).toHaveLength(1);
     expect(r.review.find((x) => x.card.id === "U4")?.hints).toHaveLength(1);
+  });
+
+  it("uma carta para rever sabe de que processo vêm as pistas, e o diagrama mostra-a lá", () => {
+    const r = analyzeLinddun(webApp("POST /messages"));
+    const i3 = r.review.find((x) => x.card.id === "I3")!;
+    expect(i3.node_ids).toEqual([api("POST /messages").id]);
+    const model = { nodes: [{ id: api("POST /messages").id, findingIds: [] as string[] }, { id: client.id, findingIds: [] as string[] }] };
+    const marked = attachLinddunReviewToDfdModel(model, r);
+    expect(marked.nodes[0].findingIds).toContain(`linddun-review-I3|${i3.node_ids[0]}`);
+    expect(linddunReviewFindings(r).every(isLinddunReview)).toBe(true);
+    // não contam como ameaças
+    expect(repositoryLinddunFindings(r).some(isLinddunReview)).toBe(false);
   });
 
   it("cada ameaça fica num elemento do hotspot da carta", () => {

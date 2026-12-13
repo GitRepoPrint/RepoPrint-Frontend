@@ -43,25 +43,64 @@ export function repositoryLinddunFindings(report: LinddunReport | null | undefin
   return (report?.threats ?? []).filter((t) => !falsePositives.has(threatKey(t))).map(toFinding);
 }
 
+const REVIEW_PREFIX = `${ID_PREFIX}review-`;
+/** Uma carta para rever, no diagrama: não é uma ameaça detetada, e por isso não conta nos totais nem vai para o PDF. */
+export const isLinddunReview = (f: Pick<Finding, "id">) => f.id.startsWith(REVIEW_PREFIX);
+
+/**
+ * As cartas para rever com pistas, uma finding por carta e por nó de onde vêm as pistas. Só para o diagrama: mostram,
+ * em cada componente, as cartas LINDDUN que alguém tem de responder.
+ */
+export function linddunReviewFindings(report: LinddunReport | null | undefined): Finding[] {
+  return reviewWithHints(report ?? { review: [] }).flatMap((r) =>
+    r.node_ids.map((node) => ({
+      id: `${REVIEW_PREFIX}${r.card.id}|${node}`,
+      ref: r.card.id,
+      framework: "LINDDUN" as const,
+      category: r.card.category,
+      component: node.replace(/^[a-z_]+:/, ""),
+      file: r.hints.map(evidenceText).join(", "),
+      location: node,
+      title: r.card.title,
+      impact: r.card.title,
+      impactDetail: r.card.description,
+      topic: r.card.hotspot,
+      mitigation: "",
+      regulatoryTags: [],
+    })),
+  );
+}
+
+/** Marca nos nós as cartas para rever, como attachLinddunFindingsToDfdModel faz com as ameaças. */
+export function attachLinddunReviewToDfdModel<N extends MarkedNode, M extends { nodes: N[] }>(model: M, report: LinddunReport | null | undefined): M {
+  const marks = linddunReviewFindings(report).map((f) => ({ id: f.id, node_ids: [f.location] }));
+  return attachMarks(model, report?.parents ?? {}, marks);
+}
+
 type MarkedNode = { id: string; findingIds: string[] };
 
 /** Marca nos nós do diagrama as ameaças que são deles. Um nó fechado dentro de outro conta para o que o contém. */
 export function attachLinddunFindingsToDfdModel<N extends MarkedNode, M extends { nodes: N[] }>(model: M, report: LinddunReport | null | undefined, findings: Finding[]): M {
   const wanted = new Set(findings.map((f) => f.id));
+  const marks = (report?.threats ?? []).filter((t) => wanted.has(findingId(t))).map((t) => ({ id: findingId(t), node_ids: t.node_ids }));
+  return attachMarks(model, report?.parents ?? {}, marks);
+}
+
+/** Põe cada marca nos nós que estão à vista: um nó fechado dentro de outro conta para o que o contém. */
+function attachMarks<N extends MarkedNode, M extends { nodes: N[] }>(model: M, parents: Record<string, string>, marks: { id: string; node_ids: string[] }[]): M {
   const ids = new Map(model.nodes.map((n) => [n.id, new Set(n.findingIds)]));
   const visible = (id: string): string | undefined => {
     const seen = new Set<string>(); // um DFD mau pode ter ciclos
-    for (let at: string | undefined = id; at && !seen.has(at); at = report?.parents[at]) {
+    for (let at: string | undefined = id; at && !seen.has(at); at = parents[at]) {
       if (ids.has(at)) return at;
       seen.add(at);
     }
     return [...ids.keys()].filter((n) => id.startsWith(`${n}/`)).sort((a, b) => b.length - a.length)[0];
   };
-  for (const t of report?.threats ?? []) {
-    if (!wanted.has(findingId(t))) continue;
-    for (const id of t.node_ids) {
+  for (const mark of marks) {
+    for (const id of mark.node_ids) {
       const node = visible(id);
-      if (node) ids.get(node)?.add(findingId(t));
+      if (node) ids.get(node)?.add(mark.id);
     }
   }
   return { ...model, nodes: model.nodes.map((n) => ({ ...n, findingIds: [...(ids.get(n.id) ?? [])] })) };

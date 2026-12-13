@@ -113,8 +113,11 @@ export function analyzeLinddun(graph: DfdGraph, now: Date = new Date()): Linddun
     // Um sinal de deteção que não coube no hotspot (por exemplo, uma rota que só escreve, numa carta de leitura) não se
     // perde: fica como pista, para quem rever a carta
     const rules = [...HINTS, ...DETECTIONS].filter((h) => h.card === card.id);
-    const hints = distinct(rules.flatMap((h) => signals.filter((s) => h.signals.includes(s.kind)).map((s) => s.evidence)));
-    review.push({ card, hints });
+    const matched = signals.filter((s) => rules.some((h) => h.signals.includes(s.kind)));
+    const hints = distinct(matched.map((s) => s.evidence));
+    // o processo do sinal; sem ele, o nó onde está (um depósito só de acrescentar, por exemplo)
+    const nodeIds = [...new Set(matched.map((s) => s.process ?? (s.element && graph.nodes.some((n) => n.id === s.element) ? s.element : undefined)).filter((id): id is string => Boolean(id)))];
+    review.push({ card, hints, node_ids: nodeIds });
   }
 
   const byCategory = Object.fromEntries(LINDDUN_CATEGORIES.map((c) => [c, threats.filter((t) => t.category === c).length])) as Record<LinddunCategory, number>;
