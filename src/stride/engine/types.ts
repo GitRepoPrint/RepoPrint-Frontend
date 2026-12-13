@@ -112,4 +112,6 @@ export interface StrideReport {
   stride_matrix: Record<string, StrideCategory[]>;
   /** Nó do DFD -> o que o contém. Para mostrar a ameaça no que está à vista, quando o nó está fechado dentro de outro. */
   parents: Record<string, string>;
+  /** Nó do DFD -> o seu nome, para as ligações se lerem sem os ids internos. */
+  names?: Record<string, string>;
 }

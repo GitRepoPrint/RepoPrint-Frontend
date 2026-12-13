@@ -535,5 +535,6 @@ export function analyzeStride(graph: DfdGraph, options: StrideOptions = {}): Str
     threats: active,
     stride_matrix: matrix,
     parents: Object.fromEntries(nodes.flatMap((n) => (n.parent ? [[n.id, n.parent]] : []))),
+    names: Object.fromEntries(nodes.flatMap((n) => (n.name ? [[n.id, n.name]] : []))),
   };
 }

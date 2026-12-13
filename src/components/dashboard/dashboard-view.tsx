@@ -36,6 +36,7 @@ import { FalsePositiveModal } from "@/components/threats/false-positive-modal";
 import { NotAvailableCard } from "./not-available-card";
 import { TeamTab } from "./team-tab";
 import { ThreatsTab } from "./threats-tab";
+import type { ThreatFocus } from "@/stride/components/stride-results";
 
 type Tab = "threats" | "dfd" | "team";
 
@@ -132,6 +133,8 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const [savingTriage, setSavingTriage] = useState(false);
   const [triageError, setTriageError] = useState<string | null>(null);
   const [nodeId, setNodeId] = useState("");
+  const [threatFocus, setThreatFocus] = useState<ThreatFocus | null>(null);
+  const [diagramTarget, setDiagramTarget] = useState<string | null>(null);
   const [scan, setScan]= useState(0);
   const [refreshing, startRefresh]= useTransition();
 
@@ -221,7 +224,16 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
         />
 
-        <Tabs value={tab} onValueChange={(next) => selectTab(next as Tab)} activationMode="manual">
+        <Tabs
+          value={tab}
+          onValueChange={(next) => {
+            // mudar de separador à mão larga o que se trazia do outro
+            setThreatFocus(null);
+            setDiagramTarget(null);
+            selectTab(next as Tab);
+          }}
+          activationMode="manual"
+        >
           <TabsList className="dashboard-tabs" aria-label="Dashboard analysis sections">
             {TABS.map(({ id, label }) => (
               <TabsTrigger key={id} value={id} className="dashboard-tab">
@@ -279,15 +291,18 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                     strideReport={stride.report}
                     linddunReport={report}
                     risks={risks}
-                    nodeId={activeNodeId}
+                    focus={threatFocus}
+                    onClearFocus={() => setThreatFocus(null)}
                     falsePositives={falsePositives.byThreat}
                     onTriage={triageLinddun}
                     onUndoTriage={undoTriage}
                     strideFalsePositives={strideFalsePositives.byThreat}
                     onTriageStride={triageStride}
                     onUndoStrideTriage={undoStrideTriage}
-                    onSelectNode={setNodeId}
-                    onShowInDiagram={(id) => openNode("dfd", id)}
+                    onShowInDiagram={(findingId) => {
+                      setDiagramTarget(findingId);
+                      selectTab("dfd");
+                    }}
                   />
                 )
               )}
@@ -296,12 +311,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   analysis={effectiveAnalysis}
                   linddunReport={report}
                   risks={risks}
-                  nodeId={activeNodeId}
                   falsePositives={falsePositives.byThreat}
                   onTriage={triageLinddun}
                   onUndoTriage={undoTriage}
-                  onSelectNode={setNodeId}
-                  onShowInDiagram={(id) => openNode("dfd", id)}
                 />
               )}
             </TabsContent>
@@ -319,7 +331,11 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   linddunReport={report}
                   nodeId={activeNodeId}
                   onSelectNode={setNodeId}
-                  onOpenThreats={(id) => openNode("threats", id)}
+                  targetFinding={diagramTarget}
+                  onOpenThreats={(id, focus) => {
+                    setThreatFocus(focus ?? null);
+                    openNode("threats", id);
+                  }}
                   onEdit={() => router.push(canvasUrl)}
                 />
               )}

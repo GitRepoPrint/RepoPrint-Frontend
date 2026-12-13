@@ -7,6 +7,7 @@ import { LinddunResults } from "@/linddun/components/linddun-results";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import type { LinddunReport, LinddunThreat } from "@/linddun/engine/types";
 import { StrideResults } from "@/stride/components/stride-results";
+import type { ThreatFocus } from "@/stride/components/stride-results";
 import type { StrideFalsePositive } from "@/stride/false-positives/api";
 import type { StrideReport, StrideThreat } from "@/stride/engine/types";
 
@@ -15,15 +16,16 @@ export type ThreatsTabProps = {
   strideReport?: StrideReport | null;
   linddunReport?: LinddunReport | null;
   risks?: NodeRisk[];
-  nodeId?: string;
+  /** Vindo do diagrama: só as ameaças STRIDE desse componente. */
+  focus?: ThreatFocus | null;
+  onClearFocus?: () => void;
   falsePositives?: ReadonlyMap<string, LinddunFalsePositive>;
   onTriage?: (threat: LinddunThreat) => void;
   onUndoTriage?: (falsePositive: LinddunFalsePositive) => void;
   strideFalsePositives?: ReadonlyMap<string, StrideFalsePositive>;
   onTriageStride?: (threat: StrideThreat) => void;
   onUndoStrideTriage?: (falsePositive: StrideFalsePositive) => void;
-  onSelectNode?: (id: string) => void;
-  onShowInDiagram?: (id: string) => void;
+  onShowInDiagram?: (findingId: string) => void;
 };
 
 export function ThreatsTab({
@@ -36,6 +38,9 @@ export function ThreatsTab({
   strideFalsePositives,
   onTriageStride,
   onUndoStrideTriage,
+  focus,
+  onClearFocus,
+  onShowInDiagram,
 }: ThreatsTabProps) {
   const { findings } = analysis;
 
@@ -89,7 +94,15 @@ export function ThreatsTab({
           <h2>STRIDE Findings</h2>
         </div>
         {strideReport ? (
-          <StrideResults report={strideReport} falsePositives={strideFalsePositives} onTriage={onTriageStride} onUndo={onUndoStrideTriage} />
+          <StrideResults
+            report={strideReport}
+            falsePositives={strideFalsePositives}
+            onTriage={onTriageStride}
+            onUndo={onUndoStrideTriage}
+            onShowInDiagram={onShowInDiagram}
+            focus={focus}
+            onClearFocus={onClearFocus}
+          />
         ) : (
           <div className="threat-report-table-wrap">
             <table className="formal-table formal-table-stride">

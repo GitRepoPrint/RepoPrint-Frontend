@@ -3,6 +3,7 @@ import { byFramework, gdprArticles, prioritize, SEVERITY_LABEL } from "@/lib/fin
 import type { Finding } from "@/lib/api/types";
 import type { LinddunReview, LinddunThreat } from "@/linddun/engine/types";
 import type { Level as StrideLevel, StrideThreat } from "@/stride/engine/types";
+import { evidenceText, groupByRule } from "@/stride/findings";
 
 // Tabelas do relatório formal (versão para impressão). Partilhadas pela landing e pelo dashboard.
 // Sem hooks: podem ser renderizadas no servidor.
@@ -92,13 +93,6 @@ const MAX_EVIDENCE = 5;
 
 type Evidence = { detail: string; file?: string; line?: number };
 
-/** "detalhe (ficheiro:linha)", sem repetir o ficheiro quando o detalhe já é ele. */
-function evidenceText({ detail, file, line }: Evidence) {
-  if (!file) return detail;
-  const where = `${file}${line ? `:${line}` : ""}`;
-  return detail === file || detail === where ? where : `${detail} (${where})`;
-}
-
 /** As primeiras provas, sem repetidas. */
 const evidenceList = (evidence: Evidence[]) => [...new Set(evidence.map(evidenceText))].slice(0, MAX_EVIDENCE).join("; ");
 const strideSeverityClass = (severity: StrideLevel) => (severity === "Critical" || severity === "High" ? "formal-high" : severity === "Medium" ? "formal-medium" : "");
@@ -179,28 +173,16 @@ export function LinddunReviewTable({ review }: { review: LinddunReview[] }) {
   );
 }
 
-const STRIDE_ORDER: Record<StrideLevel, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
-
 /** Uma mitigação por regra STRIDE (a mesma regra em vários componentes diz-se uma vez), as mais graves primeiro. */
 export function StrideMitigations({ threats }: { threats: StrideThreat[] }) {
-  const rules = new Map<string, { threat: StrideThreat; components: Set<string> }>();
-  for (const t of threats) {
-    if (!t.mitigation) continue;
-    const current = rules.get(t.threat_id);
-    if (!current) rules.set(t.threat_id, { threat: t, components: new Set([t.component_name]) });
-    else {
-      current.components.add(t.component_name);
-      if (STRIDE_ORDER[t.severity] < STRIDE_ORDER[current.threat.severity]) current.threat = t;
-    }
-  }
-  const ordered = [...rules.values()].sort((a, b) => STRIDE_ORDER[a.threat.severity] - STRIDE_ORDER[b.threat.severity]);
+  const ordered = groupByRule(threats.filter((t) => t.mitigation));
   if (ordered.length === 0) return <p>No mitigations to recommend: no security threats were detected.</p>;
   return (
     <ol>
-      {ordered.map(({ threat, components }) => (
-        <li key={threat.threat_id}>
-          <strong>{threat.severity} Priority · [{threat.threat_id}] {threat.title}:</strong> {threat.mitigation}{" "}
-          <em>Applies to: {[...components].join(", ")}.</em>
+      {ordered.map(({ rule, threats: found }) => (
+        <li key={rule.threat_id}>
+          <strong>{rule.severity} Priority · [{rule.threat_id}] {rule.title}:</strong> {rule.mitigation}{" "}
+          <em>Applies to: {[...new Set(found.map((t) => t.component_name))].join(", ")}.</em>
         </li>
       ))}
     </ol>

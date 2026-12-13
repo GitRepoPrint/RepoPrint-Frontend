@@ -673,11 +673,14 @@
   color: #fcd34d;
 }
 
-.theme-dark .threat-report-questions summary,
-.theme-dark .theme-dark .theme-dark .threat-report-search {
+.theme-dark .threat-report-search {
   border-color: #3f3f46;
   background: #18181b;
   color: #a1a1aa;
+}
+
+.theme-dark .threat-report-questions summary {
+  color: #c4b5fd;
 }
 
 .theme-dark .threat-report-search input {

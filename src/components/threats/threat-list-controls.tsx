@@ -7,6 +7,12 @@ export const THREATS_PER_PAGE = 5;
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+/** Se o texto tem todos os termos pesquisados, sem distinguir maiúsculas nem acentos. */
+export function matchesQuery(text: string, query: string): boolean {
+  const haystack = normalize(text);
+  return normalize(query).split(/\s+/).filter(Boolean).every((term) => haystack.includes(term));
+}
+
 /**
  * Filtra uma lista de ameaças pelos termos pesquisados (todos têm de aparecer, sem distinguir
  * maiúsculas nem acentos) e devolve a página atual. A página volta ao início quando a pesquisa muda
@@ -18,12 +24,8 @@ export function useThreatSearch<T>(items: readonly T[], text: (item: T) => strin
   const [requestedPage, setPage] = useState(1);
 
   const matches = useMemo(() => {
-    const terms = normalize(query).split(/\s+/).filter(Boolean);
-    if (terms.length === 0) return items;
-    return items.filter((item) => {
-      const haystack = normalize(text(item));
-      return terms.every((term) => haystack.includes(term));
-    });
+    if (!query.trim()) return items;
+    return items.filter((item) => matchesQuery(text(item), query));
   }, [items, query, text]);
 
   const pageCount = Math.max(1, Math.ceil(matches.length / perPage));

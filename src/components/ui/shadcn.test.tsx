@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -77,5 +79,42 @@ describe("AlertDialog", () => {
     expect(alert).toContain('aria-haspopup="dialog"');
     expect(alert).toContain('aria-expanded="false"');
     expect(alert).not.toContain("Yes");
+  });
+});
+
+describe("Badge critical", () => {
+  it("is a solid destructive pill, stronger than the high (tinted) variant", () => {
+    const critical = html(<Badge variant="critical">Critical</Badge>);
+    expect(critical).toContain('data-slot="badge"');
+    for (const token of ["bg-destructive", "text-destructive-foreground", "border-transparent"]) expect(critical).toContain(token);
+    expect(critical).not.toContain("bg-destructive-soft");
+    expect(html(<Badge variant="high">High</Badge>)).toContain("bg-destructive-soft");
+  });
+});
+
+describe("Alert", () => {
+  it("is a role=note box with the border and surface tokens of the default variant", () => {
+    const out = html(
+      <Alert>
+        <svg aria-hidden="true" />
+        <div>
+          <AlertTitle>Heads up</AlertTitle>
+          <AlertDescription>Body</AlertDescription>
+        </div>
+      </Alert>,
+    );
+    expect(out).toContain('data-slot="alert"');
+    expect(out).toMatch(/^<div [^>]*role="note"/);
+    for (const token of ["flex", "gap-3", "border-border", "bg-muted", "text-foreground", "size-4"]) expect(out).toContain(token);
+    expect(out).toContain("<svg");
+    expect(out).toContain('data-slot="alert-title"');
+    expect(out).toContain('data-slot="alert-description"');
+    expect(out).toContain("text-muted-foreground");
+  });
+
+  it("has a warn variant in the app's warning colors", () => {
+    const out = html(<Alert variant="warn">Careful</Alert>);
+    for (const token of ["border-warn/30", "bg-warn-soft", "text-warn"]) expect(out).toContain(token);
+    expect(out).not.toContain("bg-muted");
   });
 });
