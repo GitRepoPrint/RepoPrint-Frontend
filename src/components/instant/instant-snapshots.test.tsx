@@ -77,14 +77,14 @@ describe("instant analysis markup", () => {
     expect(modal).not.toMatch(/[\u2013\u2014]/);
   });
 
-  it("hides the request log outside development and shows it there", () => {
+  it("has no request log, not even in development", () => {
     expect(page).not.toContain("DEVELOPMENT ONLY");
     vi.stubEnv("NODE_ENV", "development");
     try {
       const dev= renderToStaticMarkup(<InstantReport report={report} />);
 
-      expect(dev).toContain("1 request to GitHub, from the browser");
-      expect(dev).toContain("GET /repos/pallets/click");
+      expect(dev).not.toContain("DEVELOPMENT ONLY");
+      expect(dev).not.toContain("request to GitHub");
     } finally {
       vi.unstubAllEnvs();
     }

@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { RequestLog } from "@/components/dev/request-log";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
 import { useAuth } from "@/lib/auth/auth-provider";
@@ -275,8 +274,6 @@ export function InstantReport({
           <UnavailablePanel message="The code of this repository has not been analyzed, so there are no findings to show." />
         )}
       </section>
-
-      <RequestLog requests={report.activity.requests} via="from the browser" />
 
       {!authenticated && (
         <div className="report-cta">
