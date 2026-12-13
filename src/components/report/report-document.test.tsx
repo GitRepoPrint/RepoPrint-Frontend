@@ -241,7 +241,31 @@ describe("instant report", () => {
       requests: [],
     },
   };
-  const printed = renderToStaticMarkup(<InstantReportDocument report={report} strideReport={stride} linddunReport={linddun} dfd={dfd} />);
+  const ready = <R,>(result: R) => ({ status: "ready" as const, report: result, error: null });
+  const printed = renderToStaticMarkup(<InstantReportDocument report={report} stride={ready(stride)} linddun={ready(linddun)} dfd={dfd} />);
+
+  it("has the same threat sections as the dashboard report", () => {
+    expect(printed).toContain("formal-overview");
+    expect(printed).toContain("formal-threat");
+    expect(printed).toContain("formal-cards");
+    expect(printed).toContain("formal-questions");
+    expect(printed).toContain("@bottom-left");
+    expect(printed).not.toContain("Recommended Mitigations");
+    // conta ameaças (uma por regra) e sítios, como o cartão da página
+    expect(printed).toMatch(/\d+ security threats? in \d+ places? \(STRIDE\)/);
+  });
+
+  it("warns that the diagram may be incomplete when files could not be read, like the dashboard report", () => {
+    const incomplete = reportDfdFromGraph({ ...graph, meta: { ...graph.meta, partial: true } }, { findings: [] });
+
+    expect(incomplete.status === "ready" && incomplete.partial).toBe(true);
+  });
+
+  it("says why an analysis is missing", () => {
+    const out = renderToStaticMarkup(<InstantReportDocument report={report} stride={{ status: "error", report: null, error: "boom" }} />);
+
+    expect(out).toContain("The STRIDE analysis could not run: boom");
+  });
 
   it("includes the DFD, the STRIDE mitigations and the Git activity", () => {
     expect(printed).toContain("formal-live-dfd");

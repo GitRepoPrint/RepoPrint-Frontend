@@ -58,7 +58,7 @@ export function reportDfdFromHook({ dfd, detail }: Pick<RepositoryDfdHook, "dfd"
 /** O DFD que os motores de ameaças analisaram (loadDfd: a configuração, já junta com o código quando o houve). */
 export function reportDfdFromGraph(graph: DfdGraph, reports: Reports): ReportDfd {
   const stats = graph.meta.stats as CodeStats | undefined;
-  return { status: "ready", ...build(graph, null, reports), partial: false, codeRead: stats ? codeReadSummary(stats) : undefined, readingCode: false };
+  return { status: "ready", ...build(graph, null, reports), partial: graph.meta.partial === true, codeRead: stats ? codeReadSummary(stats) : undefined, readingCode: false };
 }
 
 /**

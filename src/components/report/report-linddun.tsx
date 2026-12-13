@@ -1,7 +1,7 @@
 import type { LinddunReview, LinddunThreat } from "@/linddun/engine/types";
 import { cappedNames } from "./report-threats";
 
-// LINDDUN no relatório do dashboard: uma linha por carta, e não por sítio. O relatório sem login usa as tabelas completas.
+// LINDDUN no relatório formal: uma linha por carta, e não por sítio.
 
 function byCard(threats: LinddunThreat[]) {
   const groups = new Map<string, LinddunThreat[]>();

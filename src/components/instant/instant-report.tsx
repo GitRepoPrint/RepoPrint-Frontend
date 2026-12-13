@@ -122,11 +122,14 @@ export function InstantReport({
   strideResult,
   linddunResult,
   analysisGraph,
+  exportWaiting,
 }: {
   report: Report;
   strideResult?: UseStrideResult;
   linddunResult?: UseLinddunResult;
   analysisGraph?: DfdGraph | null;
+  /** Ainda falta alguma análise: o relatório sairia incompleto, por isso o botão fica desligado. */
+  exportWaiting?: boolean;
 }) {
   const router = useRouter();
   const { authenticated } = useAuth();
@@ -172,8 +175,15 @@ export function InstantReport({
           </div>
         </div>
         <div className="report-actions">
-          <button type="button" className="button button-outline" onClick={() => printReport(`${fileBaseName(report.repository)}-audit-report`)}>
-            <Icon name="download" size={16} /> Download Report
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => printReport(`${fileBaseName(report.repository)}-audit-report`)}
+            disabled={exportWaiting}
+            aria-busy={exportWaiting || undefined}
+            title={exportWaiting ? "The report can be exported when the analyses finish" : undefined}
+          >
+            <Icon name="download" size={16} /> Export PDF Report
           </button>
         </div>
       </div>

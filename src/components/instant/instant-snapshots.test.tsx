@@ -60,6 +60,14 @@ describe("instant analysis markup", () => {
     for (const text of ["15000", "1400", "BSD 3-Clause License", "24 Apr 2014", "180", "Open issues and PRs"]) expect(page).toContain(text);
   });
 
+  it("turns the export off while the analyses are still running", () => {
+    const button= (waiting: boolean) => renderToStaticMarkup(<InstantReport report={report} exportWaiting={waiting} />).match(/<button[^>]*title="The report[^>]*>|<button[^>]*class="button button-outline"[^>]*>/)![0];
+
+    expect(button(true)).toContain('disabled=""');
+    expect(button(true)).toContain('aria-busy="true"');
+    expect(button(false)).not.toContain("disabled");
+  });
+
   it("offers the explanation of the statuses behind an info button", () => {
     expect(page).toContain('aria-label="What the activity statuses mean"');
     const modal= renderToStaticMarkup(<Dialog open><StatusRules /></Dialog>);
