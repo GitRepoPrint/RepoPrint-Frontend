@@ -21,7 +21,7 @@ export function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePositio
         path={path}
         markerEnd={markerEnd}
         markerStart={markerStart}
-        style={{ stroke: selected ? "#a893ff" : EDGE_COLOR, strokeWidth: look.width, opacity: look.opacity, strokeDasharray: look.dash }}
+        style={{ stroke: selected ? "var(--c-accent)" : EDGE_COLOR, strokeWidth: look.width, opacity: look.opacity, strokeDasharray: look.dash }}
       />
       {data?.label && look.showLabel && (
         <EdgeLabelRenderer>
@@ -29,7 +29,9 @@ export function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePositio
             className="nodrag nopan pointer-events-none absolute"
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
           >
-            <span className="flow-label static!">{data.label}</span>
+            <span className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.04em] whitespace-nowrap text-muted-foreground uppercase">
+              {data.label}
+            </span>
           </div>
         </EdgeLabelRenderer>
       )}

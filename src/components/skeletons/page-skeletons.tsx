@@ -7,11 +7,15 @@
 // bloco que cintila. A Toolbox, o Inspector e a barra do diagrama são os próprios componentes. Quem muda uma página muda aqui também:
 // skeletons.test.tsx confere que os textos fixos continuam iguais aos da página.
 import { useParams, useSearchParams } from "next/navigation";
-import { Inspector } from "@/components/canvas/inspector";
-import { Toolbox } from "@/components/canvas/toolbox";
+import { ReactFlowProvider } from "@xyflow/react";
+import { CanvasControls } from "@/components/canvas/canvas-controls";
+import { CanvasToolbar } from "@/components/canvas/canvas-toolbar";
+import { NodePalette } from "@/components/canvas/node-palette";
+import { RiskKey } from "@/components/dfd/risk-key";
 import { FocusBar } from "@/components/dfd/focus-bar";
 import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { DfdFocus } from "@/hooks/use-dfd-focus";
 import { ALL_KINDS } from "@/lib/dfd/focus";
 import { repoFromSlug } from "@/lib/api/repositories";
@@ -219,13 +223,7 @@ function DfdTabSkeleton() {
               </div>
             </div>
             <div className="dfd-preview-footer">
-              <ul className="dfd-risk-key">
-                <li><i className="risk-high" />High</li>
-                <li><i className="risk-medium" />Medium</li>
-                <li><i className="risk-low" />Low</li>
-                <li><i className="risk-none" />No findings</li>
-                <li>Number shows the findings on each component</li>
-              </ul>
+              <RiskKey />
               <div className="dfd-preview-toolbar">
                 <button type="button" aria-label="Zoom out" disabled tabIndex={-1}><Icon name="minus" size={15} /></button>
                 <span className="dfd-preview-zoom">100%</span>
@@ -343,46 +341,41 @@ export function CanvasSkeleton() {
   const branch = useSearchParams().get("branch");
   const name = repoFromSlug(String(repoId ?? ""));
 
+  // As mesmas peças do editor (barras, paleta, barra de estado, painel), inertes: o esqueleto não pode ter outro tamanho
   return (
-    <div className="canvas-app h-[calc(100vh-var(--nav-h))]! sk-mask" aria-busy="true">
-      <Announce>Loading the diagram</Announce>
-      <div className="canvas-toolbar canvas-main-toolbar" aria-hidden="true">
-        <div className="canvas-toolbar-context">
-          <span className="canvas-breadcrumb"><Icon name="arrow" size={15} /> Overview</span>
-          <span className="crumb-slash">/</span>
-          <span className="canvas-repo-name">{name ?? <Skeleton inline width={120} height={14} />}</span>
-          <span className="canvas-branch">{branch ?? <Skeleton inline width={36} height={12} />}</span>
-          <span className="toolbar-divider" />
-          <span className="canvas-title-icon"><Icon name="flow" size={16} /></span>
-          <strong>Data Flow Diagram</strong>
-        </div>
-        <div className="toolbar-right">
-          <span className="saved-state"><Skeleton inline width={120} height={12} /></span>
-          <span className="live-badge"><span className="status-dot green" /> LIVE CANVAS</span>
-          <span className="toolbar-divider" />
-          <button type="button" disabled tabIndex={-1} aria-label="Zoom out"><Icon name="minus" size={16} /></button>
-          <span className="zoom-text"><Skeleton inline width={34} height={12} /></span>
-          <button type="button" disabled tabIndex={-1} aria-label="Zoom in"><Icon name="plus" size={16} /></button>
-          <button type="button" disabled tabIndex={-1} className="canvas-toolbar-command button button-outline inline-flex! flex-row!"><Icon name="grid" size={16} /> Auto Layout</button>
-          <button type="button" disabled tabIndex={-1} className="canvas-toolbar-command button button-outline inline-flex! flex-row!"><Icon name="save" size={16} /> Save Diagram</button>
-          <button type="button" disabled tabIndex={-1} className="canvas-toolbar-command button button-primary inline-flex! flex-row!"><Icon name="download" size={16} /> Export SVG</button>
-        </div>
-      </div>
-      <div aria-hidden="true"><FocusBar focus={PLACEHOLDER_FOCUS} loading /></div>
-      <div className="workspace" aria-hidden="true">
-        <Toolbox onAdd={noop} onConnectorHint={noop} />
-        <div className="diagram-canvas bg-none!">
-          <div className="absolute inset-0" style={{ display: "grid", placeItems: "center" }}>
-            <div className="sk-row" style={{ gap: 56 }}>
-              <Skeleton width={130} height={54} />
-              <Skeleton circle width={90} height={90} />
-              <Skeleton width={150} height={72} />
-            </div>
+    <TooltipProvider>
+      <ReactFlowProvider>
+        <div className="canvas-app flex h-[calc(100vh-var(--nav-h))]! flex-col overflow-hidden sk-mask" aria-busy="true">
+          <Announce>Loading the diagram</Announce>
+          <div aria-hidden="true" inert>
+            <CanvasToolbar
+              repository={name ?? <Skeleton inline width={120} height={12} />}
+              branch={branch ?? <Skeleton inline width={36} height={12} />}
+              dirty={false}
+              onBack={noop}
+              onSave={noop}
+              onExport={noop}
+            />
+            <FocusBar focus={PLACEHOLDER_FOCUS} loading />
           </div>
-          <div className="canvas-watermark pointer-events-none z-5">{name ?? "…"} <span>/</span> DFD v1.0</div>
+          <div className="flex min-h-0 flex-1" aria-hidden="true" inert>
+            <section className="flex min-w-0 flex-1 flex-col">
+              <div className="canvas-surface relative grid min-h-0 flex-1 place-items-center">
+                <div className="sk-row" style={{ gap: 56 }}>
+                  <Skeleton width={130} height={54} />
+                  <Skeleton circle width={90} height={90} />
+                  <Skeleton width={150} height={72} />
+                </div>
+                <div className="absolute top-3 left-3"><NodePalette onAdd={noop} /></div>
+              </div>
+              <div className="canvas-status flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2">
+                <RiskKey />
+                <CanvasControls onFit={noop} onLayout={noop} />
+              </div>
+            </section>
+          </div>
         </div>
-        <Inspector node={undefined} findings={[]} />
-      </div>
-    </div>
+      </ReactFlowProvider>
+    </TooltipProvider>
   );
 }

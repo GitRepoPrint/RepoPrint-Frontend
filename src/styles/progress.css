@@ -232,8 +232,7 @@
 
 /* as linhas por baixo dos separadores e dos cabeçalhos: cinzentas e discretas, não a linha clara da página */
 .sk-mask .dashboard-tabs,
-.sk-mask .dashboard-heading,
-.sk-mask .canvas-toolbar {
+.sk-mask .dashboard-heading {
   border-color: rgba(128, 134, 160, 0.22) !important;
 }
 
@@ -289,15 +288,11 @@
 .sk-mask .dfd-focus-kind,
 .sk-mask .dfd-focus-modes,
 .sk-mask .chart-tab,
-.sk-mask .canvas-branch,
-.sk-mask .live-badge,
 .sk-mask .branch-button {
   border-color: transparent !important;
   background: transparent !important;
 }
 
-.sk-mask .tool-icon,
-.sk-mask .selected-node-icon,
 .sk-mask .stat-icon,
 .sk-mask .repo-icon,
 .sk-mask .status-dot {
@@ -318,19 +313,10 @@
   background: transparent !important;
 }
 
-.sk-mask .empty-findings {
-  background: var(--sk-gradient) var(--sk-pos) 0 / var(--sk-size) !important;
-  animation: skeleton-shimmer 1.5s linear infinite;
-  min-height: 78px;
-  border-radius: 8px;
-}
-
 .sk-mask button {
   border-radius: 8px;
 }
 
-.sk-mask .empty-findings,
-.sk-mask .toolbox-tip,
 .sk-mask .dfd-notice {
   border-color: transparent !important;
 }
@@ -339,8 +325,7 @@
   .sk-mask :not(:empty):not(:has(*)):not(th):not(td):not(option),
   .sk-mask button,
   .sk-mask .button,
-  .sk-mask input,
-  .sk-mask .empty-findings {
+  .sk-mask input {
     background: var(--sk-base) !important;
     animation: skeleton-pulse 2s ease-in-out infinite !important;
   }
