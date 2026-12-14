@@ -57,16 +57,14 @@ describe("InstantDfd", () => {
     expect(overview.get).toHaveBeenCalledTimes(2);
   });
 
-  it("marks the threats on the components and opens them in the table", async () => {
+  it("marks the threats on the components, with no button to open them in the table", async () => {
     overview.get.mockResolvedValue(data);
     const strideReport= analyzeStride(graph);
-    const onOpenThreats= vi.fn();
-    render(<InstantDfd repository="dockersamples/example-voting-app" analysisGraph={graph} strideReport={strideReport} onOpenThreats={onOpenThreats} />);
+    render(<InstantDfd repository="dockersamples/example-voting-app" analysisGraph={graph} strideReport={strideReport} />);
     await waitFor(() => expect(screen.getByRole("img", { name: /data flow diagram/i })).toBeTruthy());
 
-    fireEvent.click(screen.getByRole("button", { name: "Open in Threat Modeling" }));
-    expect(onOpenThreats).toHaveBeenCalledWith(expect.objectContaining({ label: expect.any(String), findingIds: expect.any(Array) }));
-    expect(onOpenThreats.mock.calls[0][0].findingIds.length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: /Findings/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open in Threat Modeling" })).toBeNull();
   });
 
   it("selects the component of the threat the table asks for", async () => {

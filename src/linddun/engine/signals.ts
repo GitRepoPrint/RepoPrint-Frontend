@@ -5,7 +5,7 @@ import type { Flows } from "./hotspots";
 import type { LinddunEvidence } from "./types";
 
 export type SignalKind =
-  | "auth" | "identity" | "person-id" | "free-text" | "search" | "location" | "sensitive" | "user-exists" | "record-exists"
+  | "auth" | "identity" | "person-id" | "free-text" | "maybe-free-text" | "search" | "location" | "sensitive" | "user-exists" | "record-exists"
   | "signature" | "read-receipt" | "data-of-others" | "upload" | "export" | "erasure" | "consent" // das rotas
   | "person-model" // das classes
   | "tracker" | "page-resource" | "notification" | "third-party" | "plain-http" | "append-only"; // das ligações e nós
@@ -21,12 +21,18 @@ export interface Signal {
   element?: string;
 }
 
-const PERSON = new Set(["user", "customer", "patient", "employee", "member", "student", "account", "profile", "person", "subscriber", "voter"]);
-const LOGIN = new Set(["login", "signin", "logon", "oauth", "sso", "auth"]);
+// "account" fica de fora: tanto é a conta de uma pessoa como a de uma empresa, de uma cloud ou de faturação.
+const PERSON = new Set(["user", "customer", "patient", "employee", "member", "student", "profile", "person", "subscriber", "voter"]);
+// "auth" sozinho não chega: /auth/callback e /auth/refresh são passos técnicos de um login, não o login (ver logsIn).
+const LOGIN = new Set(["login", "signin", "logon", "oauth", "sso"]);
+const AUTH_TECHNICAL = new Set(["callback", "refresh", "jwks", "verify", "verification", "status"]);
 const REGISTER = new Set(["register", "registration", "signup"]);
 const LOGOUT = new Set(["logout", "signout"]);
 const IDENTITY = new Set(["checkout", "newsletter", "kyc"]);
-const FREE_TEXT = new Set(["comment", "feedback", "message", "review", "post", "chat", "note", "ticket"]);
+// Texto livre escrito por uma pessoa. As do MAYBE_FREE_TEXT tanto o são como não (uma fila de mensagens, uma code review,
+// um "POST" de um formulário): só dão pista.
+const FREE_TEXT = new Set(["comment", "feedback", "chat"]);
+const MAYBE_FREE_TEXT = new Set(["message", "review", "post", "note", "ticket"]);
 const LOCATION = new Set(["location", "geolocation", "gps", "coordinate", "fingerprint", "telemetry"]);
 // "health" fica de fora: quase sempre é o /health que diz se o serviço está vivo.
 const SENSITIVE = new Set(["patient", "medical", "diagnosis", "prescription", "symptom", "therapy", "biometric", "religion", "ethnicity", "whistleblower", "ballot"]);
@@ -67,7 +73,8 @@ export function routeSignals(method: string, path: string): SignalKind[] {
   const write = ["POST", "PUT", "PATCH"].includes(method.toUpperCase());
   const erase = method.toUpperCase() === "DELETE" || list.includes("delete") || list.includes("deactivate");
   const registers = has(REGISTER) || pair("sign", "up");
-  const logsIn = has(LOGIN) || pair("log", "in") || pair("sign", "in") || (write && list.includes("session"));
+  const technical = has(AUTH_TECHNICAL) || pair("well", "known");
+  const logsIn = !technical && (has(LOGIN) || pair("log", "in") || pair("sign", "in") || (write && (list.includes("session") || list.includes("auth"))));
   const checksExistence = has(EXISTS);
   const out = new Set<SignalKind>();
 
@@ -75,6 +82,7 @@ export function routeSignals(method: string, path: string): SignalKind[] {
   if (write && !erase && !checksExistence && (registers || has(IDENTITY) || (has(PERSON) && !logsIn))) out.add("identity");
   if (segments.some((s, i) => isParam(s) && (words(paramName(s)).some((w) => PERSON.has(w) || w === "email" || w === "username") || (i > 0 && !isParam(segments[i - 1]) && PERSON.has(words(segments[i - 1]).at(-1) ?? ""))))) out.add("person-id");
   if (write && !erase && has(FREE_TEXT)) out.add("free-text");
+  else if (write && !erase && has(MAYBE_FREE_TEXT)) out.add("maybe-free-text");
   if (list.includes("search")) out.add("search");
   if (write && has(LOCATION)) out.add("location");
   if (has(SENSITIVE)) out.add("sensitive");
@@ -83,8 +91,10 @@ export function routeSignals(method: string, path: string): SignalKind[] {
   if (list.includes("seen") || pair("read", "receipt") || pair("mark", "read")) out.add("read-receipt");
   if (write && (list.includes("invite") || list.includes("invitation") || list.includes("referral") || pair("import", "contact"))) out.add("data-of-others");
   if (write && has(UPLOAD)) out.add("upload");
-  if (list.includes("gdpr") || (list.includes("export") && (has(PERSON) || list.includes("data") || list.includes("me")))) out.add("export");
-  if (erase && (has(PERSON) || list.includes("me"))) out.add("erasure");
+  // Exportar ou apagar a conta é o direito de acesso e de apagamento: aqui "account" conta (são só pistas)
+  const own = has(PERSON) || list.includes("account") || list.includes("me");
+  if (list.includes("gdpr") || (list.includes("export") && (own || list.includes("data")))) out.add("export");
+  if (erase && own) out.add("erasure");
   if (has(CONSENT)) out.add("consent");
   return [...out];
 }
@@ -99,7 +109,16 @@ export function isPersonModel(definition: string): boolean {
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter((v): v is Record<string, unknown> => typeof v === "object" && v !== null) : []);
-const isTracker = (host: string) => TRACKER_HOSTS.some((t) => host === t || host.endsWith(`.${t}`));
+const isTrackerHost = (host: string) => TRACKER_HOSTS.some((t) => host === t || host.endsWith(`.${t}`));
+const hostOf = (url: string) => {
+  try {
+    return new URL(url.startsWith("//") ? `https:${url}` : url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+};
+/** Pelo nome do nó (que costuma ser o host) ou pelos endereços da ligação: o nome pode ser só um rótulo ("Google Analytics"). */
+const isTracker = (name: string, urls: string[]) => isTrackerHost(name.toLowerCase()) || urls.some((u) => isTrackerHost(hostOf(u)));
 
 function edgeSignals(edge: GraphEdge, flows: Flows): Signal[] {
   const target = flows.nodes.get(edge.target);
@@ -112,7 +131,7 @@ function edgeSignals(edge: GraphEdge, flows: Flows): Signal[] {
   const technology = target.technology ?? "";
 
   if (target.kind === "external_entity") {
-    const tracker = isTracker(target.name.toLowerCase());
+    const tracker = isTracker(target.name, via);
     if (tracker) out.push(signal("tracker", `sends data to ${target.name}, a user tracking service`));
     const loads = /^(loads|embeds) /.test(edge.label);
     if (loads && !tracker) out.push(signal("page-resource", `the page ${edge.label} from ${target.name}`));

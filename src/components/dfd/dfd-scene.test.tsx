@@ -76,3 +76,18 @@ describe("stepZoom", () => {
     expect(FIT_ZOOM.min).toBeLessThanOrEqual(50);
   });
 });
+
+describe("components with parts inside", () => {
+  const withParts: DfdModel = { ...model([]), nodes: [{ ...node("a", 100), expandable: 3, expanded: false }, node("b", 300)] };
+  const render = (showParts: boolean) => renderToStaticMarkup(createElement(DfdScene, { model: withParts, risk: {}, selected: null, onSelect() {}, showParts }));
+
+  it("shows the +N only where the parts can be opened", () => {
+    expect(render(true)).toContain(">+3<");
+    expect(render(true)).toContain("has 3 parts");
+  });
+
+  it("does not show it in the dashboard summary, where the parts are seen in the full canvas", () => {
+    expect(render(false)).not.toContain("dfd-node-expand");
+    expect(render(false)).not.toContain("parts");
+  });
+});

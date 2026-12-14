@@ -125,22 +125,13 @@ describe("branch rules in the team tab", () => {
 });
 
 describe("request log", () => {
-  const requests= [{ method: "GET", path: "/repos/org/repo/commits", query: { per_page: "1" }, status: 200, why: "Commit count" }];
-  const withLog= () => html({ ...BODY, requests });
-
-  it("is hidden outside development", () => {
-    expect(withLog()).not.toContain("DEVELOPMENT ONLY");
-  });
-
-  it("lists each request with its purpose in development", () => {
+  it("is not shown, not even in development", () => {
     vi.stubEnv("NODE_ENV", "development");
     try {
-      const page= withLog();
+      const page= html({ ...BODY, requests: [{ method: "GET", path: "/repos/org/repo/commits", query: { per_page: "1" }, status: 200, why: "Commit count" }] });
 
-      expect(page).toContain("DEVELOPMENT ONLY");
-      expect(page).toContain("1 request to GitHub, through the RepoPrint backend");
-      expect(page).toContain("GET /repos/org/repo/commits?per_page=1");
-      expect(page).toContain("Commit count");
+      expect(page).not.toContain("DEVELOPMENT ONLY");
+      expect(page).not.toContain("request to GitHub");
     } finally {
       vi.unstubAllEnvs();
     }

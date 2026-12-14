@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import type { ThreatFocus } from "@/stride/components/stride-results";
 import { DfdScene, KIND_LABEL } from "@/components/dfd/dfd-scene";
 import { InstallAppButton } from "@/components/dfd/install-app-button";
 import { Icon } from "@/components/ui/icon";
@@ -18,7 +17,7 @@ import { NodeFindings } from "@/components/dfd/node-findings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { attachLinddunFindingsToDfdModel } from "@/linddun";
+import { attachLinddunFindingsToDfdModel, attachLinddunReviewToDfdModel, linddunReviewFindings } from "@/linddun";
 import type { LinddunReport } from "@/linddun";
 import { attachStrideFindingsToDfdModel } from "@/stride";
 import type { StrideReport } from "@/stride";
@@ -35,42 +34,41 @@ type DfdTabProps = {
   linddunReport?: LinddunReport | null;
   nodeId: string;
   onSelectNode: (id: string) => void;
-  /** `focus`: as ameaças do componente, para a tabela mostrar só essas. */
-  onOpenThreats: (id: string, focus?: ThreatFocus) => void;
   /** Vindo da tabela: a ameaça cujo componente se quer selecionado. */
   targetFinding?: string | null;
   onEdit: () => void;
 };
 
-export function DfdTab({ repository, demoModel, liveDfd, findings, strideReport, linddunReport, nodeId, onSelectNode, onOpenThreats, onEdit, targetFinding }: DfdTabProps) {
+export function DfdTab({ repository, demoModel, liveDfd, findings, strideReport, linddunReport, nodeId, onSelectNode, onEdit, targetFinding }: DfdTabProps) {
   if (isDemoRepository(repository) || !liveDfd) {
-    return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onOpenThreats={onOpenThreats} onEdit={onEdit} />;
+    return <DfdPanel repository={repository} model={demoModel} findings={findings} nodeId={nodeId} onSelectNode={onSelectNode} onEdit={onEdit} />;
   }
-  return <LiveDfdTab repository={repository} liveDfd={liveDfd} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onOpenThreats={onOpenThreats} onEdit={onEdit} targetFinding={targetFinding} />;
+  return <LiveDfdTab repository={repository} liveDfd={liveDfd} findings={findings} strideReport={strideReport} linddunReport={linddunReport} onEdit={onEdit} targetFinding={targetFinding} />;
 }
 
-type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onOpenThreats" | "onEdit" | "targetFinding"> & { liveDfd: RepositoryDfdHook };
+type LiveDfdTabProps = Pick<DfdTabProps, "repository" | "findings" | "strideReport" | "linddunReport" | "onEdit" | "targetFinding"> & { liveDfd: RepositoryDfdHook };
 
-function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onOpenThreats, onEdit, targetFinding }: LiveDfdTabProps) {
+function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport, onEdit, targetFinding }: LiveDfdTabProps) {
   const { dfd, retry, detail, loadDetail, detailAvailable } = liveDfd;
   const [selected, setSelected] = useState<string | null>(null);
-  // null = ainda não mexeu: aberto por defeito fica o "Application" (quando é só ele), para se ver o que tem dentro
-  const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
 
   // Com a análise do código junta-se ao overview; sem ela, o overview é o que há. O que está aberto decide o que se vê.
   const overview = dfd.status === "ready" ? dfd.graph : null;
-  const initiallyOpen = useMemo<ReadonlySet<string>>(() => (overview ? openAtStart(overview) : new Set()), [overview]);
-  const expanded = chosen ?? initiallyOpen;
+  // A prévia é um resumo e não se abre à mão (isso faz-se no canvas completo). Só o "Application", quando é o único componente,
+  // vem aberto, para se ver o que tem dentro em vez de um círculo sozinho.
+  const expanded = useMemo<ReadonlySet<string>>(() => (overview ? openAtStart(overview) : new Set()), [overview]);
   // A prévia é um resumo: sem testes, documentação nem exemplos (num repositório grande são a maior parte das pastas)
   const graph = useMemo(() => (overview ? previewGraph(overview, detail.status === "ready" ? detail.graph : null) : null), [overview, detail]);
-  // Selecionar um componente não muda a prévia; abrir um muda (ver lib/dfd/preview.ts)
   const focused = useMemo(() => (graph ? previewModel(graph, expanded) : null), [graph, expanded]);
   const rawModel = focused?.model ?? null;
   const model = useMemo(() => {
     if (!rawModel) return null;
     const withStride = attachStrideFindingsToDfdModel(rawModel, strideReport, findings.filter((f) => f.framework === "STRIDE"));
-    return attachLinddunFindingsToDfdModel(withStride, linddunReport, findings.filter((f) => f.framework === "LINDDUN"));
+    const withLinddun = attachLinddunFindingsToDfdModel(withStride, linddunReport, findings.filter((f) => f.framework === "LINDDUN"));
+    // as cartas LINDDUN para rever também ficam no componente de onde vêm as pistas
+    return attachLinddunReviewToDfdModel(withLinddun, linddunReport);
   }, [rawModel, findings, strideReport, linddunReport]);
+  const withReview = useMemo(() => [...findings, ...linddunReviewFindings(linddunReport)], [findings, linddunReport]);
 
   if (dfd.status === "loading") return <LoadingPanel title="Inferring the architecture" detail="Reading the configuration…" />;
 
@@ -96,12 +94,6 @@ function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport
     return <LoadingPanel title="Reading the source code" detail={detail.progress ? describeProgress(detail.progress) : "Starting…"} progress={detail.fraction} />;
   }
 
-  const toggle = (id: string) =>
-    setChosen((current) => {
-      const next = new Set(current ?? initiallyOpen);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
   const stats = detail.status === "ready" ? (graph.meta.stats as CodeStats | undefined) : undefined;
 
   // Ao abrir, o primeiro processo: é onde a arquitetura começa a fazer sentido (as entidades externas vêm antes na lista)
@@ -115,12 +107,10 @@ function LiveDfdTab({ repository, liveDfd, findings, strideReport, linddunReport
     <DfdPanel
       repository={repository}
       model={model}
-      findings={findings}
+      findings={withReview}
       nodeId={selected ?? target?.id ?? first?.id ?? ""}
       onSelectNode={setSelected}
-      onOpenThreats={onOpenThreats}
       onEdit={onEdit}
-      onToggleExpand={toggle}
       caption={[missing, overflow].filter(Boolean).join(" ") || undefined}
       detail={{
         available: detailAvailable,
@@ -149,6 +139,7 @@ type PanelProps = Omit<DfdTabProps, "demoModel" | "strideReport" | "linddunRepor
   onEdit?: () => void;
   inferred?: { partial: boolean; files: number; fallback?: string; codeRead?: string };
   detail?: DetailControls;
+  /** Abrir e fechar os componentes com partes. Só a prévia sem canvas completo (a análise instantânea) o usa; no dashboard isso faz-se no canvas. */
   onToggleExpand?: (id: string) => void;
   /** Quanto do diagrama se está a ver, por baixo do aviso. */
   caption?: string;
@@ -210,7 +201,7 @@ function DetailBox({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, onOpenThreats, onEdit, inferred, detail, onToggleExpand, caption }: PanelProps) {
+export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, onEdit, inferred, detail, onToggleExpand, caption }: PanelProps) {
   const risks = risksByNode(model, findings);
   const current = risks.find((risk) => risk.node.id === nodeId) ?? risks[0];
   const summary = Object.fromEntries(risks.map((risk) => [risk.node.id, { severity: risk.severity, count: risk.findings.length }]));
@@ -246,7 +237,7 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
       )}
       <section className="dfd-preview-section" aria-label="Inferred Architecture and Data Flow Diagram">
         <div className="dfd-layout">
-          <DfdScene model={model} risk={summary} selected={node.id} onSelect={onSelectNode} fit={Boolean(inferred)} />
+          <DfdScene model={model} risk={summary} selected={node.id} onSelect={onSelectNode} fit={Boolean(inferred)} showParts={Boolean(onToggleExpand)} />
           <aside className="dfd-node-panel" aria-live="polite" aria-labelledby="dfd-node-title">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -259,18 +250,13 @@ export function DfdPanel({ repository, model, findings, nodeId, onSelectNode, on
                   {node.technology && <Badge variant="outline">{node.technology}</Badge>}
                 </div>
               </div>
-              {(Boolean(node.expandable && onToggleExpand) || nodeFindings.length > 0) && (
+              {node.expandable && onToggleExpand ? (
                 <div className="flex flex-wrap gap-2">
-                  {node.expandable && onToggleExpand ? (
-                    <Button type="button" variant="outline" onClick={() => onToggleExpand(node.id)} aria-expanded={node.expanded}>
-                      {node.expanded ? "Collapse parts" : `Show ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}`}
-                    </Button>
-                  ) : null}
-                  {nodeFindings.length > 0 && (
-                    <Button type="button" onClick={() => onOpenThreats(node.id, { label: node.title, findingIds: nodeFindings.map((f) => f.id) })}>Open in Threat Modeling</Button>
-                  )}
+                  <Button type="button" variant="outline" onClick={() => onToggleExpand(node.id)} aria-expanded={node.expanded}>
+                    {node.expanded ? "Collapse parts" : `Show ${node.expandable} ${node.expandable === 1 ? "part" : "parts"}`}
+                  </Button>
                 </div>
-              )}
+              ) : null}
             </div>
             {(node.evidence || (node.facts && node.facts.length > 0)) && (
               <div className={cn("grid gap-3", node.evidence && node.facts && node.facts.length > 0 && "md:grid-cols-2")}>

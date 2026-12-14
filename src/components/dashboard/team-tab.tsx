@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { HygieneChart } from "@/components/dashboard/hygiene-chart";
 import { Icon } from "@/components/ui/icon";
-import { RequestLog } from "@/components/dev/request-log";
 import type { RepositoryAnalysis } from "@/lib/api/types";
 
 type Tone = "good" | "warn" | "neutral";
@@ -152,7 +151,6 @@ export function TeamTab({ analysis }: { analysis: RepositoryAnalysis }) {
         </div>
       </section>
 
-      {analysis.requests && <RequestLog requests={analysis.requests} via="through the RepoPrint backend" />}
     </section>
   );
 }

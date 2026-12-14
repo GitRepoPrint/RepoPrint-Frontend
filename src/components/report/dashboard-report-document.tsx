@@ -59,7 +59,7 @@ export function DashboardReportDocument({ analysis, branch, stride, linddun, dfd
             <table className="formal-table">
               <tbody>
                 <tr><th>Threat modeling (STRIDE)</th><td>{strideReport ? strideSummary(strideReport) : strideMissing}</td></tr>
-                <tr><th>Privacy (LINDDUN GO / GDPR)</th><td>{linddunReport ? linddunSummary(linddunReport) : linddunMissing}</td></tr>
+                <tr><th>Privacy (LINDDUN GO)</th><td>{linddunReport ? linddunSummary(linddunReport) : linddunMissing}</td></tr>
                 <tr>
                   <th>Architecture (DFD)</th>
                   <td>{dfdSummary(dfd)}</td>

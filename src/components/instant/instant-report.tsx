@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { RequestLog } from "@/components/dev/request-log";
+import { useEffect, useRef, useState } from "react";
+import { AnalysisSection, SectionToggle } from "@/components/threats/analysis-section";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/icon";
 import type { IconName } from "@/components/ui/icon";
 import { useAuth } from "@/lib/auth/auth-provider";
@@ -10,7 +11,7 @@ import { fileBaseName } from "@/lib/download";
 import { printReport } from "@/lib/print";
 import type { InstantReport as Report } from "@/lib/api/types";
 import type { DfdGraph } from "@/lib/dfd/schema";
-import { LinddunResults } from "@/linddun/components/linddun-results";
+import { LinddunThreatTable } from "@/linddun/components/linddun-threat-table";
 import type { UseLinddunResult } from "@/linddun";
 import { StrideResults } from "@/stride/components/stride-results";
 import type { ThreatFocus } from "@/stride/components/stride-results";
@@ -22,6 +23,8 @@ import { InstantDfd } from "./instant-dfd";
 import type { DiagramTarget } from "./instant-dfd";
 import { UnavailableFrameworkCard, UnavailablePanel } from "./unavailable-card";
 
+const plural = (n: number, word: string) => `${n === 1 ? word : `${word}s`}`;
+
 type FrameworkCardProps = {
   label: string;
   icon: IconName;
@@ -30,12 +33,12 @@ type FrameworkCardProps = {
   status: UseLinddunResult["status"];
   summary: { total_findings: number; by_category: Record<string, number> } | null;
   analyzing: string;
-  /** O que o número conta. */
-  unit?: string;
+  /** Uma linha por baixo de "findings": onde estão (STRIDE) ou o que falta rever (LINDDUN). */
+  detail?: string;
 };
 
 /** O resumo de uma análise (STRIDE ou LINDDUN): total, as categorias com mais ameaças e o gráfico por categoria. */
-function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, unit = "Findings" }: FrameworkCardProps) {
+function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, detail }: FrameworkCardProps) {
   if (!summary) {
     if (status !== "loading") return <UnavailableFrameworkCard label={label} icon={icon} iconTone={tone} />;
     return (
@@ -54,24 +57,17 @@ function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, uni
       <div className="report-kpi-label">
         <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span> {label}
       </div>
-      <div className="report-kpi-value">{summary.total_findings} <small>{unit}</small></div>
-      <div className="report-kpi-foot">
-        {Object.entries(summary.by_category)
-          .filter(([, count]) => count > 0)
-          .slice(0, 3)
-          .map(([cat, count]) => (
-            <span key={cat} className="framework-card-tag">
-              <span className="framework-card-sep">·</span>
-              <span>{count} {cat}</span>
-            </span>
-          ))}
+      {/* o número conta as linhas da tabela de cada análise, por isso os dois cartões dizem o mesmo: "findings" */}
+      <div className="framework-card-figure">
+        <span className="framework-card-total">{summary.total_findings}</span>
+        <span className="framework-card-unit">
+          <strong>{plural(summary.total_findings, "finding")}</strong>
+          {detail && <span>{detail}</span>}
+        </span>
       </div>
-
-      <details className="framework-card-more">
-        <summary aria-label={`${label}: show breakdown by category`}>
-          <span className="report-kpi-detail">Breakdown by category</span>
-          <span className="disclosure-pill"><span className="disclosure-icon"><Icon name="chevron" size={16} /></span></span>
-        </summary>
+      {/* o mesmo botão do "Repository details" do cartão da atividade */}
+      <details className="activity-more framework-card-more">
+        <summary aria-label={`${label}: show breakdown by category`}>Breakdown by category</summary>
         <ul className="category-chart-list">
           {Object.entries(summary.by_category).map(([cat, count]) => (
             <li key={cat} className={count === 0 ? "is-empty" : undefined}>
@@ -88,32 +84,64 @@ function FrameworkCard({ label, icon, tone, bar, status, summary, analyzing, uni
   );
 }
 
-/** Caixa de cada análise: um tom acima do painel, para se ver onde acaba uma e começa a outra. */
-const ANALYSIS_BOX = "flex flex-col gap-3 rounded-2xl border border-border bg-[var(--c-surface-2)] p-3 sm:p-5";
-
-/** O título de cada análise, com o ícone e a cor do cartão do topo. */
-function AnalysisTitle({ icon, tone, title, method }: { icon: IconName; tone: "red" | "orange"; title: string; method: string }) {
-  return (
-    <h4 className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-3 font-['Space_Grotesk'] text-xl font-bold text-foreground">
-      <span className={`report-kpi-icon ${tone}`}><Icon name={icon} size={17} /></span>
-      {title}
-      <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-[var(--c-text-2)]">{method}</span>
-    </h4>
-  );
+/**
+ * Os menus dos cartões do topo ("Breakdown by category", "Repository details") fecham com um clique fora ou com Esc.
+ * Guarda também a altura dos cartões fechados (--card-h) e onde está o botão de cada um (--menu-gap): com um aberto,
+ * os outros não esticam e o botão do aberto não sobe.
+ */
+function useCloseCardMenus() {
+  const cards = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = cards.current;
+    if (!container) return;
+    const measure = () => {
+      if (container.querySelector("details[open]")) return;
+      container.style.removeProperty("--card-h");
+      const height = Math.max(0, ...[...container.children].map((card) => (card as HTMLElement).offsetHeight));
+      if (height) container.style.setProperty("--card-h", `${height}px`);
+      // o espaço que empurra o botão para o fundo: ao abrir, fica, para o botão não subir
+      for (const card of container.children) {
+        const menu = card.querySelector<HTMLElement>(":scope > details");
+        const above = menu?.previousElementSibling as HTMLElement | null;
+        if (menu && above) (card as HTMLElement).style.setProperty("--menu-gap", `${menu.offsetTop - (above.offsetTop + above.offsetHeight)}px`);
+      }
+    };
+    const close = (keep?: Node) => {
+      for (const menu of container.querySelectorAll("details[open]")) if (!keep || !menu.contains(keep)) menu.removeAttribute("open");
+    };
+    // antes de um menu abrir (o pointerdown e o keydown vêm antes do clique), com todos fechados, mede-se outra vez
+    const onPointer = (event: PointerEvent) => {
+      close(event.target as Node);
+      measure();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+      measure();
+    };
+    measure();
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    // os cartões mudam quando cada análise acaba, e a largura com a janela
+    const changes = new MutationObserver(measure);
+    changes.observe(container, { childList: true, subtree: true, characterData: true });
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure); // jsdom, nos testes, não tem
+    resize?.observe(container);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      changes.disconnect();
+      resize?.disconnect();
+    };
+  }, []);
+  return cards;
 }
 
-const plural = (n: number, word: string) => `${n === 1 ? word : `${word}s`}`;
-
 /** O cartão do STRIDE conta como a tabela: ameaças (uma por regra) e não cada sítio afetado. */
-function strideCard(report: StrideReport) {
+function strideSummary(report: StrideReport) {
   const groups = groupByRule(report.threats);
-  const places = report.threats.length;
   return {
-    summary: {
-      total_findings: groups.length,
-      by_category: Object.fromEntries(Object.keys(report.summary.by_category).map((c) => [c, groups.filter((g) => g.rule.category === c).length])),
-    },
-    unit: `${plural(groups.length, "threat")} in ${places} ${plural(places, "place")}`,
+    total_findings: groups.length,
+    by_category: Object.fromEntries(Object.keys(report.summary.by_category).map((c) => [c, groups.filter((g) => g.rule.category === c).length])),
   };
 }
 
@@ -137,26 +165,30 @@ export function InstantReport({
   const strideReport = strideResult?.report ?? null;
   const linddunReport = linddunResult?.report ?? null;
   const linddunStatus = linddunResult?.status ?? "idle";
-  const card = strideReport ? strideCard(strideReport) : null;
+  const strideCardSummary = strideReport ? strideSummary(strideReport) : null;
+  // as cartas para rever que a tabela mostra: as que têm pistas no repositório (as outras são só as perguntas do baralho)
+  const linddunToReview = linddunReport?.summary.to_review ?? 0;
 
   // ligação entre o diagrama e a tabela, como nos separadores do dashboard
   const [focus, setFocus] = useState<ThreatFocus | null>(null);
   const [target, setTarget] = useState<DiagramTarget | null>(null);
+  // as secções vêm abertas; quem as fecha pode voltar a abri-las
+  const [open, setOpen] = useState({ diagram: true, stride: true, linddun: true });
+  const openSection = (section: keyof typeof open) => (value: boolean) => setOpen((current) => ({ ...current, [section]: value }));
   const diagramRef = useRef<HTMLElement>(null);
+  const cardsRef = useCloseCardMenus();
   const findingsRef = useRef<HTMLElement>(null);
   const goTo = (element: HTMLElement | null) => element?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  const openThreats = (next: ThreatFocus) => {
-    setFocus(next);
-    goTo(findingsRef.current);
-  };
   const showInDiagram = (findingId: string) => {
     setTarget({ findingId });
+    openSection("diagram")(true);
     goTo(diagramRef.current);
   };
   // Os dois motores analisam o mesmo DFD (loadDfd): carregam e falham juntos
   const status = strideReport || linddunReport ? "ready" : strideResult?.status === "loading" || linddunStatus === "loading" ? "loading" : strideResult?.status === "error" || linddunStatus === "error" ? "error" : "idle";
   const error = strideResult?.error ?? linddunResult?.error;
-  const total = strideReport || linddunReport ? (strideReport?.summary.total_findings ?? 0) + (linddunReport?.summary.total_findings ?? 0) : null;
+  // a mesma conta dos cartões: as ameaças STRIDE agrupadas por regra (não os sítios) mais as ameaças LINDDUN
+  const total = strideReport || linddunReport ? (strideCardSummary?.total_findings ?? 0) + (linddunReport?.summary.total_findings ?? 0) : null;
   const retry = () => {
     strideResult?.refetch();
     linddunResult?.refetch();
@@ -170,7 +202,6 @@ export function InstantReport({
           <div className="report-repo">
             <Icon name="github" size={18} />
             <strong>{report.repository}</strong>
-            <span className="report-mono">SHA <b>N/A</b></span>
             <span className="report-branch"><Icon name="branch" size={14} /> {report.branch}</span>
           </div>
         </div>
@@ -188,54 +219,57 @@ export function InstantReport({
         </div>
       </div>
 
-      <div className="framework-cards">
+      <div ref={cardsRef} className="framework-cards">
         <FrameworkCard
-          label="THREAT MODELING · STRIDE"
+          label="SECURITY THREATS - STRIDE"
           icon="warning"
           tone="red"
           bar="stride"
           status={strideResult?.status ?? "idle"}
-          summary={card?.summary ?? null}
-          unit={card?.unit}
+          summary={strideCardSummary}
+          detail={strideReport ? `in ${strideReport.threats.length} ${plural(strideReport.threats.length, "place")}` : undefined}
           analyzing="Analyzing security threats…"
         />
         <FrameworkCard
-          label="PRIVACY · LINDDUN / GDPR"
+          label="PRIVACY THREATS - LINDDUN"
           icon="lock"
           tone="orange"
           bar="linddun"
           status={linddunStatus}
           summary={linddunReport?.summary ?? null}
+          detail={linddunToReview ? `${linddunToReview} ${plural(linddunToReview, "card")} to review` : undefined}
           analyzing="Analyzing privacy threats…"
         />
 
         <ActivityCard activity={report.activity} />
       </div>
 
-      <section ref={diagramRef} className="report-panel architecture-panel dfd-area">
-        <div className="report-panel-heading">
-          <div>
-            <span className="section-kicker">SEMI-AUTOMATED DFD</span>
+      <Collapsible asChild open={open.diagram} onOpenChange={openSection("diagram")}>
+        <section ref={diagramRef} className="report-panel architecture-panel dfd-area">
+          <div className="report-panel-heading">
             <h3>Architecture preview</h3>
+            <div className="report-panel-heading-end">
+              <SectionToggle open={open.diagram} title="Architecture preview" />
+            </div>
           </div>
-          <span className="schema-preview">DFD · PREVIEW</span>
-        </div>
-        <InstantDfd
-          key={report.repository}
-          repository={report.repository}
-          analysisGraph={analysisGraph}
-          strideReport={strideReport}
-          linddunReport={linddunReport}
-          target={target}
-          onOpenThreats={openThreats}
-        />
-      </section>
+          {/* forceMount: fechado, o diagrama fica escondido mas guarda o zoom e o componente escolhido */}
+          <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+            <InstantDfd
+              key={report.repository}
+              repository={report.repository}
+              analysisGraph={analysisGraph}
+              strideReport={strideReport}
+              linddunReport={linddunReport}
+              target={target}
+            />
+          </CollapsibleContent>
+        </section>
+      </Collapsible>
 
       <section ref={findingsRef} className="report-panel threats-panel findings-area">
         <div className="report-panel-heading">
           <div>
-            <span className="section-kicker">THREATS &amp; PRIVACY BREAKDOWN</span>
-            <h3>Findings</h3>
+            <h3>Findings Breakdown</h3>
           </div>
           <span className="findings-count">
             {total !== null ? `${String(total).padStart(2, "0")} FINDINGS` : "N/A FINDINGS"}
@@ -244,17 +278,21 @@ export function InstantReport({
 
         {status === "ready" ? (
           <div className="flex flex-col gap-6">
+            {/* o âmbito diz-se uma vez aqui, para as duas análises */}
+            <p className="m-0 -mb-2 text-[13px] text-(--c-text-2)">
+              {[strideReport, linddunReport].every((r) => !r || r.scope === "code")
+                ? "Based on the source code and configuration."
+                : "Configuration only: quick analysis based on configuration files, threats that only show in the code are not detected."}
+            </p>
             {strideReport && (
-              <div className={ANALYSIS_BOX}>
-                <AnalysisTitle icon="warning" tone="red" title="Security threats" method="STRIDE" />
-                <StrideResults report={strideReport} focus={focus} onClearFocus={() => setFocus(null)} onShowInDiagram={showInDiagram} />
-              </div>
+              <AnalysisSection icon="warning" tone="red" title="Security threats" method="STRIDE" open={open.stride} onOpenChange={openSection("stride")}>
+                <StrideResults report={strideReport} showScope={false} focus={focus} onClearFocus={() => setFocus(null)} onShowInDiagram={showInDiagram} />
+              </AnalysisSection>
             )}
             {linddunReport && (
-              <div className={ANALYSIS_BOX}>
-                <AnalysisTitle icon="lock" tone="orange" title="Privacy threats" method="LINDDUN GO" />
-                <LinddunResults report={linddunReport} />
-              </div>
+              <AnalysisSection icon="lock" tone="orange" title="Privacy threats" method="LINDDUN" open={open.linddun} onOpenChange={openSection("linddun")}>
+                <LinddunThreatTable report={linddunReport} />
+              </AnalysisSection>
             )}
           </div>
         ) : status === "loading" ? (
@@ -275,8 +313,6 @@ export function InstantReport({
           <UnavailablePanel message="The code of this repository has not been analyzed, so there are no findings to show." />
         )}
       </section>
-
-      <RequestLog requests={report.activity.requests} via="from the browser" />
 
       {!authenticated && (
         <div className="report-cta">
