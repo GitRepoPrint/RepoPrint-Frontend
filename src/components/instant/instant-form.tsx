@@ -36,7 +36,7 @@ export function InstantForm({ loading, onSubmit }: InstantFormProps) {
         </button>
       </form>
       <div className="search-caption">
-        <Icon name="lock" size={12} /> No account needed to preview <span>·</span> Public repositories only
+        No account needed to preview
       </div>
     </>
   );

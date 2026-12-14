@@ -31,6 +31,8 @@ type Props = {
   onShowInDiagram?: (findingId: string) => void;
   focus?: ThreatFocus | null;
   onClearFocus?: () => void;
+  /** Sem isto o âmbito da análise fica fora (a página sem login diz-o uma vez para STRIDE e LINDDUN). */
+  showScope?: boolean;
 };
 
 const PER_PAGE = 10;
@@ -50,7 +52,7 @@ const groupText = (item: Searchable) => item.text;
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 /** Resultado da análise STRIDE: uma linha por vulnerabilidade, com os sítios afetados lá dentro. */
-export function StrideResults({ report, falsePositives = new Map(), onTriage, onUndo, onShowInDiagram, focus, onClearFocus }: Props) {
+export function StrideResults({ report, falsePositives = new Map(), onTriage, onUndo, onShowInDiagram, focus, onClearFocus, showScope = true }: Props) {
   const { names } = report;
   const [severity, setSeverity] = useState(ALL);
   const [category, setCategory] = useState(ALL);
@@ -94,10 +96,11 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
     <div className="flex flex-col gap-3 [--muted-foreground:var(--c-text-2)] [&>.threat-report-pager]:mt-0!">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 min-w-0 flex-1 basis-80 text-[13px] text-muted-foreground">
-          <strong className="text-foreground">{plural(groups.length, "threat")}</strong> in {plural(inFocus.length, "place")}.{" "}
-          {report.scope === "code"
-            ? "Based on the source code and configuration."
-            : "Configuration only: quick analysis based on configuration files, threats that only show in the code are not detected."}
+          <strong className="text-foreground">{plural(groups.length, "threat")}</strong> in {plural(inFocus.length, "place")}.
+          {showScope &&
+            (report.scope === "code"
+              ? " Based on the source code and configuration."
+              : " Configuration only: quick analysis based on configuration files, threats that only show in the code are not detected.")}
         </p>
         {active.length > 0 && <ThreatSearch value={search.query} onChange={search.setQuery} label="Search STRIDE threats" />}
       </div>

@@ -1,18 +1,20 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import flask from "@/lib/dfd/__fixtures__/flask-detail.json";
 import voting from "@/lib/dfd/__fixtures__/voting-detail.json";
 import { toGitAnalysis } from "@/lib/api/git-analysis";
 import type { BackendActivity } from "@/lib/api/git-analysis";
 import type { InstantReport } from "@/lib/api/types";
 import { analyzable } from "@/lib/dfd/analysis-graph";
 import type { DfdGraph } from "@/lib/dfd/schema";
-import { analyzeLinddun, repositoryLinddunFindings } from "@/linddun";
+import { analyzeLinddun, repositoryLinddunFindings, reviewWithHints, reviewWithoutHints } from "@/linddun";
 import { analyzeStride, repositoryStrideFindings } from "@/stride";
 import { groupByRule } from "@/stride/findings";
 import { DashboardReportDocument } from "./dashboard-report-document";
 import { InstantReportDocument } from "./instant-report-document";
 import { reportDfdForDashboard, reportDfdFromGraph, reportDfdFromHook } from "./report-dfd";
+import { LinddunFindings, linddunSummary } from "./report-engines";
 import { ReportPageStyle } from "./report-parts";
 import { ReportTeam } from "./report-team";
 import { cappedNames, PLACES_IN_REPORT, StrideOverview, StrideThreats } from "./report-threats";
@@ -27,6 +29,9 @@ const groups = groupByRule(stride.threats);
 const linddun = analyzeLinddun(analyzable(graph), new Date("2026-11-15T10:30:00Z"));
 const findings = [...repositoryStrideFindings(stride), ...repositoryLinddunFindings(linddun)];
 const dfd = reportDfdFromGraph(graph, { strideReport: stride, linddunReport: linddun, findings });
+// O voting não tem ameaças LINDDUN detetadas (os CDNs são pistas): para a tabela de ameaças usa-se o tutorial do flask
+// (sem analyzable, que tirava a pasta examples/)
+const linddunPrinted = renderToStaticMarkup(<LinddunFindings report={analyzeLinddun(flask as unknown as DfdGraph)} />);
 
 const BODY: BackendActivity = {
   default_branch: "main",
@@ -72,7 +77,7 @@ describe("dashboard report of a real repository", () => {
 
   it("summarizes every analysis", () => {
     expect(printed).toContain(`${groups.length} security threats in ${stride.threats.length} places (STRIDE)`);
-    expect(printed).toContain(`${linddun.threats.length} privacy threat`);
+    expect(printed).toContain(linddunSummary(linddun));
     expect(printed).toContain("2 findings marked as false positive are excluded from this report.");
     expect(printed).toContain("2 threats marked as false positive are not listed.");
     expect(printed).not.toMatch(/<p[^>]*>Not available<\/p>/);
@@ -88,7 +93,8 @@ describe("dashboard report of a real repository", () => {
     expect(printed).toContain(groups[0].rule.mitigation);
     // a correção está em cada ameaça, e não numa secção própria
     expect(printed).not.toContain("Recommended Mitigations");
-    expect(printed).toContain("have no automatic mitigation");
+    expect(linddunPrinted).toContain("has no automatic mitigation");
+    expect(linddunPrinted).toContain("confirm each one before acting on it");
   });
 
   it("names only the first places of a threat and counts the others", () => {
@@ -108,10 +114,6 @@ describe("dashboard report of a real repository", () => {
     expect(out.match(/<tr>/g)).toHaveLength(groups.length + 1);
   });
 
-  it("shows each LINDDUN card once, however many places it has", () => {
-    for (const t of linddun.threats) expect(printed.split(`<strong>[${t.threat_id}] ${t.title}</strong>`)).toHaveLength(2);
-  });
-
   it("puts the repository in the page footer without letting it break out of the CSS", () => {
     expect(printed).toContain('@bottom-left { content: "dockersamples/example-voting-app · ');
     const style = renderToStaticMarkup(<ReportPageStyle repository={'a/b"; } </style><script>x'} date="1 May 2026" />);
@@ -119,9 +121,26 @@ describe("dashboard report of a real repository", () => {
     expect(style.match(/"/g)).toHaveLength(2);
   });
 
-  it("lists the LINDDUN threats and the cards to review", () => {
-    for (const t of linddun.threats) expect(printed).toContain(`[${t.threat_id}] ${t.title}`);
-    if (linddun.review.length) expect(printed).toContain(`LINDDUN GO cards to review (${linddun.review.length})`);
+  it("prints the LINDDUN table of the site: one row per detected threat and per card to review with signals", () => {
+    const report = analyzeLinddun(flask as unknown as DfdGraph);
+    const toReview = reviewWithHints(report);
+    expect(report.threats.length).toBeGreaterThan(0);
+    expect(linddunPrinted.match(/>Detected</g)).toHaveLength(report.threats.length);
+    expect(linddunPrinted.match(/>Needs review</g)?.length ?? 0).toBe(toReview.length);
+    for (const t of report.threats) expect(linddunPrinted).toContain(t.component_name.replace(/&/g, "&amp;"));
+    // as cartas sem pistas ficam numa linha, pelo id, e não na tabela
+    for (const r of reviewWithoutHints(report)) expect(linddunPrinted).not.toContain(`<strong>${r.card.title}</strong>`);
+    expect(linddunSummary(report)).toBe(`${report.threats.length} privacy threats detected (LINDDUN GO), ${toReview.length} card${toReview.length === 1 ? "" : "s"} to review.`);
+  });
+
+  it("lists the LINDDUN cards to review of the repository, with their questions", () => {
+    const toReview = reviewWithHints(linddun);
+    expect(toReview.length).toBeGreaterThan(0);
+    for (const r of toReview) {
+      expect(printed).toContain(`<strong>${r.card.title}</strong>`);
+      expect(printed).toContain(r.card.elicitation_questions[0]);
+    }
+    expect(printed).toContain(`${toReview.length} card${toReview.length === 1 ? "" : "s"} to review.`);
   });
 
   it("draws the inferred DFD and lists its components and flows", () => {
@@ -247,8 +266,9 @@ describe("instant report", () => {
   it("has the same threat sections as the dashboard report", () => {
     expect(printed).toContain("formal-overview");
     expect(printed).toContain("formal-threat");
-    expect(printed).toContain("formal-cards");
-    expect(printed).toContain("formal-questions");
+    // como o STRIDE: um bloco por carta detetada, com o que verificar e a prova
+    expect(linddunPrinted).toContain("formal-linddun");
+    expect(linddunPrinted).toContain("CC BY 4.0");
     expect(printed).toContain("@bottom-left");
     expect(printed).not.toContain("Recommended Mitigations");
     // conta ameaças (uma por regra) e sítios, como o cartão da página
@@ -272,5 +292,10 @@ describe("instant report", () => {
     expect(printed).toContain(stride.threats[0].mitigation);
     expect(printed).toContain("31 commits in the last 90 days");
     expect(printed).toContain("Apache License 2.0");
+  });
+
+  it("does not promise GDPR content it does not have", () => {
+    // as cartas LINDDUN GO não têm artigos do RGPD, por isso o relatório não fala dele
+    expect(printed).not.toContain("GDPR");
   });
 });

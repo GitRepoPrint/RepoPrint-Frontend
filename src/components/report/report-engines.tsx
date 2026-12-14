@@ -1,9 +1,10 @@
 import type { LinddunReport } from "@/linddun/engine/types";
+import { DETECTED_MEANS, reviewWithHints, reviewWithoutHints } from "@/linddun/findings";
 import type { DfdNodeKind } from "@/lib/api/types";
 import type { StrideReport } from "@/stride/engine/types";
 import { groupByRule, STRIDE_LEVELS } from "@/stride/findings";
 import type { ReportDfd } from "./report-dfd";
-import { LinddunQuestions, LinddunSummaryTable } from "./report-linddun";
+import { LinddunAttribution, LinddunReportTable } from "./report-linddun";
 import { StrideThreats } from "./report-threats";
 
 // O que o relatório do dashboard e o da análise sem login dizem das análises: o resumo e as secções STRIDE e LINDDUN.
@@ -37,8 +38,9 @@ export function strideSummary(report: StrideReport) {
   return `${plural(groups.length, "security threat")} in ${plural(report.threats.length, "place")} (STRIDE): ${counts.map((c) => `${c.count} ${c.level}`).join(", ")}.`;
 }
 
+/** Conta como o site: as ameaças detetadas (uma por sítio) e as cartas para rever com pistas no repositório. */
 export const linddunSummary = (report: LinddunReport) =>
-  `${plural(report.threats.length, "privacy threat")} detected (LINDDUN GO), ${plural(report.review.length, "card")} to review.`;
+  `${plural(report.threats.length, "privacy threat")} detected (LINDDUN GO), ${plural(reviewWithHints(report).length, "card")} to review.`;
 
 const scopeText = (scope: "code" | "configuration") =>
   scope === "code"
@@ -64,25 +66,30 @@ export function StrideFindings({ report, dismissed }: { report: StrideReport; di
 }
 
 export function LinddunFindings({ report, dismissed }: { report: LinddunReport; dismissed?: number }) {
+  const toReview = reviewWithHints(report);
+  const questionsOnly = reviewWithoutHints(report);
   return (
     <>
       <p>{scopeText(report.scope)} Catalog {report.catalog_version}.{dismissedText(dismissed)}</p>
-      {report.threats.length > 0 ? (
+      {/* a mesma linha que o site mostra por cima da tabela */}
+      <p>
+        <strong>{plural(report.threats.length, "privacy threat")} detected</strong>, {plural(toReview.length, "card")} to review.
+        {report.threats.length > 0 && <> {DETECTED_MEANS}</>}
+      </p>
+      {report.threats.length + toReview.length > 0 ? (
         <>
-          <LinddunSummaryTable threats={report.threats} />
-          <p>Privacy threats (LINDDUN GO) have no automatic mitigation: review each one, and the cards to review, with whoever is responsible for the personal data.</p>
+          <LinddunReportTable report={report} />
+          <p>LINDDUN GO has no automatic mitigation: review each threat, and answer the questions of each card to review, with whoever is responsible for the personal data.</p>
         </>
-      ) : <p>No privacy threats detected automatically.</p>}
-      {report.review.length > 0 && (
-        <>
-          <h3 className="formal-subheading">LINDDUN GO cards to review ({report.review.length})</h3>
-          <p>The hotspot of these cards exists in the data flow diagram, but only someone who knows the system can tell whether the threat applies.</p>
-          <LinddunQuestions review={report.review} />
-        </>
+      ) : <p>No privacy threats detected automatically and no cards with evidence to review.</p>}
+      {questionsOnly.length > 0 && (
+        <p>{plural(questionsOnly.length, "other card")} {isAre(questionsOnly.length)} only the generic questions of the deck, with no signal in the repository: {questionsOnly.map((r) => r.card.id).join(", ")}.</p>
       )}
       {report.not_applicable.length > 0 && (
         <p>{plural(report.not_applicable.length, "card")} not applicable (their hotspot is not in the data flow diagram): {report.not_applicable.join(", ")}.</p>
       )}
+      <p>The data flow diagram shows where data flows, not whether it is personal: hotspots about personal data are taken as any flow of that kind, so few cards end up not applicable.</p>
+      <LinddunAttribution />
     </>
   );
 }

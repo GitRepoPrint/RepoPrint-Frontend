@@ -8,14 +8,15 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { Finding, Framework, Severity } from "@/lib/api/types";
-import { countBySeverity, SEVERITY_LABEL } from "@/lib/findings";
+import type { Finding, Framework } from "@/lib/api/types";
+import { SEVERITY_LABEL } from "@/lib/findings";
 import { cn } from "@/lib/utils";
+import { isLinddunReview } from "@/linddun/findings";
 
 export const FINDINGS_PER_PAGE = 8;
 
-type SeverityFilter = Severity | "all";
 type FrameworkFilter = Framework | "all";
+const FRAMEWORKS: Framework[] = ["STRIDE", "LINDDUN"];
 
 // estável (fora do componente), como o useThreatSearch pede
 const searchText = (f: Finding) => [f.title, f.category, f.framework, f.file, f.ref].join(" ");
@@ -24,27 +25,27 @@ const filterItem =
   "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 sm:px-3 data-[state=on]:bg-primary/15 data-[state=on]:text-primary";
 const filterGroup = "inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5";
 
-/** Findings de um componente do DFD: filtros por severidade e framework, pesquisa, tabela e páginas. */
+/** O estado de uma finding: a severidade (STRIDE), ou se a carta LINDDUN foi detetada ou é para rever. */
+function Status({ finding }: { finding: Finding }) {
+  if (finding.framework === "LINDDUN") {
+    return isLinddunReview(finding)
+      ? <Badge variant="outline" className="border-dashed">Needs review</Badge>
+      : <Badge variant="medium">Detected</Badge>;
+  }
+  return finding.severity ? <Badge variant={finding.severity}>{SEVERITY_LABEL[finding.severity]}</Badge> : <Badge variant="outline">n/a</Badge>;
+}
+
+/** Findings de um componente do DFD: filtro STRIDE/LINDDUN, pesquisa, tabela e páginas. */
 export function NodeFindings({ findings }: { findings: Finding[] }) {
-  const [severity, setSeverity] = useState<SeverityFilter>("all");
   const [framework, setFramework] = useState<FrameworkFilter>("all");
 
-  const severities = countBySeverity(findings);
-  const frameworks = useMemo(() => [...new Set(findings.map((f) => f.framework))].sort(), [findings]);
-
-  const filtered = useMemo(
-    () =>
-      findings.filter(
-        (f) => (severity === "all" || f.severity === severity) && (framework === "all" || f.framework === framework),
-      ),
-    [findings, severity, framework],
-  );
+  const counts = useMemo(() => new Map(FRAMEWORKS.map((fw) => [fw, findings.filter((f) => f.framework === fw).length])), [findings]);
+  const filtered = useMemo(() => findings.filter((f) => framework === "all" || f.framework === framework), [findings, framework]);
   const search = useThreatSearch(filtered, searchText, FINDINGS_PER_PAGE);
 
   // um ToggleGroup "single" deixa desmarcar tudo; aqui volta sempre a "All"
-  const pickSeverity = (value: string) => { setSeverity((value || "all") as SeverityFilter); search.setPage(1); };
   const pickFramework = (value: string) => { setFramework((value || "all") as FrameworkFilter); search.setPage(1); };
-  const clearFilters = () => { setSeverity("all"); setFramework("all"); search.setQuery(""); };
+  const clearFilters = () => { setFramework("all"); search.setQuery(""); };
 
   return (
     <section className="col-span-full flex min-w-0 flex-col gap-3" aria-labelledby="dfd-node-findings-title">
@@ -55,23 +56,16 @@ export function NodeFindings({ findings }: { findings: Finding[] }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <ToggleGroup type="single" value={severity} onValueChange={pickSeverity} aria-label="Filter by severity" className={filterGroup}>
-          <ToggleGroupItem value="all" className={filterItem}>All</ToggleGroupItem>
-          {severities.map(({ severity: s, count }) => (
-            <ToggleGroupItem key={s} value={s} className={filterItem}>
-              {SEVERITY_LABEL[s]} <span className="font-mono text-[11px] opacity-70">{count}</span>
+        <ToggleGroup type="single" value={framework} onValueChange={pickFramework} aria-label="Filter by framework" className={filterGroup}>
+          <ToggleGroupItem value="all" className={filterItem}>
+            All <span className="font-mono text-[11px] opacity-70">{findings.length}</span>
+          </ToggleGroupItem>
+          {FRAMEWORKS.map((fw) => (
+            <ToggleGroupItem key={fw} value={fw} disabled={counts.get(fw) === 0} className={cn(filterItem, "disabled:cursor-default disabled:opacity-50")}>
+              {fw} <span className="font-mono text-[11px] opacity-70">{counts.get(fw)}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-
-        {frameworks.length > 1 && (
-          <ToggleGroup type="single" value={framework} onValueChange={pickFramework} aria-label="Filter by framework" className={filterGroup}>
-            <ToggleGroupItem value="all" className={filterItem}>All</ToggleGroupItem>
-            {frameworks.map((fw) => (
-              <ToggleGroupItem key={fw} value={fw} className={filterItem}>{fw}</ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        )}
 
         <label className="relative ml-auto w-full min-w-0 sm:w-64">
           <Icon name="search" size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
@@ -96,9 +90,9 @@ export function NodeFindings({ findings }: { findings: Finding[] }) {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[84px] sm:w-[96px]">Severity</TableHead>
+                <TableHead className="w-[84px] sm:w-[96px]">Framework</TableHead>
                 <TableHead>Finding</TableHead>
-                <TableHead className="hidden w-[110px] md:table-cell">Framework</TableHead>
+                <TableHead className="hidden w-[120px] md:table-cell">Status</TableHead>
                 <TableHead className="hidden w-[34%] lg:table-cell">File</TableHead>
               </TableRow>
             </TableHeader>
@@ -106,18 +100,18 @@ export function NodeFindings({ findings }: { findings: Finding[] }) {
               {search.visible.map((f) => (
                 <TableRow key={f.id}>
                   <TableCell className="pr-0 align-top sm:pr-3">
-                    {f.severity ? <Badge variant={f.severity}>{SEVERITY_LABEL[f.severity]}</Badge> : <Badge variant="outline">n/a</Badge>}
+                    <Badge variant="outline">{f.framework}</Badge>
                   </TableCell>
                   <TableCell className="min-w-0 align-top">
                     <div className="font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{f.title}</div>
                     <div className="mt-0.5 text-[13px] text-muted-foreground">
-                      {f.category}
-                      <span className="md:hidden"> · {f.framework}</span>
+                      {f.ref ? `[${f.ref}] ` : ""}{f.category}
                     </div>
+                    <div className="mt-1.5 md:hidden"><Status finding={f} /></div>
                     {f.file && <code data-slot="file" className={cn(fileClass, "mt-1.5 lg:hidden")}>{f.file}</code>}
                   </TableCell>
                   <TableCell className="hidden align-top md:table-cell">
-                    <Badge variant="outline">{f.framework}</Badge>
+                    <Status finding={f} />
                   </TableCell>
                   <TableCell className="hidden align-top lg:table-cell">
                     {f.file && <code data-slot="file" className={fileClass}>{f.file}</code>}

@@ -50,10 +50,11 @@ describe("STRIDE na análise instantânea", () => {
     expect(screen.queryByRole("menuitem", { name: "Mark as False Positive" })).toBeNull();
   });
 
-  it("conta no cartão as ameaças e os sítios, como a tabela", () => {
+  it("conta no cartão as ameaças da tabela (uma por regra) e os sítios", () => {
     render(<InstantReport report={report} strideResult={{ status: "ready", report: stride, graph: null, error: null, refetch: () => undefined }} />);
     const groups = groupByRule(stride.threats).length;
-    const card = screen.getByText("THREAT MODELING · STRIDE", { exact: false }).closest("section")!;
-    expect(card.querySelector(".report-kpi-value")!.textContent).toBe(`${groups} threats in ${stride.threats.length} places`);
+    const card = screen.getByText("SECURITY THREATS - STRIDE", { exact: false }).closest("section")!;
+    expect(card.querySelector(".framework-card-total")!.textContent).toBe(String(groups));
+    expect(card.querySelector(".framework-card-unit")!.textContent).toBe(`${groups === 1 ? "finding" : "findings"}in ${stride.threats.length} places`);
   });
 });

@@ -114,15 +114,6 @@
   margin-top: 15px;
 }
 
-.search-caption svg {
-  color: #9b8ae2;
-}
-
-.search-caption span {
-  margin: 0 5px;
-  color: #494e5a;
-}
-
 .finding-card {
   border-radius: 7px;
   padding: 12px;
@@ -220,8 +211,7 @@
   color: #999dac;
 }
 
-.theme-light .search-icon,
-.theme-light .search-caption svg {
+.theme-light .search-icon {
   color: #7b61c7;
 }
 
@@ -523,12 +513,6 @@
   color: var(--c-text-2);
 }
 
-.request-log .score-table td:first-child,
-.request-log .score-table td:nth-child(2) {
-  font-family: "IBM Plex Mono", monospace;
-  overflow-wrap: anywhere;
-}
-
 .report-panel-heading {
   display: flex;
   justify-content: space-between;
@@ -676,19 +660,9 @@
   gap: 10px;
 }
 
-.report-repo strong,
-.report-mono {
+.report-repo strong {
   font-family: "IBM Plex Mono", monospace;
   font-size: 13px;
-}
-
-.report-mono {
-  color: #9698a7;
-}
-
-.report-mono b {
-  color: #c6bddc;
-  font-weight: 500;
 }
 
 .report-actions {
@@ -755,14 +729,6 @@
   font-size: 13px;
 }
 
-.theme-light .report-mono {
-  color: #6f7381;
-}
-
-.theme-light .report-mono b {
-  color: #42385e;
-}
-
 .theme-light .report-actions .button:disabled {
   background: #f1f1f5;
   color: #797b87;
@@ -823,17 +789,6 @@
   overflow-wrap: anywhere;
 }
 
-.fingerprint-report .report-mono {
-  color: var(--c-text-3);
-  font-family: "IBM Plex Mono", monospace;
-  font-size: var(--fs-sm);
-}
-
-.fingerprint-report .report-mono b {
-  color: var(--c-text);
-  font-weight: var(--fw-bold);
-}
-
 .fingerprint-report .report-branch {
   display: inline-flex;
   align-items: center;
@@ -882,7 +837,8 @@
 
 .fingerprint-report .report-kpi,
 .fingerprint-report .report-panel,
-.team-page .report-kpi {
+.team-page .report-kpi,
+.threats-page .report-panel {
   min-width: 0;
   border: 1px solid var(--c-border);
   border-radius: 12px;
@@ -898,7 +854,8 @@
   padding: 20px;
 }
 
-.fingerprint-report .report-panel {
+.fingerprint-report .report-panel,
+.threats-page .report-panel {
   padding: 22px;
 }
 
@@ -915,13 +872,15 @@
 }
 
 .fingerprint-report .report-kpi-icon.red,
-.team-page .report-kpi-icon.red {
+.team-page .report-kpi-icon.red,
+.threats-page .report-kpi-icon.red {
   background: var(--c-danger-soft);
   color: var(--c-danger);
 }
 
 .fingerprint-report .report-kpi-icon.orange,
-.team-page .report-kpi-icon.orange {
+.team-page .report-kpi-icon.orange,
+.threats-page .report-kpi-icon.orange {
   background: var(--c-warn-soft);
   color: var(--c-warn);
 }
@@ -967,43 +926,12 @@
   font-weight: var(--fw-bold);
 }
 
-.framework-card-tag {
-  display: inline-flex;
-  gap: 8px;
-}
-
 .fingerprint-report .report-kpi-detail,
 .team-page .report-kpi-detail {
   margin: 10px 0 0;
   color: var(--c-text-2);
   font-size: var(--fs-sm);
   line-height: 1.5;
-}
-
-.framework-card-more {
-  margin-top: 14px;
-}
-
-.framework-card-more summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.framework-card-more summary::-webkit-details-marker {
-  display: none;
-}
-
-.framework-card-more summary .report-kpi-detail {
-  flex: 1;
-  margin: 0;
-}
-
-.framework-card-more summary:hover .disclosure-pill {
-  border-color: var(--c-text-2);
 }
 
 .category-chart-list {
@@ -1049,7 +977,8 @@
 }
 
 .category-chart-bar.linddun {
-  background: var(--c-linddun);
+  /* o laranja do ícone e da faixa do cartão LINDDUN */
+  background: var(--c-warn);
 }
 
 .category-chart-count {
@@ -1133,7 +1062,8 @@
   font-weight: var(--fw-bold);
 }
 
-.fingerprint-report .report-panel-heading {
+.fingerprint-report .report-panel-heading,
+.threats-page .report-panel-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -1141,7 +1071,8 @@
   margin-bottom: 16px;
 }
 
-.fingerprint-report .report-panel-heading h3 {
+.fingerprint-report .report-panel-heading h3,
+.threats-page .report-panel-heading h3 {
   margin: 6px 0 0;
   color: var(--c-text);
   font-size: clamp(24px, 3vw, 30px);
@@ -1157,7 +1088,8 @@
 }
 
 .fingerprint-report .findings-count,
-.fingerprint-report .schema-preview {
+.fingerprint-report .schema-preview,
+.threats-page .findings-count {
   color: var(--c-text-2);
   font:
     var(--fw-bold) var(--fs-kicker) "IBM Plex Mono",
@@ -1451,6 +1383,190 @@
   }
 }
 
-.fingerprint-report .request-log {
-  margin-top: 20px;
+
+/* Página sem login: Inter, desenhada para ecrã, nos pesos que são mesmo carregados.
+   O IBM Plex Mono a 700 não vinha da Google Fonts e o browser engrossava-o à força, o que borrava o texto.
+   Os títulos (Space Grotesk), os números grandes dos cartões e o código (monoespaçado) ficam como estavam.
+   A classe repetida dá a especificidade para ganhar às regras de fonte dos componentes, carregadas depois. */
+.hero-content,
+.fingerprint-report {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.hero-content.hero-content :is(p, input, button, span, div, label):not(h1 *),
+.fingerprint-report.fingerprint-report,
+.fingerprint-report.fingerprint-report *:not(h1, h2, h3, code, code *, pre, pre *, kbd, .report-kpi-value, svg, svg *) {
+  font-family: "Inter", "DM Sans", sans-serif;
+}
+
+.fingerprint-report.fingerprint-report .report-heading,
+.fingerprint-report.fingerprint-report .framework-cards {
+  font-feature-settings: "tnum";
+}
+
+/* o texto a seguir ao número grande herdava a Space Grotesk do número */
+.fingerprint-report.fingerprint-report .report-kpi-value small {
+  font-family: "Inter", "DM Sans", sans-serif;
+}
+
+.fingerprint-report .report-repo strong {
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.fingerprint-report .report-heading .report-branch {
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.fingerprint-report .framework-cards .report-kpi-label {
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.fingerprint-report .framework-cards .report-kpi-value small,
+.fingerprint-report .framework-cards .report-kpi-foot {
+  font-weight: 500;
+}
+
+.fingerprint-report .framework-cards .report-kpi-foot strong,
+.fingerprint-report .framework-cards .activity-count {
+  font-weight: 700;
+}
+
+.fingerprint-report .framework-cards .category-chart-label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.fingerprint-report .framework-cards .category-chart-count {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fingerprint-report .framework-cards .category-chart-list li.is-empty .category-chart-label,
+.fingerprint-report .framework-cards .category-chart-list li.is-empty .category-chart-count {
+  font-weight: 400;
+}
+
+/* Secções que se podem recolher (diagrama, STRIDE, LINDDUN): a seta é a mesma dos cartões do topo */
+.fingerprint-report .report-panel-heading-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.fingerprint-report .section-toggle,
+.threats-page .section-toggle {
+  cursor: pointer;
+}
+
+.fingerprint-report .section-toggle:hover,
+.threats-page .section-toggle:hover {
+  border-color: var(--c-text-2);
+}
+
+.fingerprint-report .section-toggle:focus-visible,
+.threats-page .section-toggle:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.fingerprint-report .section-toggle[data-state="open"] .disclosure-icon,
+.threats-page .section-toggle[data-state="open"] .disclosure-icon {
+  transform: rotate(180deg);
+}
+
+.fingerprint-report .report-panel[data-state="closed"] > .report-panel-heading {
+  margin-bottom: 0;
+}
+
+/* sem o kicker, o título do diagrama fica alinhado com o botão de recolher */
+.fingerprint-report .dfd-area > .report-panel-heading {
+  align-items: center;
+}
+
+.fingerprint-report .dfd-area > .report-panel-heading h3 {
+  margin: 0;
+}
+
+/* Os três cartões do topo: a mesma altura, uma faixa com a cor de cada um, e o botão de abrir sempre ao fundo.
+   O que o botão abre fica dentro do cartão e empurra a página para baixo. Os outros cartões guardam a altura que
+   tinham fechados (--card-h, medida em useCloseCardMenus), para não esticarem. */
+.fingerprint-report .framework-cards {
+  align-items: stretch;
+}
+
+.fingerprint-report .framework-cards:has(details[open]) {
+  align-items: start;
+}
+
+.fingerprint-report .framework-cards > * {
+  min-height: var(--card-h, auto);
+}
+
+.fingerprint-report .framework-cards > * {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* os de STRIDE e LINDDUN são report-panel (22px) e o da atividade report-kpi (20px) */
+  padding: 20px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.fingerprint-report .framework-cards > * > details {
+  margin-top: auto;
+}
+
+.fingerprint-report .framework-cards > * > :has(+ details) {
+  margin-bottom: 14px;
+}
+
+.fingerprint-report .framework-cards > * > :has(+ details[open]) {
+  margin-bottom: var(--menu-gap, 14px);
+}
+
+/* STRIDE e LINDDUN: o número grande, e ao lado o que conta e onde */
+.fingerprint-report .framework-card-figure {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.fingerprint-report .framework-card-total {
+  color: var(--c-text);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.fingerprint-report .framework-card-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fingerprint-report .framework-card-unit strong {
+  color: var(--c-text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.fingerprint-report .framework-card-unit span {
+  color: var(--c-text-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
 }

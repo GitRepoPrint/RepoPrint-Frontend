@@ -14,7 +14,6 @@ import type { DfdGraph } from "@/lib/dfd/schema";
 import { attachLinddunFindingsToDfdModel, repositoryLinddunFindings } from "@/linddun";
 import type { LinddunReport } from "@/linddun/engine/types";
 import { attachStrideFindingsToDfdModel, repositoryStrideFindings } from "@/stride";
-import type { ThreatFocus } from "@/stride/components/stride-results";
 import type { StrideReport } from "@/stride/engine/types";
 
 type State =
@@ -31,10 +30,9 @@ type Analysis = {
   strideReport?: StrideReport | null;
   linddunReport?: LinddunReport | null;
   target?: DiagramTarget | null;
-  onOpenThreats?: (focus: ThreatFocus) => void;
 };
 
-function Diagram({ repository, overview, partial, analysisGraph, strideReport, linddunReport, target, onOpenThreats }: { repository: string; overview: DfdGraph; partial: boolean } & Analysis) {
+function Diagram({ repository, overview, partial, analysisGraph, strideReport, linddunReport, target }: { repository: string; overview: DfdGraph; partial: boolean } & Analysis) {
   // o que se escolheu à mão deixa de contar quando a tabela pede outra ameaça
   const [picked, setPicked]= useState<{ id: string; target: DiagramTarget | null } | null>(null);
   const [chosen, setChosen]= useState<ReadonlySet<string> | null>(null);
@@ -69,7 +67,6 @@ function Diagram({ repository, overview, partial, analysisGraph, strideReport, l
       findings={findings}
       nodeId={selected ?? first?.id ?? ""}
       onSelectNode={(id) => setPicked({ id, target: asked })}
-      onOpenThreats={(_, focus) => focus && onOpenThreats?.(focus)}
       onToggleExpand={toggle}
       caption={[missing, overflow].filter(Boolean).join(" ") || undefined}
       inferred={{

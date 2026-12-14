@@ -181,11 +181,6 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
     router.replace(`${pathname}?tab=${next}`, { scroll: false });
   }
 
-  function openNode(next: Tab, id: string) {
-    setNodeId(id);
-    selectTab(next);
-  }
-
   async function saveReason(reason: string) {
     if (!triaged || savingTriage) return;
     setSavingTriage(true);
@@ -347,10 +342,6 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   nodeId={activeNodeId}
                   onSelectNode={setNodeId}
                   targetFinding={diagramTarget}
-                  onOpenThreats={(id, focus) => {
-                    setThreatFocus(focus ?? null);
-                    openNode("threats", id);
-                  }}
                   onEdit={() => router.push(canvasUrl)}
                 />
               )}
