@@ -11,7 +11,7 @@ export function SavedBanner({ saved }: { saved: SavedAnalysis }) {
       <span>
         This is a saved copy from <strong>{formatSavedAt(saved.savedAt)}</strong> (commit <code>{shortCommit(saved.commitSha)}</code>
         {saved.branch ? `, ${saved.branch}` : ""}). It shows the repository as it was and does not change. It is deleted on {formatExpires(saved.expiresAt)}.{" "}
-        <Link href={saved.historyHref}>Back to the history</Link>
+        {saved.historyHref && <Link href={saved.historyHref}>Back to the history</Link>}
       </span>
     </p>
   );

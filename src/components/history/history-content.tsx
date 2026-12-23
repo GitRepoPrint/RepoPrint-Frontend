@@ -75,7 +75,7 @@ export function HistoryContent({ repository, slug, phase, onDelete, onRetry }: H
             Each one is saved automatically when you open the dashboard (at most once per commit per hour) and keeps the diagram and the Git statistics exactly as they were.
           </p>
           <Card className="gap-0 overflow-hidden py-0">
-            <HistoryTable snapshots={snapshots} slug={slug} onDelete={onDelete} />
+            <HistoryTable snapshots={snapshots} base={`/repositories/${slug}/history`} onDelete={onDelete} />
           </Card>
         </section>
       )}

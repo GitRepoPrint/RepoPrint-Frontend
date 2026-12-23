@@ -2,6 +2,10 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { SavedDfd } from "@/lib/api/history";
+import type { Access } from "@/lib/api/teams";
+
+/** Uma análise partilhada por uma equipa: o que este membro pode ver. */
+export type SharedAccess = { repositoryId: string; teams: string[]; permissions: Access; latest: boolean };
 
 /**
  * Uma análise guardada, vista pelas mesmas páginas de todos os dias (o dashboard e o diagrama completo). Quem a mostra põe isto à volta:
@@ -12,8 +16,9 @@ export type SavedAnalysis = {
   id: string;
   /** Onde vive a cópia guardada: /repositories/<repo>/history/<id>. O diagrama completo está em `${base}/dfd`. */
   base: string;
-  /** A lista do histórico deste repositório. */
-  historyHref: string;
+  /** A lista do histórico deste repositório; null se a equipa não a partilha. */
+  historyHref: string | null;
+  shared?: SharedAccess;
   savedAt: string;
   expiresAt: string;
   commitSha: string | null;

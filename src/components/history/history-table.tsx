@@ -60,7 +60,7 @@ function DeleteSnapshot({ snapshot, onDelete }: DeleteProps) {
   );
 }
 
-export function HistoryTable({ snapshots, slug, onDelete }: { snapshots: SnapshotSummary[]; slug: string; onDelete: (snapshot: SnapshotSummary) => Promise<void> }) {
+export function HistoryTable({ snapshots, base, onDelete }: { snapshots: SnapshotSummary[]; base: string; onDelete?: (snapshot: SnapshotSummary) => Promise<void> }) {
   return (
     <Table>
       <TableHeader>
@@ -87,9 +87,9 @@ export function HistoryTable({ snapshots, slug, onDelete }: { snapshots: Snapsho
             <TableCell className="pr-6">
               <div className="flex items-center justify-end gap-1">
                 <Button asChild variant="outline" size="sm">
-                  <Link href={`/repositories/${slug}/history/${snapshot.id}`}>Open</Link>
+                  <Link href={`${base}/${snapshot.id}`}>Open</Link>
                 </Button>
-                <DeleteSnapshot snapshot={snapshot} onDelete={onDelete} />
+                {onDelete && <DeleteSnapshot snapshot={snapshot} onDelete={onDelete} />}
               </div>
             </TableCell>
           </TableRow>

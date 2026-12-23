@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((data) => {
         if (!active) return;
         const { pathname }= window.location;
-        if (data.expired && (pathname.startsWith("/repositories") || pathname.startsWith("/account"))) {
+        if (data.expired && ["/repositories", "/account", "/shared"].some((area) => pathname.startsWith(area))) {
           window.location.assign(`/login?error=expired&next=${encodeURIComponent(pathname)}`);
           return;
         }
