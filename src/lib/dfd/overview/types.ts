@@ -4,12 +4,6 @@ export interface RepoFile {
   text: string;
 }
 
-/** Onde, num ficheiro, se viu algo (para a proveniência). */
-export interface Spot {
-  file: string;
-  line: number;
-}
-
 export const dirname = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ".");
 export const basename = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 

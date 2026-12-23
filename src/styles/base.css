@@ -299,55 +299,6 @@ details[open] > summary .disclosure-icon {
   transform: rotate(180deg);
 }
 
-.effort {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-
-.effort-level {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--c-text);
-  font-weight: var(--fw-bold);
-}
-
-.effort-level i {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 14px;
-}
-
-.effort-level i b {
-  display: block;
-  width: 4px;
-  border-radius: 1px;
-  background: var(--c-border-strong);
-}
-
-.effort-level i b:nth-child(1) {
-  height: 6px;
-}
-
-.effort-level i b:nth-child(2) {
-  height: 10px;
-}
-
-.effort-level i b:nth-child(3) {
-  height: 14px;
-}
-
-.effort-level i b.on {
-  background: var(--c-info);
-}
-
-.effort-estimate {
-  color: var(--c-text-2);
-}
-
 .app-shell .threat-report-view {
   display: flex;
   flex-direction: column;

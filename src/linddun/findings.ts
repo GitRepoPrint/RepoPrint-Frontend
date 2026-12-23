@@ -1,8 +1,8 @@
+import { threatKey } from "@/lib/api/false-positives";
 import type { Finding } from "@/lib/api/types";
 import type { LinddunEvidence, LinddunReport, LinddunReview, LinddunThreat } from "./engine/types";
 
-/** Identifica a mesma ameaça de uma análise para a outra: a carta e o sítio. */
-export const threatKey = (t: Pick<LinddunThreat, "threat_id" | "component_id">) => `${t.threat_id}|${t.component_id}`;
+export { threatKey };
 const ID_PREFIX = "linddun-";
 export const findingId = (t: LinddunThreat) => `${ID_PREFIX}${threatKey(t)}`;
 
