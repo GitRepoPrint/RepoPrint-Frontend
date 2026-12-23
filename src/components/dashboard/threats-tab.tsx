@@ -31,6 +31,16 @@ export type ThreatsTabProps = {
   onShowInDiagram?: (findingId: string) => void;
 };
 
+function AffectedCell({ file, component }: { file?: string; component?: string }) {
+  return (
+    <td>
+      {file ? <code>{file}</code> : null}
+      {file && component ? " " : null}
+      {component && <span className="threat-report-context">{file ? `(${component})` : component}</span>}
+    </td>
+  );
+}
+
 export function ThreatsTab({
   analysis,
   strideReport,
@@ -154,15 +164,7 @@ export function ThreatsTab({
                               </div>
                             )}
                           </td>
-                          <td>
-                            {finding.file ? <code>{finding.file}</code> : null}
-                            {finding.file && finding.component ? " " : null}
-                            {finding.component && (
-                              <span className="threat-report-context">
-                                {finding.file ? `(${finding.component})` : finding.component}
-                              </span>
-                            )}
-                          </td>
+                          <AffectedCell file={finding.file} component={finding.component} />
                           <td className="threat-report-severity-cell">
                             <span className={`threat-report-severity ${finding.severityClass}`}>
                               {finding.severity}
@@ -242,15 +244,7 @@ export function ThreatsTab({
                                 </div>
                               )}
                             </td>
-                            <td>
-                              {finding.file ? <code>{finding.file}</code> : null}
-                              {finding.file && finding.component ? " " : null}
-                              {finding.component && (
-                                <span className="threat-report-context">
-                                  {finding.file ? `(${finding.component})` : finding.component}
-                                </span>
-                              )}
-                            </td>
+                            <AffectedCell file={finding.file} component={finding.component} />
                             <td>
                               <span className="threat-report-hotspot-badge">{finding.hotspot}</span>
                             </td>

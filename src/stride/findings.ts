@@ -1,8 +1,8 @@
+import { threatKey } from "@/lib/api/false-positives";
 import type { Finding, Severity } from "@/lib/api/types";
 import type { FindingType, Grade, Level, StrideEvidence, StrideReport, StrideThreat } from "./engine/types";
 
-/** Identifica a mesma ameaça de uma análise para a outra: a regra e o sítio. */
-export const threatKey = (t: Pick<StrideThreat, "threat_id" | "component_id">) => `${t.threat_id}|${t.component_id}`;
+export { threatKey };
 const ID_PREFIX = "stride-";
 export const findingId = (t: StrideThreat) => `${ID_PREFIX}${threatKey(t)}`;
 

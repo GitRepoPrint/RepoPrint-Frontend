@@ -1,21 +1,8 @@
-import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { backendFetch } from "@/lib/auth/backend";
-import { authConfig } from "@/lib/auth/oidc";
-import { activeSession } from "@/lib/auth/session";
-import { rememberReturn, returnPathOnStart } from "@/lib/github-return";
+import { startOnGithub } from "@/lib/auth/github-start";
 
 export const dynamic= "force-dynamic";
 
-export async function GET(request: NextRequest) {
-  const { appUrl }= authConfig();
-  const page= returnPathOnStart(request);
-  const session= await activeSession();
-  if (session.status !== "active") return NextResponse.redirect(new URL(`/login?next=${page}`, appUrl));
-
-  const response= await backendFetch("/github/app/install", session.accessToken).catch(() => null);
-  if (!response?.ok) return NextResponse.redirect(new URL(`${page}?github_app=unavailable`, appUrl));
-
-  const { url }= (await response.json()) as { url: string };
-  return rememberReturn(request, NextResponse.redirect(url));
+export function GET(request: NextRequest) {
+  return startOnGithub(request, "/github/app/install", "github_app");
 }
