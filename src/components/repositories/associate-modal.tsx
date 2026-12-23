@@ -30,7 +30,7 @@ export function AssociateModal({ onClose, onAssociate }: AssociateModalProps) {
           <span className="modal-icon"><Icon name="plus" size={23} /></span>
           <span className="section-kicker">EXPAND YOUR WORKSPACE</span>
           <DialogTitle>Associate a repository.</DialogTitle>
-          <DialogDescription>Add a GitHub repository to keep it alongside your other projects. To add a private one, connect GitHub from the profile menu first.</DialogDescription>
+          <DialogDescription>Add a GitHub repository to keep it alongside your other projects. To add a private one, connect GitHub in Account, under GitHub access, first.</DialogDescription>
           <label htmlFor="new-repo-url">REPOSITORY URL</label>
           <div className="associate-input">
             <Icon name="github" size={19} />

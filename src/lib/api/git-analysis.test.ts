@@ -328,7 +328,7 @@ describe("fetchGitAnalysis", () => {
       status: "failed",
       failure: {
         title: "GitHub connection needs attention",
-        message: "Your GitHub connection is no longer valid. Connect GitHub again from the profile menu.",
+        message: "Your GitHub connection is no longer valid. Connect GitHub again in Account, under GitHub access.",
         retryable: false,
       },
     });

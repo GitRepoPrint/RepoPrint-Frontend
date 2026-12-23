@@ -100,7 +100,7 @@ describe("associateRepository", () => {
     await expect(associateRepository("o/r", answer(409, { detail: "Este repositório já está associado" })))
       .rejects.toThrow("This repository is already associated.");
     await expect(associateRepository("o/r", answer(409, { detail: "A ligação ao GitHub deixou de ser válida. Liga a conta outra vez." })))
-      .rejects.toThrow("Your GitHub connection is no longer valid. Connect GitHub again from the profile menu.");
+      .rejects.toThrow("Your GitHub connection is no longer valid. Connect GitHub again in Account, under GitHub access.");
   });
 
   it("copes with an error body that is not JSON", async () => {
