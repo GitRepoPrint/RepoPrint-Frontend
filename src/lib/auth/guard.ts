@@ -4,7 +4,7 @@ import { authConfig } from "./oidc";
 import { allow } from "./rate-limit";
 
 export function clientIp(request: NextRequest): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  return request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
 }
 
 export function guard(request: NextRequest, bucket: string, limit: number, windowMs: number): NextResponse | null {
