@@ -93,6 +93,11 @@ describe("toGitAnalysis", () => {
     expect(executiveSummary).toBeNull();
   });
 
+  it("shows the test coverage the backend got, zero included", () => {
+    for (const coverage of [98.1, 0]) expect(toGitAnalysis("org/repo", { ...BODY, coverage }).hygiene.quality.coverage).toBe(coverage);
+    expect(isBackendActivity({ ...BODY, coverage: null })).toBe(true);
+  });
+
   it("marks the contributors as a minimum when the window is incomplete", () => {
     const analysis= toGitAnalysis("org/repo", {
       ...BODY,
@@ -295,6 +300,8 @@ describe("isBackendActivity", () => {
     ["branches without a total", { ...BODY, branches: { ...BODY.branches, total: "3" } }],
     ["a punch card with the wrong size", { ...BODY, punch_card: [[1, 2]] }],
     ["weeks that are not counts", { ...BODY, weekly_commits: [1, "x"] }],
+    ["a coverage above 100", { ...BODY, coverage: 140 }],
+    ["a coverage that is not a number", { ...BODY, coverage: "98.1" }],
     ["a CI block without provider", { ...BODY, ci: { conclusion: "success", passing: true, ran_at: null } }],
     ["pull requests without hours", { ...BODY, recent_prs: [{ number: 1 }] }],
   ])("rejects %s", (_name, value) => {

@@ -25,6 +25,7 @@ export type BackendActivity= {
   license?: { spdx_id: string | null; name: string | null } | null;
   branches?: { names: string[]; total: number; protected: string[]; default_protected: boolean } | null;
   ci?: { provider: string; conclusion: string | null; passing: boolean | null; ran_at: string | null } | null;
+  coverage?: number | null;
   weekly_commits?: number[] | null;
   punch_card?: number[][] | null;
   recent_prs?: { number: number; hours: number }[];
@@ -129,6 +130,7 @@ export function isBackendActivity(value: unknown): value is BackendActivity {
     (value.license == null || isLicense(value.license)) &&
     (value.branches == null || isBranches(value.branches)) &&
     (value.ci == null || isCi(value.ci)) &&
+    (value.coverage == null || (isCount(value.coverage) && value.coverage <= 100)) &&
     (value.weekly_commits == null || isWeekly(value.weekly_commits)) &&
     (value.punch_card == null || isPunchCard(value.punch_card)) &&
     (value.recent_prs === undefined || isRecentPrs(value.recent_prs)) &&
@@ -240,7 +242,7 @@ export function toGitAnalysis(repository: string, body: BackendActivity): Reposi
         total: branches ? branches.total : null,
       },
       quality: {
-        coverage: null,
+        coverage: body.coverage ?? null,
         ci: body.ci ? { provider: body.ci.provider, passing: body.ci.passing, lastRun: body.ci.ran_at ?? "" } : null,
       },
       license: {
