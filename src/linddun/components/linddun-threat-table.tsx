@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catalog } from "@/linddun/engine/engine";
 import { LINDDUN_CATEGORIES } from "@/linddun/engine/types";
 import type { LinddunEvidence, LinddunReport, LinddunReview, LinddunThreat } from "@/linddun/engine/types";
+import { MarkAuthor } from "@/components/threats/mark-author";
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { DETECTED_MEANS, evidenceText, reviewWithHints, threatKey } from "@/linddun/findings";
 import { cn } from "@/lib/utils";
@@ -275,7 +276,8 @@ export function LinddunThreatTable({ report, falsePositives = new Map(), onTriag
                 <li key={threatKey(t)}>
                   [{t.threat_id}] {t.title}: {t.component_name}
                   {mark.reason && <span className="threat-report-context"> {mark.reason}</span>}{" "}
-                  {onUndo && <button type="button" className="threat-report-action" onClick={() => onUndo(mark)}>Undo</button>}
+                  <MarkAuthor mark={mark} />{" "}
+                  {onUndo && mark.can_undo !== false && <button type="button" className="threat-report-action" onClick={() => onUndo(mark)}>Undo</button>}
                 </li>
               );
             })}

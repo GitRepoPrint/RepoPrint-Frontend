@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { catalog } from "@/stride/engine/engine";
 import { STRIDE_CATEGORIES } from "@/stride/engine/types";
 import type { StrideReport, StrideThreat } from "@/stride/engine/types";
+import { MarkAuthor } from "@/components/threats/mark-author";
 import type { StrideFalsePositive } from "@/stride/false-positives/api";
 import { evidenceText, findingId, groupByRule, placeOf, STRIDE_LEVELS, threatKey } from "@/stride/findings";
 import type { StrideGroup } from "@/stride/findings";
@@ -180,7 +181,8 @@ export function StrideResults({ report, falsePositives = new Map(), onTriage, on
                 <li key={threatKey(t)}>
                   [{t.threat_id}] {t.title}: {placeOf(t, names).name}
                   {mark.reason && <span className="threat-report-context"> {mark.reason}</span>}{" "}
-                  {onUndo && <button type="button" className="threat-report-action" onClick={() => onUndo(mark)}>Undo</button>}
+                  <MarkAuthor mark={mark} />{" "}
+                  {onUndo && mark.can_undo !== false && <button type="button" className="threat-report-action" onClick={() => onUndo(mark)}>Undo</button>}
                 </li>
               );
             })}
