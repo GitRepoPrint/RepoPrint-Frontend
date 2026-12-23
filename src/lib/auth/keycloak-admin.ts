@@ -38,19 +38,26 @@ async function adminToken(fetcher: Fetcher): Promise<string | null> {
   }
 }
 
-async function postUser(user: NewUser, token: string, fetcher: Fetcher): Promise<Response> {
+async function adminRequest(method: string, path: string, body: unknown, fetcher: Fetcher): Promise<Response | null> {
   const { adminUrl }= authConfig();
-  return fetcher(`${adminUrl}/users`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({
-      username: user.username,
-      email: user.email,
-      enabled: true,
-      credentials: [{ type: "password", value: user.password, temporary: false }],
-    }),
-    cache: "no-store",
-  });
+  const send= (token: string) =>
+    fetcher(`${adminUrl}${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    });
+  try {
+    let token= await adminToken(fetcher);
+    if (!token) return null;
+    const response= await send(token);
+    if (response.status !== 401) return response;
+    resetAdminToken();
+    token= await adminToken(fetcher);
+    return token ? await send(token) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function mapFailure(response: Response): Promise<CreateUserError> {
@@ -63,19 +70,35 @@ async function mapFailure(response: Response): Promise<CreateUserError> {
 }
 
 export async function createUser(user: NewUser, fetcher: Fetcher= fetch): Promise<CreateUserResult> {
-  try {
-    let token= await adminToken(fetcher);
-    if (!token) return { ok: false, error: "unavailable" };
-    let response= await postUser(user, token, fetcher);
-    if (response.status === 401) {
-      resetAdminToken();
-      token= await adminToken(fetcher);
-      if (!token) return { ok: false, error: "unavailable" };
-      response= await postUser(user, token, fetcher);
-    }
-    if (response.status === 201) return { ok: true };
-    return { ok: false, error: await mapFailure(response) };
-  } catch {
-    return { ok: false, error: "unavailable" };
-  }
+  const response= await adminRequest("POST", "/users", {
+    username: user.username,
+    email: user.email,
+    enabled: true,
+    credentials: [{ type: "password", value: user.password, temporary: false }],
+  }, fetcher);
+  if (response?.status === 201) return { ok: true };
+  return { ok: false, error: response ? await mapFailure(response) : "unavailable" };
+}
+
+const userPath= (sub: string) => `/users/${encodeURIComponent(sub)}`;
+
+export async function hasPassword(sub: string, fetcher: Fetcher= fetch): Promise<boolean | null> {
+  const response= await adminRequest("GET", `${userPath(sub)}/credentials`, undefined, fetcher);
+  if (!response?.ok) return null;
+  const credentials= (await response.json()) as { type: string }[];
+  return credentials.some((credential) => credential.type === "password");
+}
+
+export type ResetPasswordResult= "changed" | "password_policy" | "unavailable";
+
+export async function resetPassword(sub: string, password: string, fetcher: Fetcher= fetch): Promise<ResetPasswordResult> {
+  const body= { type: "password", value: password, temporary: false };
+  const response= await adminRequest("PUT", `${userPath(sub)}/reset-password`, body, fetcher);
+  if (response?.ok) return "changed";
+  return response && (await mapFailure(response)) === "password_policy" ? "password_policy" : "unavailable";
+}
+
+export async function endAllSessions(sub: string, fetcher: Fetcher= fetch): Promise<boolean> {
+  const response= await adminRequest("POST", `${userPath(sub)}/logout`, undefined, fetcher);
+  return Boolean(response?.ok);
 }

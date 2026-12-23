@@ -77,7 +77,7 @@ const ASSOCIATE_MESSAGES: Record<number, string> = {
 export function associateErrorMessage(status: number, detail?: string): string {
   if (status === 409) {
     return /github/i.test(detail ?? "")
-      ? "Your GitHub connection is no longer valid. Connect GitHub again from the profile menu."
+      ? "Your GitHub connection is no longer valid. Connect GitHub again in Account, under GitHub access."
       : "This repository is already associated.";
   }
   return ASSOCIATE_MESSAGES[status] ?? GITHUB_DOWN;

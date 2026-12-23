@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import AppShell from "@/components/app-shell";
+import { ColorVisionFilter } from "@/components/color-vision-filter";
 import Footer from "@/components/layout/footer";
 import Navbar from "@/components/layout/navbar";
 import { ThemeProvider } from "@/components/theme";
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="en" suppressHydrationWarning>
       <body>
         <ThemeProvider>
+          <ColorVisionFilter />
           <AuthProvider>
             <ToastProvider>
               <AppShell navbar={<Navbar />} footer={<Footer />}>

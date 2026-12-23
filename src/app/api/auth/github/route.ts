@@ -19,7 +19,7 @@ export function GET(request: NextRequest) {
   const next= resolveNextPath(params.get("next"), appUrl);
   const { verifier, challenge, state }= newPkce();
 
-  const response= NextResponse.redirect(githubAuthorizeUrl({ challenge, state }));
+  const response= NextResponse.redirect(githubAuthorizeUrl({ challenge, state, again: params.get("again") === "1" }));
   response.cookies.set(OAUTH_COOKIE, base64url(JSON.stringify({ verifier, state, next, intent })), {
     ...COOKIE_OPTIONS,
     path: "/api/auth",

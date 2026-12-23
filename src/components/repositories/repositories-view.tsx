@@ -16,6 +16,7 @@ import { NEEDS_APP_TIP, needsApp } from "@/lib/analysis-progress";
 import { errorMessage } from "@/lib/api/errors";
 import { associateRepository, formatAdded, parseGithubRepository, repoSlug } from "@/lib/api/repositories";
 import type { SavedRepository } from "@/lib/api/types";
+import { githubResultMessage } from "@/lib/github-messages";
 
 function RepositoryRow({ item, onOpen }: { item: SavedRepository; onOpen: (item: SavedRepository) => void }) {
   const [hovered, setHovered] = useState(false);
@@ -56,23 +57,6 @@ function RepositoryRow({ item, onOpen }: { item: SavedRepository; onOpen: (item:
   );
 }
 
-const GITHUB_MESSAGES: Record<string, string> = {
-  connected: "GitHub connected. You can now add your private repositories.",
-  denied: "GitHub access was not granted. Your account is not connected.",
-  taken: "That GitHub account is already connected to another RepoPrint account.",
-  unavailable: "The GitHub connection is not set up on this server yet.",
-  error: "Could not connect GitHub. Please try again.",
-};
-
-const GITHUB_APP_MESSAGES: Record<string, string> = {
-  installed: "RepoPrint app installed. Code analysis can now read the private repositories it covers.",
-  denied: "The RepoPrint app was not installed.",
-  requested: "Installation requested. An owner of the organization has to approve it.",
-  forbidden: "That installation does not belong to your GitHub account.",
-  unavailable: "The RepoPrint app is not set up on this server yet.",
-  error: "Could not install the RepoPrint app. Please try again.",
-};
-
 function StatePanel({ title, message, role, children }: { title: string; message: string; role?: "status" | "alert"; children?: ReactNode }) {
   return (
     <div className="repo-empty" role={role}>
@@ -92,7 +76,7 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
   const closeModal= useCallback(() => setModalOpen(false), []);
 
   useEffect(() => {
-    const message= (githubStatus ? GITHUB_MESSAGES[githubStatus] : undefined) ?? (githubAppStatus ? GITHUB_APP_MESSAGES[githubAppStatus] : undefined);
+    const message= githubResultMessage(githubStatus, githubAppStatus);
     if (!message) return;
     notify(message);
     window.history.replaceState(null, "", "/repositories");
@@ -150,7 +134,7 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
 
         {state.status === "ready" && repositories.length === 0 && (
           <div className="repository-list">
-            <StatePanel title="No repositories yet" message="Associate a GitHub repository to open its dashboard. Private ones need your GitHub account connected from the profile menu.">
+            <StatePanel title="No repositories yet" message="Associate a GitHub repository to open its dashboard. Private ones need your GitHub account connected in Account, under GitHub access.">
               <button type="button" className="button button-primary" onClick={() => setModalOpen(true)}>
                 <Icon name="plus" size={17} /> Associate repository
               </button>

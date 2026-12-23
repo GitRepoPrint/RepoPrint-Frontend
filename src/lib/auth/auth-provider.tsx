@@ -1,14 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-export type AuthUser= { email: string; name: string | null; role: string | null; githubLogin: string | null };
+export type AuthUser= { email: string; name: string | null; username: string | null; role: string | null; githubLogin: string | null; photo: string | null };
 
 type AuthContextValue= {
   user: AuthUser | null;
   authenticated: boolean;
   ready: boolean;
+  updateUser: (changes: Partial<AuthUser>) => void;
 };
 
 type SessionResponse= { authenticated: boolean; expired: boolean; user?: AuthUser | null };
@@ -29,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((data) => {
         if (!active) return;
         const { pathname }= window.location;
-        if (data.expired && pathname.startsWith("/repositories")) {
+        if (data.expired && (pathname.startsWith("/repositories") || pathname.startsWith("/account"))) {
           window.location.assign(`/login?error=expired&next=${encodeURIComponent(pathname)}`);
           return;
         }
@@ -43,7 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  const updateUser= useCallback((changes: Partial<AuthUser>) => {
+    setState((current) => (current.user ? { ...current, user: { ...current.user, ...changes } } : current));
+  }, []);
+  const value= useMemo(() => ({ ...state, updateUser }), [state, updateUser]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useOptionalAuth() {
