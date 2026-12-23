@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
+import { listTeams } from "@/lib/api/teams";
 
 const ERRORS: Record<number, string> = {
   401: "Your session expired. Sign in again to delete your account.",
@@ -12,6 +14,14 @@ const ERRORS: Record<number, string> = {
 export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
   const [submitting, setSubmitting]= useState(false);
   const [error, setError]= useState<string>();
+
+  const [teams, setTeams]= useState<string[]>([]);
+
+  useEffect(() => {
+    let active= true;
+    listTeams().then(({ owned }) => { if (active) setTeams(owned.map(({ name }) => name)); }, () => undefined);
+    return () => { active= false; };
+  }, []);
 
   function close() {
     if (!submitting) onClose();
@@ -43,6 +53,12 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
         <DialogDescription>
           This permanently deletes your RepoPrint login, your repositories, analyses and false-positive feedback. Download your data first if you want a copy. This cannot be undone.
         </DialogDescription>
+        {teams.length > 0 && (
+          <p>
+            You own {teams.join(", ")}. Deleting your account also deletes {teams.length === 1 ? "this team" : "these teams"} and members lose access.
+            To keep {teams.length === 1 ? "it" : "them"}, <Link href="/account/teams">make a member the owner</Link> first.
+          </p>
+        )}
         {error && <p role="alert" className="modal-error">{error}</p>}
         <div className="associate-actions">
           <button type="button" className="button button-outline" onClick={close} disabled={submitting}>Cancel</button>

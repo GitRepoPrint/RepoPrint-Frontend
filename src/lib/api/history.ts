@@ -105,7 +105,7 @@ function toSummary(value: unknown): SnapshotSummary | null | "skip" {
   return { id: value.id, schemaVersion: value.schema_version, createdAt: value.created_at, expiresAt: value.expires_at, commitSha: value.commit_sha, branch: value.branch, parts };
 }
 
-function toSummaries(body: unknown): SnapshotSummary[] | null {
+export function toSummaries(body: unknown): SnapshotSummary[] | null {
   if (!Array.isArray(body)) return null;
   const result: SnapshotSummary[]= [];
   for (const item of body) {
@@ -122,7 +122,7 @@ function toSavedDfd(value: unknown): SavedDfd | null {
   return { overview: value.overview, detail: (value.detail as DfdGraph | null | undefined) ?? null, partial: value.partial };
 }
 
-function toDetail(body: unknown): SnapshotDetail | null {
+export function toDetail(body: unknown): SnapshotDetail | null {
   const summary= toSummary(body);
   if (summary === null || summary === "skip" || !isRecord(body) || !isRecord(body.payload)) return null;
   const { dfd, git }= body.payload;

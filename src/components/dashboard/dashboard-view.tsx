@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { AnalysisRecorder } from "@/components/history/analysis-recorder";
 import { SavedBanner } from "@/components/history/saved-banner";
+import { SharedBanner } from "@/components/shared/shared-banner";
 import { DashboardReportDocument } from "@/components/report/dashboard-report-document";
 import { reportDfdForDashboard } from "@/components/report/report-dfd";
 import { Icon } from "@/components/ui/icon";
@@ -18,6 +19,7 @@ import { useLinddunFalsePositives } from "@/linddun/false-positives/use-linddun-
 import type { LinddunFalsePositive } from "@/linddun/false-positives/api";
 import { repoSlug } from "@/lib/api/repositories";
 import { forgetDfd } from "@/lib/dfd/analysis-graph";
+import { combineGraphs } from "@/lib/dfd/combine";
 import { scopeOf, scopeSuffix, submodulesOf } from "@/lib/dfd/scope";
 import type { SubmoduleInfo } from "@/lib/dfd/scope";
 import { risksByNode } from "@/lib/findings";
@@ -32,6 +34,7 @@ import { useStrideFalsePositives } from "@/stride/false-positives/use-stride-fal
 import type { StrideFalsePositive } from "@/stride/false-positives/api";
 import { DashboardHeader } from "./dashboard-header";
 import { DfdTab } from "./dfd-tab";
+import { LockedPanel } from "./locked-panel";
 import { FalsePositiveModal } from "@/components/threats/false-positive-modal";
 import { NotAvailableCard } from "./not-available-card";
 import { TeamTab } from "./team-tab";
@@ -61,20 +64,28 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
 
   const rawTab = searchParams.get("tab");
   const isDemo = analysis.source === "demo";
-  const tab: Tab = isTab(rawTab) ? rawTab : "threats";
+  const shared = saved?.shared;
+  const locked: Record<Tab, boolean> = { threats: shared?.permissions.threats === false, dfd: shared?.permissions.threats === false, team: shared?.permissions.git_stats === false };
+  const anyLocked = locked.threats || locked.team;
+  const tab: Tab = isTab(rawTab) ? rawTab : locked.threats ? "team" : "threats";
+  const savedGraph = useMemo(() => {
+    if (!saved?.dfd) return undefined;
+    return saved.dfd.detail ? combineGraphs(saved.dfd.overview, saved.dfd.detail) : saved.dfd.overview;
+  }, [saved]);
+  const analyzed = isDemo || locked.threats || (saved && !savedGraph) ? "" : analysis.repository;
 
   const [branch, setBranch] = useState(analysis.defaultBranch);
   const [submodules, setSubmodules] = useState(false);
   const scope = useMemo(() => (isDemo || saved ? undefined : scopeOf(branch, analysis.defaultBranch, submodules)), [isDemo, saved, branch, analysis.defaultBranch, submodules]);
 
-  const stride = useStride(isDemo ? "" : analysis.repository, { code: true, scope });
-  const strideFalsePositives = useStrideFalsePositives(isDemo ? "" : analysis.repository);
+  const stride = useStride(analyzed, { code: true, scope, graph: savedGraph });
+  const strideFalsePositives = useStrideFalsePositives(analyzed, shared?.repositoryId);
   const strideDismissed = useMemo(() => new Set(strideFalsePositives.byThreat.keys()), [strideFalsePositives.byThreat]);
-  const { report, status, error, refetch } = useLinddun(isDemo ? "" : analysis.repository, { code: true, scope });
-  const falsePositives = useLinddunFalsePositives(isDemo ? "" : analysis.repository);
+  const { report, status, error, refetch } = useLinddun(analyzed, { code: true, scope, graph: savedGraph });
+  const falsePositives = useLinddunFalsePositives(analyzed, shared?.repositoryId);
   const dismissed = useMemo(() => new Set(falsePositives.byThreat.keys()), [falsePositives.byThreat]);
   // O DFD carrega-se aqui (e não só no separador do diagrama): o relatório em PDF também o usa
-  const liveDfd = useRepositoryDfd(analysis.repository, { enabled: !isDemo, scope });
+  const liveDfd = useRepositoryDfd(analysis.repository, { enabled: analyzed !== "", scope });
 
   const strideFindings = useMemo(() => {
     if (isDemo) return analysis.findings.filter((f) => f.framework === "STRIDE");
@@ -161,6 +172,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   const base = saved ? saved.base : `/repositories/${repoSlug(analysis.repository)}`;
   const canvasUrl = `${base}/dfd?branch=${encodeURIComponent(branch)}${submodules ? "&submodules=1" : ""}`;
 
+  const backToHistory = shared?.latest ? null : saved?.historyHref;
   const scanning= !isDemo && (refreshing || stride.status === "loading" || status === "loading");
 
   function scanNow() {
@@ -217,7 +229,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
   return (
     <>
       <main className="dashboard-main print:hidden!">
-        {saved && <SavedBanner saved={saved} />}
+        {saved && (shared ? <SharedBanner saved={saved} shared={shared} /> : <SavedBanner saved={saved} />)}
         <DashboardHeader
           repository={analysis.repository}
           lastScanned={analysis.lastScanned}
@@ -225,12 +237,12 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
           branch={branch}
           onBranchChange={setBranch}
           submodules={isDemo || saved ? undefined : { items: submoduleItems, enabled: submodules, onChange: setSubmodules }}
-          historyHref={saved ? saved.historyHref : analysis.source === "git" ? `${base}/history` : undefined}
-          onBack={() => router.push(saved ? saved.historyHref : "/repositories")}
-          backLabel={saved ? "Back to the history" : undefined}
+          historyHref={saved ? (saved.historyHref ?? undefined) : analysis.source === "git" ? `${base}/history` : undefined}
+          onBack={() => router.push(backToHistory ?? "/repositories")}
+          backLabel={backToHistory ? "Back to the history" : undefined}
           onScan={saved ? undefined : scanNow}
           scanning={scanning}
-          onExport={() => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
+          onExport={anyLocked ? undefined : () => printReport(`${fileBaseName(analysis.repository)}-audit-report`)}
           exportWaiting={exportWaiting}
         />
 
@@ -246,16 +258,18 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
         >
           <TabsList className="dashboard-tabs" aria-label="Dashboard analysis sections">
             {TABS.map(({ id, label }) => (
-              <TabsTrigger key={id} value={id} className="dashboard-tab">
-                {label}
+              <TabsTrigger key={id} value={id} className="dashboard-tab" data-locked={locked[id] || undefined}>
+                {locked[id] && <Icon name="lock" size={14} />}{label}{locked[id] && <span className="sr-only"> (locked)</span>}
               </TabsTrigger>
             ))}
           </TabsList>
 
           <div className="dashboard-tab-content">
             <TabsContent value="threats" className="dashboard-tab-panel">
+              {locked.threats && <LockedPanel />}
+              {saved && !saved.dfd && !locked.threats && <NotAvailableCard title="Threat Modeling" reason="The diagram could not be built when this analysis was saved, so there is nothing to find threats in." />}
               {/* O STRIDE e o LINDDUN são independentes: se um falhar, o outro mostra-se na mesma */}
-              {!isDemo && stride.status === "error" && (
+              {analyzed && stride.status === "error" && (
                 <div className="dfd-state dfd-state-error m-6" role="alert">
                   <Icon name="warning" size={22} />
                   <div>
@@ -267,7 +281,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
                   </button>
                 </div>
               )}
-              {!isDemo && (
+              {analyzed && (
                 stride.status === "loading" && status === "loading" ? (
                   <LoadingPanel
                     title="Analyzing threats"
@@ -328,7 +342,9 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               )}
             </TabsContent>
             <TabsContent value="dfd" className="dashboard-tab-panel">
-              {saved && !saved.dfd ? (
+              {locked.dfd ? (
+                <LockedPanel />
+              ) : saved && !saved.dfd ? (
                 <NotAvailableCard title="Inferred Architecture and Data Flow Diagram" reason="The diagram could not be built when this analysis was saved, so only the Git statistics were kept." />
               ) : (
                 <DfdTab
@@ -347,7 +363,7 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
               )}
             </TabsContent>
             <TabsContent value="team" className="dashboard-tab-panel">
-              <TeamTab analysis={effectiveAnalysis} />
+              {locked.team ? <LockedPanel /> : <TeamTab analysis={effectiveAnalysis} />}
             </TabsContent>
           </div>
         </Tabs>
@@ -364,14 +380,14 @@ export function DashboardView({ analysis }: { analysis: RepositoryAnalysis }) {
         />
       )}
 
-      <DashboardReportDocument
+      {!anyLocked && <DashboardReportDocument
         analysis={effectiveAnalysis}
         branch={branch}
         stride={isDemo ? undefined : { status: stride.status, report: reportStride, error: stride.error }}
         linddun={isDemo ? undefined : { status, report: reportLinddun, error }}
         dfd={reportDfd}
         dismissed={{ stride: (stride.report?.threats.length ?? 0) - (reportStride?.threats.length ?? 0), linddun: (report?.threats.length ?? 0) - (reportLinddun?.threats.length ?? 0) }}
-      />
+      />}
       {/* Guarda a análise no histórico (só repositórios reais; não desenha nada) */}
       {analysis.source === "git" && !saved && !scope && <AnalysisRecorder repository={analysis.repository} commit={analysis.commit} />}
     </>

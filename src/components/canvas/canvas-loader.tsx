@@ -15,6 +15,7 @@ import { attachStrideFindingsToDfdModel, repositoryStrideFindings, useStride } f
 import { useStrideFalsePositives } from "@/stride/false-positives/use-stride-false-positives";
 import { combineGraphs } from "@/lib/dfd/combine";
 import { scopeOf } from "@/lib/dfd/scope";
+import { useSavedAnalysis } from "@/lib/saved-analysis";
 import { graphToDfdModel } from "@/lib/dfd/to-model";
 import { describeProgress } from "@/lib/progress";
 import type { CanvasView as CanvasViewType } from "./canvas-view";
@@ -55,8 +56,9 @@ function LiveCanvas({ analysis, branch, submodules }: CanvasLoaderProps) {
   }, [dfd, detail]);
   const stride = useStride(analysis.repository, { graph });
   const linddun = useLinddun(analysis.repository, { graph });
-  const { byThreat: strideDismissed } = useStrideFalsePositives(analysis.repository);
-  const { byThreat } = useLinddunFalsePositives(analysis.repository);
+  const sharedId = useSavedAnalysis()?.shared?.repositoryId;
+  const { byThreat: strideDismissed } = useStrideFalsePositives(analysis.repository, sharedId);
+  const { byThreat } = useLinddunFalsePositives(analysis.repository, sharedId);
   const effectiveFindings = useMemo(() => {
     const strideList = repositoryStrideFindings(stride.report, new Set(strideDismissed.keys()));
     const linddunList = repositoryLinddunFindings(linddun.report, new Set(byThreat.keys()));

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AssociateModal } from "@/components/repositories/associate-modal";
 import { AnalysisProgressBar } from "@/components/repositories/analysis-progress";
+import { SharedRepositories } from "@/components/repositories/shared-repositories";
+import { ShareDialog } from "@/components/teams/share-dialog";
 import { RepositoryHealth } from "@/components/repositories/repository-health";
 import { Icon } from "@/components/ui/icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -15,8 +17,10 @@ import { useThreatStage } from "@/hooks/use-threat-stage";
 import { NEEDS_APP_TIP, needsApp } from "@/lib/analysis-progress";
 import { errorMessage } from "@/lib/api/errors";
 import { associateRepository, formatAdded, parseGithubRepository, repoSlug } from "@/lib/api/repositories";
+import { listTeams, type OwnedTeam } from "@/lib/api/teams";
 import type { SavedRepository } from "@/lib/api/types";
 import { githubResultMessage } from "@/lib/github-messages";
+import { inviteWaitsForLogin } from "@/lib/pending-invite";
 
 function RepositoryRow({ item, onOpen }: { item: SavedRepository; onOpen: (item: SavedRepository) => void }) {
   const [hovered, setHovered] = useState(false);
@@ -73,7 +77,12 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
   const { state, add, retry, updateAnalysis }= useRepositories();
   const [search, setSearch]= useState("");
   const [modalOpen, setModalOpen]= useState(false);
+  const [sharing, setSharing]= useState<{ repository: SavedRepository; teams: OwnedTeam[] } | null>(null);
   const closeModal= useCallback(() => setModalOpen(false), []);
+
+  useEffect(() => {
+    if (inviteWaitsForLogin()) router.replace("/invite");
+  }, [router]);
 
   useEffect(() => {
     const message= githubResultMessage(githubStatus, githubAppStatus);
@@ -100,6 +109,7 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
       const saved= await associateRepository(name);
       add(saved);
       notify(`${saved.name} added to your repositories.`);
+      listTeams().then(({ owned }) => { if (owned.length > 0) setSharing({ repository: saved, teams: owned }); }, () => undefined);
       return true;
     } catch (error) {
       notify(errorMessage(error, "Could not add the repository. Please try again."));
@@ -164,8 +174,18 @@ export function RepositoriesView({ githubStatus, githubAppStatus }: { githubStat
             </div>
           </>
         )}
+        <SharedRepositories />
       </main>
 
+      {sharing && (
+        <ShareDialog
+          repositories={[sharing.repository]}
+          teams={sharing.teams}
+          cancel="Not now"
+          onClose={() => setSharing(null)}
+          onShared={(name, count) => { setSharing(null); notify(`${name} shared with ${count} ${count === 1 ? "team" : "teams"}.`); }}
+        />
+      )}
       {modalOpen && <AssociateModal onClose={closeModal} onAssociate={associate} />}
     </>
   );

@@ -1,0 +1,8 @@
+import type { Metadata } from "next";
+import { InviteView } from "@/components/teams/invite-view";
+
+export const metadata: Metadata= { title: "Team invite · RepoPrint", robots: { index: false } };
+
+export default function InvitePage() {
+  return <InviteView />;
+}

@@ -20,7 +20,7 @@ const content = (overrides: Partial<HistoryContentProps> = {}) =>
   html(createElement(HistoryContent, { repository: "octo/app", slug: "octo--app", phase: { status: "ready", snapshots: [full, gitOnly] }, onDelete: noop, onRetry: () => {}, ...overrides }));
 
 describe("HistoryTable", () => {
-  const out = html(<HistoryTable snapshots={[full, gitOnly]} slug="octo--app" onDelete={noop} />);
+  const out = html(<HistoryTable snapshots={[full, gitOnly]} base="/repositories/octo--app/history" onDelete={noop} />);
 
   it("has the column headers", () => {
     for (const header of ["Saved", "Commit", "Analysis", "Expires"]) expect(out).toContain(`>${header}<`);

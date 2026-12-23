@@ -351,3 +351,469 @@
     filter: none;
   }
 }
+
+.account-row > p {
+  margin: 0;
+}
+
+.team-offer {
+  margin-top: 16px;
+}
+
+.team-field {
+  display: grid;
+  gap: 6px;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.team-field input,
+.team-field select {
+  width: 100%;
+  height: 45px;
+  padding: 0 13px;
+  border: 1px solid var(--c-text-3);
+  border-radius: 7px;
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.team-field input:focus-visible,
+.team-field select:focus-visible,
+.team-dialog button:focus-visible,
+.team-switch button:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+.team-create,
+.team-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.team-create {
+  max-width: 520px;
+}
+
+.team-create .button,
+.team-copy .button {
+  height: 45px;
+}
+
+.team-create > p,
+.team-copy > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.team-dialog-wide {
+  width: min(calc(100% - 40px), 600px);
+}
+
+.team-dialog .team-copy,
+.team-dialog > .team-field,
+.team-choice {
+  margin-top: 16px;
+}
+
+.team-choice > p {
+  margin: 0;
+}
+
+.team-check,
+.team-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--c-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.team-dialog .team-check [role="checkbox"],
+.team-required [role="checkbox"],
+.modal-card .team-check [role="checkbox"],
+.permission-table [role="checkbox"] {
+  width: 20px;
+  height: 20px;
+  border-color: var(--c-text-3);
+}
+
+.team-switch > [data-state="unchecked"] {
+  background: var(--c-text-3);
+}
+
+.team-page {
+  display: grid;
+  gap: 20px;
+}
+
+.team-card {
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.team-card p {
+  margin: 0;
+}
+
+.team-card-head,
+.team-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.team-card-head {
+  padding: 18px 26px;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+}
+
+.team-card h3 {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 19px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.team-card > .team-offer {
+  margin: 20px 26px 0;
+}
+
+.team-part {
+  padding: 20px 26px;
+}
+
+.team-part + .team-part {
+  border-top: 1px solid var(--c-border);
+}
+
+.team-part-head {
+  margin-bottom: 12px;
+}
+
+.team-part h4,
+.team-part h5 {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.team-part h5 {
+  margin: 18px 0 8px;
+  font-size: 14px;
+}
+
+.team-part .account-rows {
+  margin-bottom: 0;
+}
+
+.team-part a:not(.button) {
+  color: var(--c-accent);
+  text-decoration: underline;
+}
+
+.team-warning {
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--c-warn);
+  border-radius: 8px;
+  background: var(--c-warn-soft);
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.team-required {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 2px solid var(--c-warn);
+  border-radius: 8px;
+  background: var(--c-warn-soft);
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.team-required[data-checked] {
+  border-color: var(--c-border);
+  background: var(--c-surface-2);
+}
+
+.team-required small {
+  display: block;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+
+.team-dialog .team-next {
+  margin: 16px 0 0;
+}
+
+.team-next strong {
+  color: var(--c-text);
+}
+
+.permission-table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--c-text);
+  font-size: 14px;
+}
+
+.permission-table th,
+.permission-table td {
+  padding: 0;
+  border-bottom: 1px solid var(--c-border);
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.permission-table th:first-child {
+  padding-left: 14px;
+  padding-right: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.permission-table thead th {
+  padding-bottom: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  vertical-align: bottom;
+}
+
+.permission-table thead small {
+  display: block;
+  margin-top: 3px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.permission-table th:not(:first-child),
+.permission-table td {
+  width: 140px;
+  padding-right: 6px;
+  padding-left: 6px;
+  text-align: center;
+}
+
+.permission-all th,
+.permission-all td {
+  background: var(--c-accent-soft);
+}
+
+.permission-all th {
+  font-weight: 600;
+}
+
+.permission-all::after {
+  content: "";
+  display: block;
+  height: 14px;
+}
+
+.permission-table label {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.invite-main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 64px 20px 80px;
+}
+
+.invite-main h2 {
+  margin: 0 0 6px;
+  color: var(--c-text);
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.invite-main .team-field {
+  max-width: 200px;
+  margin-bottom: 16px;
+}
+
+.dashboard-tab[data-locked],
+.dashboard-tab[data-locked]:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--c-text-3);
+}
+
+.dashboard-tab[data-locked][data-state="active"] {
+  border-bottom-color: var(--c-text-3);
+}
+
+.locked-panel {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 64px 24px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  font-size: 15px;
+  text-align: center;
+}
+
+.locked-panel p {
+  margin: 0;
+}
+
+.repository-row[data-locked] {
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  cursor: default;
+}
+
+.permission-table [data-state="indeterminate"] svg {
+  display: none;
+}
+
+.permission-table [data-state="indeterminate"]::after {
+  content: "";
+  width: 10px;
+  height: 2px;
+  background: var(--c-text);
+}
+
+.permission-table [data-state="indeterminate"] {
+  display: grid;
+  place-items: center;
+}
+
+.permission-table [data-state="indeterminate"] > span {
+  display: none;
+}
+
+.team-dialog .button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.team-dialog > .team-copy + p {
+  margin-top: 16px;
+}
+
+.shared-access,
+.shared-teams {
+  font-size: 14px;
+}
+
+.shared-teams {
+  overflow-wrap: anywhere;
+}
+
+.shared-repositories .repository-list-columns {
+  color: var(--c-text-2);
+}
+
+@media (max-width: 850px) {
+  .shared-repositories .repository-list-columns {
+    display: none;
+  }
+
+  .shared-repositories .repository-row {
+    grid-template-columns: minmax(0, 1fr) 24px;
+    gap: 4px 12px;
+  }
+
+  .shared-access,
+  .shared-teams {
+    grid-column: 1;
+    padding-left: 49px;
+  }
+
+  .shared-repositories .row-end {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+  }
+
+  .shared-repositories .repo-identity strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .team-dialog .button,
+  .invite-main .button {
+    height: auto;
+    min-height: 44px;
+  }
+
+  .team-dialog > [aria-label="Close"]::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+
+  .team-create,
+  .team-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-card-head,
+  .team-part {
+    padding: 16px 18px;
+  }
+
+  .team-card > .team-offer {
+    margin: 16px 18px 0;
+  }
+
+  .permission-table th:not(:first-child),
+  .permission-table td {
+    width: 120px;
+  }
+}
+
+@media (max-width: 560px) {
+  .permission-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--c-border);
+  }
+
+  .permission-table th,
+  .permission-table td,
+  .permission-table th:not(:first-child) {
+    width: auto;
+    border-bottom: 0;
+  }
+
+  .permission-table th:first-child {
+    grid-column: 1 / -1;
+    padding: 10px 8px 0;
+  }
+
+  .permission-table thead th:not(:first-child) {
+    padding-top: 8px;
+  }
+}

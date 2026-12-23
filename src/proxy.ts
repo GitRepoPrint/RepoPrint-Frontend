@@ -21,4 +21,4 @@ export function proxy(req: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/login", "/signup", "/repositories/:path*", "/account/:path*"] };
+export const config = { matcher: ["/", "/login", "/signup", "/repositories/:path*", "/account/:path*", "/shared/:path*"] };

@@ -1,10 +1,11 @@
 import type { LinddunThreat } from "@/linddun/engine/types";
+import type { MarkOrigin } from "@/components/threats/mark-author";
 import { ApiError } from "@/lib/api/errors";
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** Uma ameaça que o utilizador marcou como falso positivo. Só vale para ele. */
-export interface LinddunFalsePositive {
+/** Uma ameaça marcada como falso positivo, pelo utilizador ou pela equipa do repositório. */
+export interface LinddunFalsePositive extends MarkOrigin {
   id: string;
   threat_id: string;
   component_id: string;
@@ -36,19 +37,19 @@ async function send(path: string, init: RequestInit, fetcher: Fetcher): Promise<
 const isFalsePositive = (v: unknown): v is LinddunFalsePositive =>
   typeof v === "object" && v !== null && ["id", "threat_id", "component_id"].every((k) => typeof (v as Record<string, unknown>)[k] === "string");
 
-export async function listLinddunFalsePositives(repository: string, fetcher: Fetcher = fetch): Promise<LinddunFalsePositive[]> {
-  const response = await send(`${URL_PATH}?${new URLSearchParams({ repository })}`, { method: "GET" }, fetcher);
+export async function listLinddunFalsePositives(repository: string, fetcher: Fetcher = fetch, shared?: string): Promise<LinddunFalsePositive[]> {
+  const response = await send(`${URL_PATH}?${new URLSearchParams(shared ? { repository, shared } : { repository })}`, { method: "GET" }, fetcher);
   const body: unknown = await response.json().catch(() => null);
   if (!Array.isArray(body) || !body.every(isFalsePositive)) throw new ApiError(UNREACHABLE, 502);
   return body;
 }
 
 export async function markLinddunFalsePositive(
-  params: { repository: string; threat: LinddunThreat; reason: string },
+  params: { repository: string; threat: LinddunThreat; reason: string; shared?: string },
   fetcher: Fetcher = fetch,
 ): Promise<LinddunFalsePositive> {
-  const { repository, threat, reason } = params;
-  const body = JSON.stringify({ repository, threat, reason });
+  const { repository, threat, reason, shared } = params;
+  const body = JSON.stringify({ repository, threat, reason, shared });
   const response = await send(URL_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body }, fetcher);
   const saved: unknown = await response.json().catch(() => null);
   if (!isFalsePositive(saved)) throw new ApiError(UNREACHABLE, 502);
