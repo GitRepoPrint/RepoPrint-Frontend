@@ -85,7 +85,7 @@ export function newPkce() {
   return { verifier, challenge, state: base64url(randomBytes(24)) };
 }
 
-export function githubAuthorizeUrl(params: { challenge: string; state: string }): string {
+export function githubAuthorizeUrl(params: { challenge: string; state: string; again?: boolean }): string {
   const { appUrl, publicRealmUrl, clientId }= authConfig();
   const query= new URLSearchParams({
     client_id: clientId,
@@ -96,6 +96,7 @@ export function githubAuthorizeUrl(params: { challenge: string; state: string })
     code_challenge: params.challenge,
     code_challenge_method: "S256",
     kc_idp_hint: "github",
+    ...(params.again ? { prompt: "login" } : {}),
   });
   return `${publicRealmUrl}/protocol/openid-connect/auth?${query}`;
 }
@@ -110,6 +111,23 @@ export function exchangeCode(code: string, verifier: string, fetcher: Fetcher= f
 
 export function passwordGrant(identifier: string, password: string, fetcher: Fetcher= fetch): Promise<GrantResult> {
   return tokenRequest({ grant_type: "password", username: identifier, password, scope: "openid" }, fetcher);
+}
+
+export type AccountIdentity= { sub: string; username: string };
+export type IdentityResult= { ok: true; account: AccountIdentity } | { ok: false; error: GrantError };
+
+export async function accountIdentity(accessToken: string, fetcher: Fetcher= fetch): Promise<IdentityResult> {
+  try {
+    const response= await fetcher(`${authConfig().realmUrl}/protocol/openid-connect/userinfo`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (!response.ok) return { ok: false, error: response.status >= 500 ? "unavailable" : "invalid" };
+    const data= (await response.json()) as { sub: string; preferred_username: string };
+    return { ok: true, account: { sub: data.sub, username: data.preferred_username } };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
 }
 
 export async function refreshTokens(refreshToken: string, fetcher: Fetcher= fetch): Promise<Tokens | null> {

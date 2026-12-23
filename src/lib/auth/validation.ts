@@ -33,6 +33,18 @@ export function validateAccount(values: AccountValues): AccountErrors {
   return errors;
 }
 
+export type NewPasswordValues= { current: string; password: string; confirmPassword: string };
+export type NewPasswordErrors= Partial<Record<keyof NewPasswordValues, string>>;
+
+export function validateNewPassword(values: NewPasswordValues, hasPassword: boolean): NewPasswordErrors {
+  const errors: NewPasswordErrors= {};
+  if (hasPassword && !values.current) errors.current= "Enter your current password.";
+  if (values.password.length < MIN_PASSWORD_LENGTH) errors.password= PASSWORD_MESSAGE;
+  else if (hasPassword && values.password === values.current) errors.password= "Choose a password different from the current one.";
+  if (values.confirmPassword !== values.password) errors.confirmPassword= "Passwords do not match.";
+  return errors;
+}
+
 export type SignUpValues = {
   username: string;
   email: string;
