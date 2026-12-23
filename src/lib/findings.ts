@@ -101,33 +101,3 @@ export function risksByNode(model: DfdModel, findings: Finding[]): NodeRisk[] {
 /** "GDPR Art. 5(1)(c)" -> "Art. 5(1)(c)"; só os artigos do RGPD. */
 export const gdprArticles = (finding: Finding) =>
   finding.regulatoryTags.filter((tag) => tag.startsWith("GDPR")).map((tag) => tag.replace(/^GDPR /, ""));
-
-/** Nome curto usado no modal de falso positivo. */
-export const findingLabel = (finding: Finding) => `${finding.category}: ${finding.file}`;
-
-export const STRIDE_CATEGORIES = [
-  "Spoofing",
-  "Tampering",
-  "Repudiation",
-  "Information Disclosure",
-  "Denial of Service",
-  "Elevation of Privilege",
-] as const;
-
-export const countByCategory = (findings: Finding[], categories: readonly string[]) =>
-  categories.map((category) => ({
-    category,
-    count: findings.filter((f) => f.category === category).length,
-  }));
-
-export function balancedRows<T>(items: T[], max = 5): T[][] {
-  const rowCount = Math.ceil(items.length / max);
-  const rows: T[][] = [];
-  let start = 0;
-  for (let i = 0; i < rowCount; i++) {
-    const size = Math.floor(items.length / rowCount) + (i < items.length % rowCount ? 1 : 0);
-    rows.push(items.slice(start, start + size));
-    start += size;
-  }
-  return rows;
-}

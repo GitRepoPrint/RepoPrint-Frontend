@@ -13,13 +13,3 @@ export const BACKEND_URL = backendUrl(
   process.env.VITE_API_URL ||
   process.env.REACT_APP_API_URL
 );
-
-export function getApiBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    process.env.VITE_API_URL ||
-    process.env.REACT_APP_API_URL ||
-    "http://localhost:8000"
-  ).trim().replace(/\/+$/, "");
-}
